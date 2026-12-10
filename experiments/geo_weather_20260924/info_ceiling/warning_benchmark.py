@@ -96,8 +96,8 @@ def vh0() -> None:
         P = np.zeros(n)
         for k in range(1, 6):
             tr, te = fold != k, fold == k
-            X = np.where(np.isnan(X), np.nanmean(X[tr], 0)[None, :], X)                        # training-fold mean imputation
-            mu, sd = X[tr].mean(0), X[tr].std(0) + 1e-9; Z = (X - mu) / sd; Z[:, 1:1 + R1.shape[1]] = X[:, 1:1 + R1.shape[1]]
+            Xk = np.where(np.isnan(X), np.nanmean(X[tr], 0)[None, :], X)                       # training-fold mean imputation (per fold)
+            mu, sd = Xk[tr].mean(0), Xk[tr].std(0) + 1e-9; Z = (Xk - mu) / sd; Z[:, 1:1 + R1.shape[1]] = Xk[:, 1:1 + R1.shape[1]]
             A = np.c_[np.ones(n), Z]
             def nll(b):
                 eta = A[tr] @ b; return (w[tr] * (np.logaddexp(0, eta) - sev[tr] * eta)).sum() / w[tr].sum() + 1e-3 * (b[1:] ** 2).sum()
