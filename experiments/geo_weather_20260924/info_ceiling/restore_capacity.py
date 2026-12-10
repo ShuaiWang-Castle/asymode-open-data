@@ -793,8 +793,8 @@ def dominant_utility():
     t = S.territory(2023)[["GEOID", "u", "State"]]
     s = read_861(ROOT / "data" / "raw" / "eia" / "861" / "Sales_Ult_Cust_2023.xlsx")
     uc = [c for c in s.columns if "Utility Number" in c][0]; sc = [c for c in s.columns if c.strip() == "State"][0]
-    cc = [c for c in s.columns if "Customers" in c and "Total" in c]
-    cc = cc[-1] if cc else [c for c in s.columns if "Customers" in c][-1]
+    cc = "Count.4"                     # the sheet's last block (Total): Thousand Dollars.4, Megawatthours.4, Count.4 = total customers
+    assert cc in s.columns, list(s.columns)
     s = s[[uc, sc, cc]].copy(); s.columns = ["u", "State", "cust"]; s["cust"] = pd.to_numeric(s.cust, errors="coerce").fillna(0)
     s = s.groupby(["u", "State"]).cust.sum().reset_index()
     m = t.merge(s, on=["u", "State"], how="left").fillna({"cust": 0})
