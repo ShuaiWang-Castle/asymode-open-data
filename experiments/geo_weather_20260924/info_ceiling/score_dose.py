@@ -17,7 +17,7 @@ from scipy.stats import spearmanr
 from geo_evidence import cluster_draws, twin_pairs
 from probe import BOOT_SEED, B, OUT, REGIMES, RES, RUNS, load_static
 
-ARMS = {"DKV": "v1_dkv_s0", "DK": "v1_dk_s0", "DKVp": "v1_dkvp_s0", "DKVr": "v1_dkvr_s0", "hostF": "v1_hostf_s0"}
+ARMS = {"DKV": "v1_dkv_s0", "DK": "v1_dk_s0", "DKVp": "v1_dkvp_s0", "DKVr": "v1_dkvr_s0", "hostF": "v1_hostf_s0", "Zhu": "v1_zhu_s0"}
 REFS = {"host0": "v1_host_s0", "GCRK": "v1_gcrk_s0"}
 
 
