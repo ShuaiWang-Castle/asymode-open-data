@@ -424,7 +424,46 @@ def rko() -> None:
     (RES / ("post_onset_rke2.json" if RATIO_OF_MEANS else "post_onset_rko.json")).write_text(json.dumps(res, indent=1) + "\n")
 
 
+def zhu48() -> None:
+    """Registered comparisons of the 2109 model at origin +48 h (notes/ZHU_BASELINE_SCOPE_20261209_ZH.md): hostF, RKF and
+    the shifted host vs Zhu, and Zhu vs persistence; 96-h design-weighted RMSE, family-cluster bootstrap within regime."""
+    import torch
+    s = load_static(); F, Fs, hist = panel()
+    y, m, y0, w = Fs["y"].astype(float), Fs["m"].astype(float), Fs["y0"].astype(float), s["w"].astype(float)
+    reg, fam, peak = s["regime"].astype(str), s["family"].astype(str), s["peak"].astype(float)
+    n = len(y); cnt = m.sum(1); keys, g, counts = boot_setup(reg, fam)
+    arms = {"PER": np.where(np.arange(144)[None, :] < H, y0[:, None], 0.0)}
+    for a_, lab in NEURAL.items():
+        arms[a_] = collect(lab, n)[0]
+    assert not np.isnan(arms["Zhu"][:, :H]).all(), "Zhu +48 h has no held-out predictions yet"
+
+    def sse(P, hours=H):
+        mm = m * (np.arange(144) < hours)[None, :]
+        return (mm * (np.nan_to_num(P) - y) ** 2).sum(1)
+    out_ = y0 >= .01; S = peak >= .10
+    av = np.all([~np.isnan(P[:, :H]).any(1) for P in arms.values()], 0) & (cnt > 0)
+    strata = {"all": av, "out": av & out_, "not_out": av & ~out_, "S": av & S, **{r: av & (reg == r) for r in REGIMES}}
+    res = {"units": int(av.sum()), "comparisons": {}}
+    for a_, b_ in (("hostF", "Zhu"), ("RKF", "Zhu"), ("host", "Zhu"), ("Zhu", "PER")):
+        row = {sk: ratio_ci(sse(arms[a_]), sse(arms[b_]), sv, w, keys, g, counts, sqrt=True) for sk, sv in strata.items() if sv.sum() >= 10}
+        row["first48_all"] = ratio_ci(sse(arms[a_], 48), sse(arms[b_], 48), av, w, keys, g, counts, sqrt=True)
+        res["comparisons"][f"{a_}_vs_{b_}"] = row
+    obs_pk = np.where(m > 0, y, 0)[:, :H].max(1)
+    res["false_peaks"] = {k: int(((np.nan_to_num(P[:, :H]).max(1) >= .10) & (obs_pk < .10) & av).sum()) for k, P in arms.items()}
+    al, be = [], []
+    for k in range(1, 6):
+        ck = ROOT / "runs" / "geo_weather_20260924" / NEURAL["Zhu"] / f"fold{k:02d}" / "DONE.json"
+        if ck.exists():
+            dj = json.loads(ck.read_text()); al.append(dj.get("alpha0")); be.append(dj.get("beta_median"))
+    res["zhu_alpha0_by_fold"], res["zhu_beta_median_by_fold"] = al, be
+    f = lambda v: f"{100 * v[0]:+.1f}% [{100 * v[1]:+.1f}, {100 * v[2]:+.1f}]"  # noqa: E731
+    for k, row in res["comparisons"].items():
+        print(k, {sk: f(v) for sk, v in row.items()})
+    print("false peaks", res["false_peaks"], "| Zhu alpha0", al, "beta median", be)
+    (RES / "post_onset_zhu48.json").write_text(json.dumps(res, indent=1) + "\n")
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "rke2":
         RATIO_OF_MEANS = True
-    {"fit": fit, "score": score, "etr": etr_followup, "clim0": clim0, "n1": n1, "rko": rko, "rke2": rko}[sys.argv[1]]()
+    {"fit": fit, "score": score, "etr": etr_followup, "clim0": clim0, "n1": n1, "rko": rko, "rke2": rko, "zhu48": zhu48}[sys.argv[1]]()
