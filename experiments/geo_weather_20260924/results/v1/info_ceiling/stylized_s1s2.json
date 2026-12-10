@@ -1,0 +1,204 @@
+{
+ "county": {
+  "tropical": {
+   "n": 409,
+   "lag_median": 4.0,
+   "lag_q25": 1.0,
+   "lag_q75": 12.0
+  },
+  "winter": {
+   "n": 279,
+   "lag_median": 11.0,
+   "lag_q25": 1.0,
+   "lag_q75": 53.0
+  },
+  "synoptic_wind": {
+   "n": 340,
+   "lag_median": 6.0,
+   "lag_q25": 1.0,
+   "lag_q75": 32.0
+  },
+  "convective": {
+   "n": 236,
+   "lag_median": 21.0,
+   "lag_q25": 7.0,
+   "lag_q75": 55.0
+  },
+  "heavy_rain": {
+   "n": 158,
+   "lag_median": 22.0,
+   "lag_q25": 4.0,
+   "lag_q75": 52.0
+  }
+ },
+ "system": {
+  "tropical": {
+   "n": 15,
+   "lag_median": 5.0,
+   "lag_q25": -2.5,
+   "lag_q75": 11.0
+  },
+  "winter": {
+   "n": 15,
+   "lag_median": 3.0,
+   "lag_q25": -51.5,
+   "lag_q75": 70.0
+  },
+  "synoptic_wind": {
+   "n": 18,
+   "lag_median": 0.5,
+   "lag_q25": -16.5,
+   "lag_q75": 3.5
+  },
+  "convective": {
+   "n": 15,
+   "lag_median": 3.0,
+   "lag_q25": -28.5,
+   "lag_q75": 53.5
+  },
+  "heavy_rain": {
+   "n": 18,
+   "lag_median": 2.0,
+   "lag_q25": -22.5,
+   "lag_q75": 20.25
+  }
+ },
+ "asymmetry": {
+  "tropical": {
+   "0.05-0.1": {
+    "n": 147,
+    "rise_median": 1.0,
+    "restore_median": 4.0,
+    "restore_censored_share": 0.01505852345365743
+   },
+   "0.1-0.25": {
+    "n": 123,
+    "rise_median": 3.0,
+    "restore_median": 10.0,
+    "restore_censored_share": 0.007530033922854097
+   },
+   "0.25-1.01": {
+    "n": 148,
+    "rise_median": 5.0,
+    "restore_median": 50.0,
+    "restore_censored_share": 0.14192664896297072
+   },
+   "all": {
+    "n": 418,
+    "rise_median": 3.0,
+    "restore_median": 12.0,
+    "restore_censored_share": 0.051548101106556506
+   }
+  },
+  "winter": {
+   "0.05-0.1": {
+    "n": 105,
+    "rise_median": 2.0,
+    "restore_median": 3.0,
+    "restore_censored_share": 0.011880488988288272
+   },
+   "0.1-0.25": {
+    "n": 97,
+    "rise_median": 2.0,
+    "restore_median": 7.0,
+    "restore_censored_share": 0.04993445989954846
+   },
+   "0.25-1.01": {
+    "n": 74,
+    "rise_median": 6.0,
+    "restore_median": 27.0,
+    "restore_censored_share": 0.1626571239231264
+   },
+   "all": {
+    "n": 276,
+    "rise_median": 2.0,
+    "restore_median": 6.0,
+    "restore_censored_share": 0.05258300547846685
+   }
+  },
+  "synoptic_wind": {
+   "0.05-0.1": {
+    "n": 152,
+    "rise_median": 1.0,
+    "restore_median": 3.0,
+    "restore_censored_share": 0.0028445922523840763
+   },
+   "0.1-0.25": {
+    "n": 125,
+    "rise_median": 1.0,
+    "restore_median": 4.0,
+    "restore_censored_share": 0.0
+   },
+   "0.25-1.01": {
+    "n": 59,
+    "rise_median": 1.0,
+    "restore_median": 4.0,
+    "restore_censored_share": 0.023768487766199078
+   },
+   "all": {
+    "n": 336,
+    "rise_median": 1.0,
+    "restore_median": 3.0,
+    "restore_censored_share": 0.004921827084780709
+   }
+  },
+  "convective": {
+   "0.05-0.1": {
+    "n": 147,
+    "rise_median": 1.0,
+    "restore_median": 2.0,
+    "restore_censored_share": 0.005525351213734704
+   },
+   "0.1-0.25": {
+    "n": 75,
+    "rise_median": 1.0,
+    "restore_median": 2.0,
+    "restore_censored_share": 0.003010352858962676
+   },
+   "0.25-1.01": {
+    "n": 19,
+    "rise_median": 2.0,
+    "restore_median": 3.0,
+    "restore_censored_share": 0.0
+   },
+   "all": {
+    "n": 241,
+    "rise_median": 1.0,
+    "restore_median": 2.0,
+    "restore_censored_share": 0.0044340851820108725
+   }
+  },
+  "heavy_rain": {
+   "0.05-0.1": {
+    "n": 87,
+    "rise_median": 1.0,
+    "restore_median": 2.0,
+    "restore_censored_share": 0.0
+   },
+   "0.1-0.25": {
+    "n": 60,
+    "rise_median": 1.0,
+    "restore_median": 2.0,
+    "restore_censored_share": 0.002007599105011711
+   },
+   "0.25-1.01": {
+    "n": 13,
+    "rise_median": 1.0,
+    "restore_median": 1.0,
+    "restore_censored_share": 0.0
+   },
+   "all": {
+    "n": 160,
+    "rise_median": 1.0,
+    "restore_median": 2.0,
+    "restore_censored_share": 0.0006614097454161974
+   }
+  },
+  "pooled": {
+   "n": 1431,
+   "rise_median": 1.0,
+   "restore_median": 2.0,
+   "restore_censored_share": 0.009613475957937106
+  }
+ }
+}
