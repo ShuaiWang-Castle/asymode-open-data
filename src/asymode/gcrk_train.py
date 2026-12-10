@@ -166,6 +166,8 @@ def make_batch(F: dict, idx: np.ndarray, st: dict, nodes: bool = False) -> dict:
             b[k] = torch.from_numpy(np.ascontiguousarray(F[k][idx].astype(np.float32)))
     if "vuln" in st:
         b["vuln"] = torch.from_numpy(_std(F["vuln"][idx], st["vuln"], 0))
+    if "hist" in F:                  # pre-frame outage history of the county, standardised upstream (screen.py --hist)
+        b["hist"] = torch.from_numpy(np.ascontiguousarray(F["hist"][idx].astype(np.float32)))
     if "burden" in F:                # regional outage fractions before the origin, physical units (no standardisation)
         b["burden"] = torch.from_numpy(np.ascontiguousarray(F["burden"][idx].astype(np.float32)))
     if "space" in F:                 # neighbour table of the spatio-temporal GCRK, remapped to the batch's rows
@@ -186,12 +188,13 @@ class Engine:
 
     def __init__(self, F: dict, fit_idx, val_idx, seed: int, arm: str, private_seed: int = 1729):
         assert arm in ("W", "GCRK", "GCRK-S", "GCRK-P", "GCRK-K8", "GCRK-slow", "GCRK-open", "GCRK+Cin-open",
-                       "W+C", "W+G", "W+Cin", "GCRK+Cin", "GCRK+Cin-georms", "CRK+Cin", "STGCRK+Cin",
+                       "W+C", "W+G", "W+Cin", "W+Cin+VH", "GCRK+Cin", "GCRK+Cin-georms", "CRK+Cin", "STGCRK+Cin",
                        *MECH_ARMS, *HAZARD_ARMS, *DOSE_ARMS, *REST_ARMS)
         assert (arm in REST_ARMS and REST_ARMS[arm]["spatial"]) == ("burden" in F), "the regional burden goes with the spatial restoration arms only"
         assert (arm in DOSE_ARMS and DOSE_ARMS[arm]["vuln"]) == ("vuln" in F), "vulnerability goes with the DKV arms only"
         assert (arm in HAZARD_ARMS) == ("phi" in F), "hazard arms need F['phi'] and only they may have it"
         assert (arm == "STGCRK+Cin") == ("space" in F), "the spatio-temporal arm needs F['space'] and only it may have it"
+        assert (arm == "W+Cin+VH") == ("hist" in F), "the history vulnerability arm needs F['hist'] and only it may have it"
         self.arm, self.seed, self.step = arm, int(seed), 0
         self.microbatch_size = CR_MICROBATCH if arm == "CRK+Cin" else None
         self.training_trace = []
@@ -209,8 +212,10 @@ class Engine:
             self.model.expand_damage_inputs(k_extra)
         if k_extra_r:
             self.model.expand_recovery_inputs(k_extra_r)
-        if arm in ("W+Cin", "GCRK+Cin", "GCRK+Cin-open", "GCRK+Cin-georms", "CRK+Cin", "STGCRK+Cin") or arm in MECH_ARMS or arm in HAZARD_ARMS or arm in DOSE_ARMS or arm in REST_ARMS:
+        if arm in ("W+Cin", "W+Cin+VH", "GCRK+Cin", "GCRK+Cin-open", "GCRK+Cin-georms", "CRK+Cin", "STGCRK+Cin") or arm in MECH_ARMS or arm in HAZARD_ARMS or arm in DOSE_ARMS or arm in REST_ARMS:
             self.model.attach_context_input(N_STATIC + (F["ctx_extra"].shape[-1] if "ctx_extra" in F else 0))
+        if arm == "W+Cin+VH":           # county vulnerability on the damage logit from pre-frame outage history (zero at start)
+            self.model.attach_level(F["hist"].shape[-1], "hist")
         if arm in DOSE_ARMS:
             self.model.attach_dose(F["vuln"].shape[-1] if DOSE_ARMS[arm]["vuln"] else 0, DOSE_ARMS[arm]["damage_side"])
         if arm in REST_ARMS:

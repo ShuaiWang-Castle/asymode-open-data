@@ -114,6 +114,19 @@ def attach_burden(F: dict, data: str, d: int, mode: str) -> dict:
     return F
 
 
+def attach_hist(F: dict, mode: str) -> dict:
+    """County outage record in EAGLE-I 2014-2017 (info-ceiling block H; perm = its county-permuted version Hp):
+    log1p, standardised over all county-events (pre-frame data, no outcome), missing values set to 0, plus two
+    missing-value indicators (no record; no fraction columns)."""
+    z = np.load(ROOT / "runs" / "geo_weather_20260924" / "info_ceiling_20260930" / "static.npz", allow_pickle=False)
+    assert np.array_equal(z["fips"].astype(str), np.asarray(F["fips"]).astype(str))
+    Hm = np.log1p(np.clip(z["H" if mode == "real" else "Hp"].astype(np.float64), 0, None))
+    ind = np.c_[np.isnan(Hm[:, 0]), np.isnan(Hm[:, -1]) & ~np.isnan(Hm[:, 0])].astype(np.float64)
+    Z = np.nan_to_num((Hm - np.nanmean(Hm, 0)) / (np.nanstd(Hm, 0) + 1e-9), nan=0.0)
+    F = dict(F); F["hist"] = np.c_[Z, ind].astype(np.float32)
+    return F
+
+
 def design_weighted(F: dict, dev: np.ndarray) -> dict:
     """DATASET_DESIGN v1 section 1 and amendment 2 S7: the training loss weighs county-event i of regime r by
     w_i / Z_r, Z_r = the design-weighted all-zero SSE of r over the training units (regimes with Z_r = 0 left out),
@@ -155,6 +168,7 @@ def main():
     ap.add_argument("--burden", default=None, choices=["real", "perm"], help="regional outage burden before the origin for the spatial restoration arms (perm: null)")
     ap.add_argument("--burden-input", default=None, choices=["real", "perm"], help="control: the burden as three plain recovery inputs (zero initial weights), no kernel")
     ap.add_argument("--lr-recovery", type=float, default=None, help="control: learning rate of the recovery network (default: the host's 3e-4)")
+    ap.add_argument("--hist", default=None, choices=["real", "perm"], help="pre-frame outage history for arm W+Cin+VH (perm: county-permuted null)")
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     if a.lr_recovery is not None:
@@ -170,6 +184,8 @@ def main():
         F = dict(F); F["xr"] = np.concatenate([F["xr"], extra], -1); F["xr_extra"] = extra.shape[-1]
     if a.phi:
         F = attach_phi(F, PANEL[a.data] + a.phi, a.keep)
+    if a.hist:                       # notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md, VH1
+        F = attach_hist(F, a.hist)
     if a.vuln:                       # county vulnerability vector (info_ceiling/vuln_prior.py)
         zv = np.load(ROOT / "data" / "interim" / "panel_v1" / f"vuln_{a.data}.npz")
         assert np.array_equal(zv["fips"], F["fips"]) and np.array_equal(zv["system"], F["system"])
