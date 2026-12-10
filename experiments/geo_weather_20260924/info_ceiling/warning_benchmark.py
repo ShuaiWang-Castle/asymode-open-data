@@ -168,6 +168,95 @@ def vh0() -> None:
     (RES / "warning_vh0.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
+def vh0c() -> None:
+    """VH0c (notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md): history beyond the host's own six county-context
+    inputs (log customers, RUCC, log population density, co-op share, log1p utilities, log1p SAIDI)."""
+    import pandas as pd
+    import screen
+    from scipy.optimize import minimize
+    from geo_evidence import fold_of_unit
+    from probe import FEAT, ROOT
+    s = load_static(); n = len(s["w"])
+    w, reg, sysv, peak = s["w"].astype(float), s["regime"].astype(str), s["system"].astype(str), s["peak"].astype(float)
+    sev = (peak >= .10).astype(float); fold = fold_of_unit(n)
+    F = screen.load("v1D"); names = list(F["recovery_features"].astype(str))
+    cj = [names.index(c) for c in ("log_cust", "rucc", "log_pop_density", "coop_share", "log1p_n_utilities", "log1p_saidi")]
+    Cx = F["xr"][:, 0, cj].astype(float)
+    hp = np.log(np.clip(np.nanmax(collect("v1_host_s0", n)[0], 1), 0, None) + 1e-3)
+    R1 = (reg[:, None] == np.array(sorted(set(reg)))[None, :]).astype(float)
+    Hr = np.log1p(np.clip(s["H"].astype(float), 0, None))
+    ind = np.c_[np.isnan(Hr[:, 0]), np.isnan(Hr[:, -1]) & ~np.isnan(Hr[:, 0])].astype(float)
+    designs = {"BASE": np.c_[hp, R1], "BASE_C": np.c_[hp, R1, Cx], "VH_C": np.c_[hp, R1, Cx, Hr, ind]}
+
+    def fit_predict(X):
+        P = np.zeros(n)
+        for k in range(1, 6):
+            tr, te = fold != k, fold == k
+            Xk = np.where(np.isnan(X), np.nanmean(X[tr], 0)[None, :], X)
+            mu, sd = Xk[tr].mean(0), Xk[tr].std(0) + 1e-9; Z = (Xk - mu) / sd; Z[:, 1:1 + R1.shape[1]] = Xk[:, 1:1 + R1.shape[1]]
+            A = np.c_[np.ones(n), Z]
+
+            def nll(b):
+                eta = A[tr] @ b; return (w[tr] * (np.logaddexp(0, eta) - sev[tr] * eta)).sum() / w[tr].sum() + 1e-3 * (b[1:] ** 2).sum()
+
+            def grad(b):
+                eta = A[tr] @ b; p_ = 1 / (1 + np.exp(-eta)); g = A[tr].T @ (w[tr] * (p_ - sev[tr])) / w[tr].sum(); g[1:] += 2e-3 * b[1:]; return g
+            b = minimize(nll, np.zeros(A.shape[1]), jac=grad, method="L-BFGS-B").x
+            P[te] = 1 / (1 + np.exp(-(A[te] @ b)))
+        return P
+    preds = {k: fit_predict(X) for k, X in designs.items()}
+    systems = np.unique(sysv); idx = {q: np.where(sysv == q)[0] for q in systems}; sreg = {q: reg[idx[q][0]] for q in systems}
+    rng = np.random.default_rng(20261210); by_reg = {}
+    for si, q in enumerate(systems):
+        by_reg.setdefault(sreg[q], []).append(si)
+    draws = [np.concatenate([rng.choice(v, len(v)) for v in by_reg.values()]) for _ in range(1000)]
+    cust = pd.read_parquet(ROOT / "data" / "interim" / "eaglei_county_customers_2024.parquet")["customers"]
+    cust.index = cust.index.astype(str).str.zfill(5)
+    fips = np.load(FEAT, allow_pickle=False)["fips"].astype(str)
+    CH = np.nan_to_num(cust.reindex(fips).to_numpy(float) * (s["m"].astype(float) * np.nan_to_num(s["y"].astype(float))).sum(1))
+
+    def within(sc, sel, ww):
+        num = den = 0.0
+        for q in sel:
+            jj = idx[systems[q]]
+            if sev[jj].any() and (sev[jj] == 0).any():
+                num += wauc(sc[jj], sev[jj], ww[jj]) * len(jj); den += len(jj)
+        return num / den
+
+    def cov(sc, sel):
+        c, t = [], []
+        for q in sel:
+            jj = idx[systems[q]]
+            if CH[jj].sum() <= 0:
+                continue
+            kk = int(np.ceil(.1 * len(jj))); top = jj[np.argsort(-sc[jj], kind="stable")[:kk]]
+            c.append(CH[top].sum() / CH[jj].sum()); t.append(CH[jj].sum())
+        c, t = np.array(c), np.array(t)
+        return np.array([c.mean(), (c * t).sum() / t.sum()])
+    one = np.ones(n); allq = np.arange(len(systems)); out = {"arms": {}, "differences": {}}
+    for k, P in preds.items():
+        cv = cov(P, allq)
+        out["arms"][k] = dict(within_auc_w=within(P, allq, w), within_auc_u=within(P, allq, one), auc_w=wauc(P, sev, w),
+                              brier=float(np.average((P - sev) ** 2, weights=w)), customer_hours_top10_storm_mean=float(cv[0]),
+                              customer_hours_top10_weighted=float(cv[1]))
+    for a_, b_ in (("VH_C", "BASE_C"), ("BASE_C", "BASE")):
+        for lab, ww in (("w", w), ("u", one)):
+            pt = within(preds[a_], allq, ww) - within(preds[b_], allq, ww)
+            bs = [within(preds[a_], d_, ww) - within(preds[b_], d_, ww) for d_ in draws]
+            out["differences"][f"{a_}_vs_{b_}_within_auc_{lab}"] = [float(pt), float(np.quantile(bs, .025)), float(np.quantile(bs, .975))]
+        pt = cov(preds[a_], allq) - cov(preds[b_], allq); bs = np.array([cov(preds[a_], d_) - cov(preds[b_], d_) for d_ in draws])
+        out["differences"][f"{a_}_vs_{b_}_customer_hours"] = {lab: [float(pt[j]), float(np.quantile(bs[:, j], .025)), float(np.quantile(bs[:, j], .975))]
+                                                            for j, lab in enumerate(("storm_mean", "weighted"))}
+    d = out["differences"]["VH_C_vs_BASE_C_within_auc_w"]
+    out["verdict"] = "history carries vulnerability beyond size and context" if d[0] >= .02 and d[1] > 0 else "VH0 gain = county context the host does not use"
+    for k, r in out["arms"].items():
+        print(k, {kk: round(v, 4) for kk, v in r.items()})
+    for k, v in out["differences"].items():
+        print(k, [round(x, 4) for x in v] if isinstance(v, list) else {kk: [round(x, 4) for x in vv] for kk, vv in v.items()})
+    print("verdict:", out["verdict"])
+    (RES / "warning_vh0c.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
 if __name__ == "__main__":
     import sys
-    {"bench": main, "vh0": vh0}[sys.argv[1] if len(sys.argv) > 1 else "bench"]()
+    {"bench": main, "vh0": vh0, "vh0c": vh0c}[sys.argv[1] if len(sys.argv) > 1 else "bench"]()
