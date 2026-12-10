@@ -17,7 +17,7 @@ from probe import FEAT, RES, ROOT, load_static
 from problem_discovery import _bvn
 from score_dose import collect
 
-U_CAP, ZGRID, DELTA, M_ENS, TAUS = 0.515, np.arange(-10.0, 10.0001, 0.25), 1e-3, 200, (.5, .8, .9, .95)
+U_CAP, ZGRID, M_ENS, TAUS = 0.515, np.arange(-10.0, 10.0001, 0.25), 200, (.5, .8, .9, .95)
 
 
 def roll(u, r, y0):
@@ -59,7 +59,10 @@ def pair_loglik(kind_i, kind_j, e_i, e_j, rho):
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(); ap.add_argument("--structure", required=True, choices=["E", "X", "T"]); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--structure", required=True, choices=["E", "X", "T"])
+    ap.add_argument("--action", default="logit", choices=["logit", "burst", "excess"]); ap.add_argument("--delta", type=float, default=1e-3)
+    a = ap.parse_args(); DELTA = a.delta
+    tag = a.structure if (a.action == "logit" and DELTA == 1e-3) else f"{a.structure}_{a.action}_d{DELTA:g}"
     s = load_static(); z = np.load(FEAT, allow_pickle=False)
     y, m, w = s["y"].astype(float), s["m"].astype(float), s["w"].astype(float)
     reg, sysv, peak = s["regime"].astype(str), s["system"].astype(str), s["peak"].astype(float)
@@ -68,11 +71,27 @@ def main() -> None:
     rep = roll(U, R, y0); err = float(np.nanmax(np.abs(rep - P)))
     assert err < 2e-3, f"offline replay does not match the host: {err}"
     score = np.log(np.clip(P.max(1), 0, None) + 1e-3)
+    umed = np.median(U, 1, keepdims=True); Bpath = roll(np.minimum(U, umed), R, y0)
+
+    def traj(ii, zz):
+        """Trajectories of units ii under latent zz ([len(ii)] or [len(ii), M]) for the chosen action."""
+        zz = np.asarray(zz, float); ens = zz.ndim == 2
+        uu, rr, yy0 = (U[ii][:, None, :], R[ii][:, None, :], y0[ii][:, None]) if ens else (U[ii], R[ii], y0[ii])
+        ze = zz[..., None]
+        if a.action == "logit":
+            return roll(shift(uu, ze), rr, yy0)                     # broadcasting gives [n_i, M, 144] for ensembles
+        if a.action == "burst":
+            um = umed[ii][:, None, :] if ens else umed[ii]
+            u2 = np.clip(uu + np.expm1(ze) * np.maximum(uu - um, 0), 0, U_CAP)
+            return roll(u2, np.broadcast_to(rr, u2.shape), np.broadcast_to(yy0, u2.shape[:-1]))
+        bb, pp = (Bpath[ii][:, None, :], P[ii][:, None, :]) if ens else (Bpath[ii], P[ii])
+        return np.clip(bb + np.exp(ze) * np.maximum(pp - bb, 0), 0, 1)
     mo = m > 0; valid = mo.any(1)
     # 1. model peak on the grid, peak-matching latent, censoring
     PK = np.empty((n, len(ZGRID)))
+    allu = np.arange(n)
     for g, zz in enumerate(ZGRID):
-        PK[:, g] = np.where(mo, roll(shift(U, zz), R, y0), -1.0).max(1)
+        PK[:, g] = np.where(mo, traj(allu, np.full(n, zz)), -1.0).max(1)
     PK = np.maximum.accumulate(PK, axis=1)
     floor, ceil = PK[:, 0], PK[:, -1]
     kind = np.zeros(n, int); zt = np.empty(n)
@@ -122,7 +141,7 @@ def main() -> None:
             ens = {}
             for arm, et in eta.items():
                 zz = mu_all[ii][:, None] + sg * et                                   # [ns, M]
-                ens[arm] = roll(shift(U[ii][:, None, :], zz[:, :, None]), np.broadcast_to(R[ii][:, None, :], (ns, M_ENS, 144)), np.broadcast_to(y0[ii][:, None], (ns, M_ENS)))
+                ens[arm] = traj(ii, zz)
             yy, mm = y[ii], m[ii]
             # county level
             for arm, E in ens.items():
@@ -154,8 +173,8 @@ def main() -> None:
                             Q = np.quantile(sim, tau); row[f"{arm}_{qn}_pin{int(tau * 100)}"] = float(tau * max(obs - Q, 0) + (1 - tau) * max(Q - obs, 0))
                 region_rows.append(row)
     CR, RG = pd.concat(county_rows), pd.DataFrame(region_rows)
-    CR.to_csv(RES / f"storm_field_{a.structure}_county.csv", index=False); RG.to_csv(RES / f"storm_field_{a.structure}_region.csv", index=False)
-    (RES / f"storm_field_{a.structure}_fits.json").write_text(json.dumps(fits, indent=1) + "\n")
+    CR.to_csv(RES / f"storm_field_{tag}_county.csv", index=False); RG.to_csv(RES / f"storm_field_{tag}_region.csv", index=False)
+    (RES / f"storm_field_{tag}_fits.json").write_text(json.dumps(fits, indent=1) + "\n")
     # summaries with storm-cluster bootstrap within regime
     sys_reg = {q: reg[idx[q][0]] for q in systems}; by_reg = {}
     for q in systems:
@@ -187,12 +206,24 @@ def main() -> None:
             for tau in TAUS:
                 res[f"{qn}_pin{int(tau * 100)}"] = {f"{a_} vs {b_}": ratio(f"{a_}_{qn}_pin{int(tau * 100)}", f"{b_}_{qn}_pin{int(tau * 100)}") for a_, b_ in (("F", "F0"), ("F", "H"), ("F0", "H"))}
         out["region"][lvl] = res
-    (RES / f"storm_field_{a.structure}.json").write_text(json.dumps(out, indent=1) + "\n")
+    cat = np.where(peak >= .10, "severe", np.where(peak >= .02, "moderate", "quiet"))
+    CR["cat"] = cat[CR["unit"].to_numpy()]
+    gc = CR.assign(c=CR["crps"] * CR["w"]).groupby(["cat", "arm"])["c"].sum().unstack("arm")
+    out["county"]["crps_by_category_vs_H"] = {c_: dict(F=float(gc.loc[c_, "F"] / gc.loc[c_, "H"] - 1), F0=float(gc.loc[c_, "F0"] / gc.loc[c_, "H"] - 1)) for c_ in gc.index}
+    stg = RG[RG.group == "all"]
+    out["region"]["storm_pit_location"] = {f"{arm}_{qn}": dict(mean_pit=float(stg[f"{arm}_{qn}_pit"].mean()), below_2p5=float(np.mean(stg[f"{arm}_{qn}_pit"] < .025)), above_97p5=float(np.mean(stg[f"{arm}_{qn}_pit"] > .975))) for arm in ("F", "F0") for qn in ("CH", "PK")}
+    (RES / f"storm_field_{tag}.json").write_text(json.dumps(out, indent=1) + "\n")
     f2 = lambda v: f"{100 * v[0]:+.1f}% [{100 * v[1]:+.1f}, {100 * v[2]:+.1f}]"  # noqa: E731
-    print("replay max abs err", err)
+    print("variant", tag, "| replay max abs err", err)
+    print("county CRPS by category vs H", {k_: {kk: f"{100 * vv:+.1f}%" for kk, vv in v.items()} for k_, v in out["county"]["crps_by_category_vs_H"].items()})
+    print("storm PIT location", {k_: {kk: round(vv, 2) for kk, vv in v.items()} for k_, v in out["region"]["storm_pit_location"].items()})
     for met, v in out["county"].items():
+        if met == "crps_by_category_vs_H":
+            continue
         print("county", met, {k_: f2(x) for k_, x in v.items()})
     for lvl, v in out["region"].items():
+        if lvl == "storm_pit_location":
+            continue
         print(lvl, "groups", v["groups"], "| hourly-total CRPS", {k_: f2(x) for k_, x in v["crps_t"].items()})
         for qn in ("CH", "PK"):
             for arm in ("F", "F0"):
