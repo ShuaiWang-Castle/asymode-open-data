@@ -202,6 +202,190 @@ def d3c_d4() -> None:
         print(f"   {k}: logloss {100 * v['logloss']['point']:+.2f}% [{100 * v['logloss']['ci95'][0]:+.2f}, {100 * v['logloss']['ci95'][1]:+.2f}] | brier {100 * v['brier']['point']:+.2f}% [{100 * v['brier']['ci95'][0]:+.2f}, {100 * v['brier']['ci95'][1]:+.2f}]")
 
 
+
+def _bvn(h, k, rho):
+    """Bivariate standard normal CDF P(X<=h, Y<=k) with correlation rho, via Owen's T (vectorised)."""
+    from scipy.special import ndtr, owens_t
+    h = np.where(np.abs(h) < 1e-9, 1e-9, h); k = np.where(np.abs(k) < 1e-9, 1e-9, k)
+    sq = np.sqrt(1 - rho ** 2)
+    beta = np.where(h * k > 0, 0.0, 0.5)
+    return 0.5 * ndtr(h) + 0.5 * ndtr(k) - owens_t(h, (k - rho * h) / (h * sq)) - owens_t(k, (h - rho * k) / (k * sq)) - beta
+
+
+def d5() -> None:
+    """D5a residual field of the host, D5b persistence across events, D5c regional-count calibration (independent vs copula)."""
+    from scipy.optimize import minimize
+    from scipy.special import expit, logit, ndtri
+    from scipy.stats import kstest, multivariate_normal
+    from sklearn.linear_model import LogisticRegression
+    from geo_evidence import fold_of_unit
+    s = load_static(); z = np.load(FEAT, allow_pickle=False)
+    w, reg, sysv, peak = s["w"].astype(float), s["regime"].astype(str), s["system"].astype(str), s["peak"].astype(float)
+    n = len(peak); S = peak >= .10; cust = z["cust"].astype(float)
+    fips = z["fips"].astype(str); fold = fold_of_unit(n)
+    assert all(len(np.unique(fold[sysv == q])) == 1 for q in np.unique(sysv)), "systems must be nested in folds"
+    gz = pd.read_csv(ROOT / "data" / "raw" / "census" / "2020_Gaz_counties_national.txt", sep="\t", dtype={"GEOID": str}, encoding="latin-1")
+    gz.columns = [c.strip() for c in gz.columns]
+    pos = {g.zfill(5): (a, b) for g, a, b in zip(gz.GEOID, gz.INTPTLAT, gz.INTPTLONG)}
+    la = np.radians([pos[f][0] for f in fips]); lo = np.radians([pos[f][1] for f in fips])
+
+    def hav(a, b):
+        return 2 * 6371.0 * np.arcsin(np.sqrt(np.sin((la[a][:, None] - la[b][None, :]) / 2) ** 2 + np.cos(la[a][:, None]) * np.cos(la[b][None, :]) * np.sin((lo[a][:, None] - lo[b][None, :]) / 2) ** 2))
+    systems = np.unique(sysv); idx = {q: np.where(sysv == q)[0] for q in systems}; Dm = {q: hav(idx[q], idx[q]) for q in systems}
+    sys_reg = {q: reg[idx[q][0]] for q in systems}
+    # sanity check of the bivariate normal CDF
+    rr = np.random.default_rng(0); hh, kk, ro = rr.normal(size=5), rr.normal(size=5), rr.uniform(-.9, .9, 5)
+    ref = np.array([multivariate_normal(cov=[[1, r_], [r_, 1]]).cdf([a_, b_]) for a_, b_, r_ in zip(hh, kk, ro)])
+    assert np.allclose(_bvn(hh, kk, ro), ref, atol=1e-5), (_bvn(hh, kk, ro), ref)
+    P = collect("v1_host_s0", n)[0]
+    score = {"host": np.log(np.clip(P.max(1), 0, None) + 1e-3),
+             "M5": logit(np.clip(np.load(OUT / "event_oof.npz")["M5_prob"].astype(float), 1e-6, 1 - 1e-6))}
+
+    def crossfit(sc):
+        p = np.empty(n)
+        for k in range(1, 6):
+            tr = fold != k
+            lr = LogisticRegression(C=1e6).fit(sc[tr, None], S[tr])
+            p[fold == k] = lr.predict_proba(sc[fold == k, None])[:, 1]
+        return np.clip(p, 1e-5, 1 - 1e-5)
+    pcal = {k: crossfit(v) for k, v in score.items()}
+
+    def centred(r):
+        rc = r.copy()
+        for q in systems:
+            ii = idx[q]; rc[ii] = r[ii] - np.average(r[ii], weights=w[ii])
+        return rc
+    out = {"D5a": {}, "D5b": {}, "D5c": {}}
+    # ---------------- D5a
+    edges = np.array([0, 25, 50, 75, 100, 150, 200, 300, 400.]); nb = len(edges) - 1
+    rng = np.random.default_rng(20261209)
+
+    def band_sums(rc):
+        SP, CNT, SD = np.zeros((len(systems), nb)), np.zeros((len(systems), nb)), np.zeros((len(systems), nb))
+        SS, NN = np.zeros(len(systems)), np.zeros(len(systems))
+        for si, q in enumerate(systems):
+            ii = idx[q]; iu = np.triu_indices(len(ii), 1); d = Dm[q][iu]
+            prod = (rc[ii][:, None] * rc[ii][None, :])[iu]; b = np.digitize(d, edges) - 1; ok = (b >= 0) & (b < nb)
+            SP[si] = np.bincount(b[ok], prod[ok], nb); CNT[si] = np.bincount(b[ok], minlength=nb); SD[si] = np.bincount(b[ok], d[ok], nb)
+            SS[si] = (rc[ii] ** 2).sum(); NN[si] = len(ii)
+        return SP, CNT, SD, SS, NN
+
+    def expfit(corr, cnt, dmean):
+        ok = cnt > 0
+        f = lambda th: float(np.sum(cnt[ok] * (corr[ok] - expit(th[0]) * np.exp(-dmean[ok] / np.exp(th[1]))) ** 2))  # noqa: E731
+        th = min((minimize(f, [a, b], method="Nelder-Mead") for a in (-2, 0) for b in (np.log(30), np.log(150))), key=lambda r_: r_.fun).x
+        return float(expit(th[0])), float(np.exp(th[1]))
+    by_reg_sys = {}
+    for si, q in enumerate(systems):
+        by_reg_sys.setdefault(sys_reg[q], []).append(si)
+    resid = {"logpeak": centred(np.log(np.clip(peak, 0, None) + 1e-3) - score["host"]), "severe": centred(S.astype(float) - pcal["host"])}
+    for key, rc in resid.items():
+        SP, CNT, SD, SS, NN = band_sums(rc)
+        corr = SP.sum(0) / CNT.sum(0) / (SS.sum() / NN.sum()); dmean = SD.sum(0) / CNT.sum(0)
+        bs = []
+        for _ in range(2000):
+            sel = np.concatenate([rng.choice(v, len(v)) for v in by_reg_sys.values()])
+            bs.append(SP[sel].sum(0) / np.maximum(CNT[sel].sum(0), 1) / (SS[sel].sum() / NN[sel].sum()))
+        bs = np.array(bs); c, ell = expfit(corr, CNT.sum(0), dmean)
+        cb = [expfit(b_, CNT.sum(0), dmean) for b_ in bs[:300]]
+        out["D5a"][key] = dict(bands={f"{int(edges[b])}-{int(edges[b + 1])}km": dict(corr=float(corr[b]), ci95=[float(np.quantile(bs[:, b], .025)), float(np.quantile(bs[:, b], .975))], pairs=int(CNT.sum(0)[b]), mean_km=float(dmean[b])) for b in range(nb)},
+                               exp_fit=dict(c=c, range_km=ell, c_ci95=[float(np.quantile([x[0] for x in cb], .025)), float(np.quantile([x[0] for x in cb], .975))], range_ci95=[float(np.quantile([x[1] for x in cb], .025)), float(np.quantile([x[1] for x in cb], .975))]),
+                               by_regime={})
+        for rg, sis in by_reg_sys.items():
+            sis = np.array(sis); cr = SP[sis].sum(0) / np.maximum(CNT[sis].sum(0), 1) / (SS[sis].sum() / NN[sis].sum())
+            c_, l_ = expfit(cr, CNT[sis].sum(0), SD[sis].sum(0) / np.maximum(CNT[sis].sum(0), 1))
+            out["D5a"][key]["by_regime"][rg] = dict(systems=int(len(sis)), corr_0_50=float(SP[sis][:, :2].sum() / max(CNT[sis][:, :2].sum(), 1) / (SS[sis].sum() / NN[sis].sum())), c=c_, range_km=l_)
+    # ---------------- D5b (log-peak residual of the host)
+    rc = resid["logpeak"]; var = float(np.mean(rc ** 2))
+    cty = np.unique(fips); cid = {f: j for j, f in enumerate(cty)}; units_of = [[] for _ in cty]
+    for i, f in enumerate(fips):
+        units_of[cid[f]].append(i)
+    first = np.array([u[0] for u in units_of]); Dc = hav(first, first)
+    same = [(i, j) for u in units_of for a, i in enumerate(u) for j in u[a + 1:] if sysv[i] != sysv[j]]
+    si_, sj_ = np.array([p_[0] for p_ in same]), np.array([p_[1] for p_ in same])
+    a_, b_ = np.where((Dc < 50) & (Dc > 0)); keep = a_ < b_; a_, b_ = a_[keep], b_[keep]
+    cross, within = [], []
+    for ca, cb_ in zip(a_, b_):
+        for i in units_of[ca]:
+            for j in units_of[cb_]:
+                (within if sysv[i] == sysv[j] else cross).append((i, j))
+    def corr_pairs(pairs, boot_key):
+        pi_, pj_ = np.array([p_[0] for p_ in pairs]), np.array([p_[1] for p_ in pairs]); prod = rc[pi_] * rc[pj_]
+        g = np.array([cid[fips[i]] for i in pi_]); grp = pd.Series(np.arange(len(g))).groupby(g).apply(np.array).tolist()
+        bs = []
+        for _ in range(2000):
+            sel = np.concatenate([grp[t] for t in rng.integers(0, len(grp), len(grp))])
+            bs.append(prod[sel].mean() / var)
+        return dict(pairs=int(len(prod)), corr=float(prod.mean() / var), ci95=[float(np.quantile(bs, .025)), float(np.quantile(bs, .975))], resampled=boot_key)
+    out["D5b"] = dict(same_county_other_system=corr_pairs(same, "county"), neighbours_lt50km_other_system=corr_pairs(cross, "county of first unit"),
+                      neighbours_lt50km_same_system=corr_pairs(within, "county of first unit"))
+    # ---------------- D5c
+    def pair_arrays(sys_list, h, p):
+        H1, H2, S1, S2, Dd, P1, P2 = [], [], [], [], [], [], []
+        for q in sys_list:
+            ii = idx[q]; iu = np.triu_indices(len(ii), 1); d = Dm[q][iu]; ok = d < 300
+            a, b = ii[iu[0][ok]], ii[iu[1][ok]]
+            H1.append(h[a]); H2.append(h[b]); S1.append(S[a]); S2.append(S[b]); Dd.append(d[ok]); P1.append(p[a]); P2.append(p[b])
+        return [np.concatenate(x) for x in (H1, H2, S1, S2, Dd, P1, P2)]
+
+    def negcl(th, H1, H2, S1, S2, Dd, P1, P2):
+        rho = expit(th[0]) * np.exp(-Dd / np.exp(th[1])); p11 = _bvn(H1, H2, np.clip(rho, 0, .999))
+        pr = np.where(S1 & S2, p11, np.where(S1, P1 - p11, np.where(S2, P2 - p11, 1 - P1 - P2 + p11)))
+        return -float(np.sum(np.log(np.clip(pr, 1e-12, None))))
+    NSIM = 4000
+    for name, p in pcal.items():
+        h = ndtri(p); rows = []; fits = {}
+        for k in range(1, 6):
+            tr = [q for q in systems if fold[idx[q][0]] != k]
+            arr = pair_arrays(tr, h, p)
+            res = min((minimize(negcl, [a, b], args=tuple(arr), method="Nelder-Mead", options=dict(xatol=1e-3, fatol=1e-3)) for a in (-1.5,) for b in (np.log(40), np.log(150))), key=lambda r_: r_.fun)
+            c, ell = float(expit(res.x[0])), float(np.exp(res.x[1])); fits[k] = dict(c=c, range_km=ell)
+            for q in systems:
+                if fold[idx[q][0]] != k:
+                    continue
+                ii = idx[q]; R = c * np.exp(-Dm[q] / ell); np.fill_diagonal(R, 1.0)
+                L = np.linalg.cholesky(R + 1e-9 * np.eye(len(ii)))
+                eta = L @ rng.standard_normal((len(ii), NSIM)); ind = rng.standard_normal((len(ii), NSIM))
+                obsN = int(S[ii].sum()); obsK = float((cust[ii] * S[ii]).sum() / cust[ii].sum())
+                row = dict(system=q, fold=k, n=int(len(ii)), obsN=obsN, obsK=obsK)
+                for lab, lat in (("indep", ind), ("copula", eta)):
+                    Ss = lat <= h[ii][:, None]; N = Ss.sum(0); K = (cust[ii][:, None] * Ss).sum(0) / cust[ii].sum()
+                    for qn, obs, sim in (("N", obsN, N), ("K", obsK, K)):
+                        lt, eq = np.mean(sim < obs - 1e-12), np.mean(np.abs(sim - obs) <= 1e-12)
+                        row[f"{lab}_{qn}_pit"] = float(lt + rng.uniform() * eq)
+                        row[f"{lab}_{qn}_mean"] = float(sim.mean()); row[f"{lab}_{qn}_var"] = float(sim.var())
+                        for a_lev in (.5, .8, .95):
+                            lo_, hi_ = np.quantile(sim, [(1 - a_lev) / 2, (1 + a_lev) / 2])
+                            row[f"{lab}_{qn}_cov{int(a_lev * 100)}"] = bool(lo_ - 1e-12 <= obs <= hi_ + 1e-12)
+                        if qn == "N":
+                            row[f"{lab}_N_logscore"] = float(-np.log(max(np.mean(sim == obs), 1 / (2 * NSIM))))
+                rows.append(row)
+        df = pd.DataFrame(rows); summ = {"fits_by_fold": fits, "systems": int(len(df))}
+        for lab in ("indep", "copula"):
+            for qn in ("N", "K"):
+                summ[f"{lab}_{qn}"] = dict(cov50=float(df[f"{lab}_{qn}_cov50"].mean()), cov80=float(df[f"{lab}_{qn}_cov80"].mean()), cov95=float(df[f"{lab}_{qn}_cov95"].mean()),
+                                          pit_ks=float(kstest(df[f"{lab}_{qn}_pit"], "uniform").statistic), pit_ks_p=float(kstest(df[f"{lab}_{qn}_pit"], "uniform").pvalue),
+                                          dispersion=float(((df[f"obs{qn}"] - df[f"{lab}_{qn}_mean"]) ** 2).sum() / df[f"{lab}_{qn}_var"].sum()))
+            summ[f"{lab}_N"]["mean_logscore"] = float(df[f"{lab}_N_logscore"].mean())
+        summ["median_sd_ratio_copula_over_indep_N"] = float(np.median(np.sqrt(df["copula_N_var"] / np.maximum(df["indep_N_var"], 1e-12))))
+        summ["obs_vs_expected_total_N"] = [int(df["obsN"].sum()), float(df["indep_N_mean"].sum())]
+        out["D5c"][name] = summ
+        df.to_csv(RES / f"problem_discovery_d5c_{name}.csv", index=False)
+    (RES / "problem_discovery_d5.json").write_text(json.dumps(out, indent=1) + "\n")
+    for key, v in out["D5a"].items():
+        print("D5a", key, {b: f"{x['corr']:+.3f} [{x['ci95'][0]:+.3f},{x['ci95'][1]:+.3f}]" for b, x in v["bands"].items()})
+        print("     fit", {k: (round(x, 3) if isinstance(x, float) else [round(t, 3) for t in x]) for k, x in v["exp_fit"].items()})
+        print("     by regime", {r_: f"n{x['systems']} corr0-50 {x['corr_0_50']:+.3f} c {x['c']:.2f} range {x['range_km']:.0f}" for r_, x in v["by_regime"].items()})
+    for k, v in out["D5b"].items():
+        print("D5b", k, f"pairs {v['pairs']} corr {v['corr']:+.3f} [{v['ci95'][0]:+.3f}, {v['ci95'][1]:+.3f}]")
+    for name, v in out["D5c"].items():
+        print("D5c", name, "fits", {k: f"c {x['c']:.2f} range {x['range_km']:.0f}" for k, x in v["fits_by_fold"].items()}, "| obs vs expected severe total", v["obs_vs_expected_total_N"], "| median SD ratio", round(v["median_sd_ratio_copula_over_indep_N"], 2))
+        for lab in ("indep", "copula"):
+            for qn in ("N", "K"):
+                x = v[f"{lab}_{qn}"]
+                print(f"     {lab:6s} {qn}: cov50 {x['cov50']:.2f} cov80 {x['cov80']:.2f} cov95 {x['cov95']:.2f} | PIT KS {x['pit_ks']:.3f} (p {x['pit_ks_p']:.3f}) | dispersion {x['dispersion']:.2f}" + (f" | logscore {x['mean_logscore']:.3f}" if 'mean_logscore' in x else ""))
+
+
 if __name__ == "__main__":
     import sys
-    {"main": main, "d3c_d4": d3c_d4}[sys.argv[1] if len(sys.argv) > 1 else "main"]()
+    {"main": main, "d3c_d4": d3c_d4, "d5": d5}[sys.argv[1] if len(sys.argv) > 1 else "main"]()
