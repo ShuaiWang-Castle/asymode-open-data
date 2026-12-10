@@ -17,14 +17,15 @@ CBARS, M = (250, 500, 1000, 2000, 4000), 200
 BINS = ((.01, .05), (.05, .10), (.10, .25), (.25, 1.01))
 
 
-def simulate(u, r, y0, s, rng):
-    """u, r [n, T]; y0, s [n] -> realisations [n, M, T]."""
+def simulate(u, r, y0, s, rng, kl=None, kb=None):
+    """u, r [n, T]; y0, s [n] -> realisations [n, M, T]. B0r: repair probability r / ((1 + kl r p)(1 + kb_t)), kl [n], kb [n, T]."""
     n, T = u.shape
     lam0 = y0[:, None] / s[:, None]
     N = np.floor(lam0) + (rng.random((n, M)) < (lam0 - np.floor(lam0)))
     p = np.minimum(s[:, None] * N, 1.0); out = np.empty((n, M, T), np.float32)
     for t in range(T):
-        N = N - rng.binomial(N.astype(np.int64), np.clip(r[:, t:t + 1], 0, 1)) + rng.poisson(np.clip(u[:, t:t + 1] * (1 - p) / s[:, None], 0, 1e6))
+        rr = r[:, t:t + 1] if kl is None else r[:, t:t + 1] / ((1 + kl[:, None] * r[:, t:t + 1] * p) * (1 + kb[:, t:t + 1]))
+        N = N - rng.binomial(N.astype(np.int64), np.clip(rr, 0, 1)) + rng.poisson(np.clip(u[:, t:t + 1] * (1 - p) / s[:, None], 0, 1e6))
         p = np.minimum(s[:, None] * N, 1.0); out[:, :, t] = p
     return out
 
@@ -46,6 +47,9 @@ def width_halflife(tr, mask):
 
 
 def main() -> None:
+    import argparse
+    from probe import ROOT, RUNS
+    ap = argparse.ArgumentParser(); ap.add_argument("--burden", default=None, choices=["oracle"]); a = ap.parse_args()
     s = load_static(); z = np.load(FEAT, allow_pickle=False)
     y, m, w = s["y"].astype(float), s["m"].astype(float), s["w"].astype(float)
     reg, sysv, peak = s["regime"].astype(str), s["system"].astype(str), s["peak"].astype(float)
@@ -53,6 +57,14 @@ def main() -> None:
     P, U, R, _, _ = collect("v1_host_s0", n)
     systems = np.unique(sysv); idx = {q: np.where(sysv == q)[0] for q in systems}
     rng = np.random.default_rng(20261212)
+    KL = KB = None
+    if a.burden == "oracle":                     # B0r: observed ring burden (hour before each step) x RKF kappas of the unit's fold
+        zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
+        assert np.array_equal(zb["fips"].astype(str), z["fips"].astype(str))
+        rings = zb["rings"][:, c0 - 1:c0 - 1 + 144, :].astype(float)                     # [n, 144, 3]
+        kap = {k: json.loads((RUNS / "v1r48_rkf_s0" / f"fold{k:02d}" / "DONE.json").read_text()) for k in range(1, 6)}
+        KL = np.array([kap[f]["rest_kappa_l"] for f in fold]); kbv = np.array([kap[f]["rest_kappa_b"] for f in fold])
+        KB = np.einsum("ntk,nk->nt", np.nan_to_num(rings), kbv)
     crps = {c: np.zeros(n) for c in CBARS}; crps_h = (m * np.abs(P - y)).sum(1)
     rows, wid = [], {c: [] for c in CBARS}
     for q in systems:
@@ -61,7 +73,7 @@ def main() -> None:
         row = dict(system=q, regime=reg[ii[0]], fold=int(fold[ii[0]]), CH_obs=float(Dobs.sum()))
         for c in CBARS:
             sz = np.minimum(c / cust[ii], 1.0)
-            E = simulate(U[ii], R[ii], y0[ii], sz, rng)
+            E = simulate(U[ii], R[ii], y0[ii], sz, rng) if KL is None else simulate(U[ii], R[ii], y0[ii], sz, rng, KL[ii], KB[ii])
             crps[c][ii] = (m[ii] * crps_ens(E, y[ii])).sum(1)
             Ds = (cust[ii][:, None, None] * E * m[ii][:, None, :]).sum(0) / cust[ii].sum(); CH = Ds.sum(1)
             row[f"c{c}_pit"] = float(np.mean(CH < Dobs.sum()) + rng.uniform() * np.mean(CH == Dobs.sum()))
@@ -95,7 +107,7 @@ def main() -> None:
         out["width"][c] = res
         out["storm_CH"][c] = dict(cov50=float(RG[f"c{c}_cov50"].mean()), cov80=float(RG[f"c{c}_cov80"].mean()), cov95=float(RG[f"c{c}_cov95"].mean()),
                                   pit_ks=float(kstest(RG[f"c{c}_pit"], "uniform").statistic), mean_pit=float(RG[f"c{c}_pit"].mean()))
-    (RES / "stochastic_asymode_b0.json").write_text(json.dumps(out, indent=1, default=str) + "\n")
+    (RES / ("stochastic_asymode_b0.json" if a.burden is None else "stochastic_asymode_b0r.json")).write_text(json.dumps(out, indent=1, default=str) + "\n")
     print("chosen cbar by fold", chosen, "| county CRPS vs host (cross-fitted)", f"{100 * pt:+.1f}% [{100 * out['county_crps_vs_host'][1]:+.1f}, {100 * out['county_crps_vs_host'][2]:+.1f}]")
     print("county CRPS vs host by cbar", {c: f"{100 * v:+.1f}%" for c, v in out["county_crps_vs_host_by_cbar"].items()}, "| by category", {k_: f"{100 * v:+.1f}%" for k_, v in out["county_crps_by_category_vs_host"].items()})
     for c in CBARS:
