@@ -433,6 +433,64 @@ def rkd() -> None:
     (RES / "post_onset_rkd.json").write_text(json.dumps(res, indent=1) + "\n")
 
 
+def cc(label: str = "v1r48_rkf_s0", dyn: bool = False) -> None:
+    """CC (notes/DECISION_LAYER_SCOPE_20261210_ZH.md): customer-outage-hours the restoration kernel attributes to regional
+    congestion at origin +48 h: fitted vs all ring kappas zero vs halved, held-out folds, kappa_L unchanged."""
+    import screen
+    import torch
+    from asymode import gcrk_train as G
+    torch.set_num_threads(2)
+    s = load_static(); F, Fs, hist = panel()
+    y, m, y0, w = Fs["y"].astype(float), Fs["m"].astype(float), Fs["y0"].astype(float), s["w"].astype(float)
+    reg, fam = s["regime"].astype(str), s["family"].astype(str); n = len(y); keys, g, counts = boot_setup(reg, fam)
+    cust = F["cust"].astype(float)
+    Fb = screen.attach_burden(Fs, "v1D", SHIFT, "real")
+    P = {k: np.full((n, 144), np.nan) for k in ("fit", "zero", "half")}
+    fold_of = np.zeros(n, int); kap = []
+    for k, dev, held in folds():
+        ck = torch.load(ROOT / "runs" / "geo_weather_20260924" / label / f"fold{k:02d}" / "final.pt", weights_only=False)
+        Fe = Fb
+        if dyn:
+            Fe = dict(Fb); Fe["burden"] = screen.burden_path(Fb, "v1D", SHIFT, dev)
+        e = G.Engine(Fe, dev[:64], None, 0, "W+Cin+RK"); e.model.load_state_dict(ck["model_state"]); e.stats = ck["stats"]
+        rk = e.model.rest; rk.open = True; th = rk.theta_b.detach().clone()
+        kap.append((rk.B_SCALE * th).tolist())
+        for name, f_ in (("fit", 1.0), ("zero", 0.0), ("half", 0.5)):
+            with torch.no_grad():
+                rk.theta_b.copy_(th * f_)
+            P[name][held] = G.export(e, Fe, held)["P"].astype(float)
+        with torch.no_grad():
+            rk.theta_b.copy_(th)
+        fold_of[held] = k
+    av = ~np.isnan(P["fit"][:, :H]).any(1) & (m.sum(1) > 0)
+    coh = {k: cust * np.nan_to_num(v[:, :H]).sum(1) for k, v in P.items()}
+    mm = m[:, :H]
+    fit_obs = float((w * cust * (mm * np.nan_to_num(P["fit"][:, :H])).sum(1))[av].sum() / (w * cust * (mm * y[:, :H]).sum(1))[av].sum())
+    out_ = y0 >= .01
+    strata = {"all": av, "out": av & out_, "y0_ge_10": av & (y0 >= .10), **{r: av & (reg == r) for r in REGIMES}}
+    res = {"label": label, "dyn": dyn, "units": int(av.sum()), "kappa_rings_by_fold": kap, "fitted_over_observed_coh": fit_obs,
+           "sanity_pass": bool(.75 <= fit_obs <= 1.25), "share": {}, "fold_range": {}, "etr_shift_h": {}}
+    for sk, sv in strata.items():
+        if sv.sum() < 10:
+            continue
+        res["share"][sk] = {"zero": ratio_ci(coh["zero"], coh["fit"], sv, w, keys, g, counts), "half": ratio_ci(coh["half"], coh["fit"], sv, w, keys, g, counts),
+                            "coh_fit_weighted": float((w * coh["fit"])[sv].sum())}
+    for sc in ("zero", "half"):
+        fr = [float(1 - (w * coh[sc])[av & (fold_of == k)].sum() / (w * coh["fit"])[av & (fold_of == k)].sum()) for k in range(1, 6)]
+        res["fold_range"][sc] = fr
+    sel = av & out_
+    for frac, lab in ((.5, "half"), (.1, "ninety")):
+        T = {k: etr(np.nan_to_num(v), y0, frac) for k, v in P.items()}
+        res["etr_shift_h"][lab] = {sc: float(np.average((T[sc] - T["fit"])[sel], weights=w[sel])) for sc in ("zero", "half")}
+    f = lambda v: f"{100 * v[0]:+.1f}% [{100 * v[1]:+.1f}, {100 * v[2]:+.1f}]"  # noqa: E731
+    print(f"{label}: units {res['units']}, fitted/observed COH {fit_obs:.3f} (sanity {'pass' if res['sanity_pass'] else 'FAIL'}) | ring kappas by fold", [[round(x, 1) for x in r] for r in kap])
+    for sk, v in res["share"].items():
+        print(f"   {sk:14s} share removed if no congestion {f(v['zero'])} | halved {f(v['half'])}")
+    print("   fold range (zero)", [round(100 * x, 1) for x in res["fold_range"]["zero"]], "| (half)", [round(100 * x, 1) for x in res["fold_range"]["half"]])
+    print("   restoration-time shift of out units (h):", res["etr_shift_h"])
+    (RES / f"post_onset_cc_{label}.json").write_text(json.dumps(res, indent=1) + "\n")
+
+
 def rko() -> None:
     """RKO (notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md): RKF's held-out rates and kappas with the ring burden
     fixed at the origin (implementation check) or the observed burden of each previous hour (oracle)."""
@@ -539,4 +597,7 @@ def zhu48() -> None:
 if __name__ == "__main__":
     if sys.argv[1] == "rke2":
         RATIO_OF_MEANS = True
+    if sys.argv[1] == "cc":
+        cc(*sys.argv[2:3], *([True] if sys.argv[3:4] == ["dyn"] else []))
+        sys.exit(0)
     {"fit": fit, "score": score, "etr": etr_followup, "clim0": clim0, "n1": n1, "rko": rko, "rke2": rko, "zhu48": zhu48, "rkd": rkd}[sys.argv[1]]()
