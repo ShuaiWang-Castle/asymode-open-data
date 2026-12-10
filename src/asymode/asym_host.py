@@ -109,11 +109,14 @@ def stock_path_loop(u, r, y0):
 def stock_path_capacity(u, r, y0, kl, kb):
     """Stock with capacity-limited, regionally slowed restoration (plain autograd):
     p_s = clip(p_{s-1} + u_s (1 - p_{s-1}) - r_s p_{s-1} / ((1 + kl r_s p_{s-1}) (1 + kb)), 0, 1), p_{-1} = y0.
-    kl: scalar >= 0, kb: [B] >= 0; with both zero this is stock_path."""
+    kl: scalar >= 0, kb: [B] >= 0 (held over the rollout) or [B, T] (time-varying burden, RKD); with both zero this is
+    stock_path."""
     p, out = y0, []
     inv = 1.0 / (1.0 + kb)
+    tv = inv.dim() == 2
     for s in range(u.shape[1]):
-        p = (p + u[:, s] * (1.0 - p) - r[:, s] * p * inv / (1.0 + kl * r[:, s] * p)).clamp(0.0, 1.0)
+        iv = inv[:, s] if tv else inv
+        p = (p + u[:, s] * (1.0 - p) - r[:, s] * p * iv / (1.0 + kl * r[:, s] * p)).clamp(0.0, 1.0)
         out.append(p)
     return torch.stack(out, 1)
 

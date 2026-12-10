@@ -114,6 +114,35 @@ def attach_burden(F: dict, data: str, d: int, mode: str) -> dict:
     return F
 
 
+def burden_path(F: dict, data: str, d: int, dev: np.ndarray) -> np.ndarray:
+    """RKD (notes/SPATIAL_DISSOCIATION_SCOPE_20261210_ZH.md): b_k(t) = b_k(origin - 1) x D_k(t) for rollout hour t, where
+    D_k(t) = sum w b_k(origin - 1 + t) / sum w b_k(origin - 1) over the TRAINING units of the same regime and origin-burden
+    class (<0.5%, 0.5-5%, >=5% in ring k), pooled over regimes when a cell has fewer than 5 training units (ratio of
+    design-weighted means, as RKE2); held after the last available hour; b_k(origin - 1) = 0 gives a zero path. For a
+    held-out unit only its own burden in the hour before the origin is read. Returns [N, 144, 3] float32."""
+    z = np.load(ROOT / "data" / "interim" / "panel_v1" / f"burden_{data}.npz")
+    assert np.array_equal(z["fips"], F["fips"]) and np.array_equal(z["system"], F["system"]) and tuple(z["ring_km"]) == RING_KM
+    rings = np.nan_to_num(z["rings"].astype(np.float64)); c0 = int(z["col_origin"])
+    fut = rings[:, c0 + d - 1:, :]; b0 = fut[:, 0, :]; ta = fut.shape[1]
+    w, reg = F["w"].astype(np.float64), np.asarray(F["regime"]).astype(str)
+    isdev = np.zeros(len(w), bool); isdev[dev] = True
+    D = np.zeros((len(w), 144, b0.shape[1]))
+    for k in range(b0.shape[1]):
+        cls = np.digitize(b0[:, k], [.005, .05]); pos = b0[:, k] > 0
+        for r in np.unique(reg):
+            for c in range(3):
+                te = (reg == r) & (cls == c) & pos
+                if not te.any():
+                    continue
+                tr = isdev & te
+                if tr.sum() < 5:
+                    tr = isdev & (cls == c) & pos
+                cur = (w[tr, None] * fut[tr, :, k]).sum(0) / max((w[tr] * b0[tr, k]).sum(), 1e-300)
+                full = np.r_[cur, np.repeat(cur[-1], max(144 - ta, 0))][:144]
+                D[te, :, k] = full[None, :]
+    return (b0[:, None, :] * D).astype(np.float32)
+
+
 def attach_hist(F: dict, mode: str) -> dict:
     """County outage record in EAGLE-I 2014-2017 (info-ceiling block H; perm = its county-permuted version Hp):
     log1p, standardised over all county-events (pre-frame data, no outcome), missing values set to 0, plus two
@@ -169,6 +198,7 @@ def main():
     ap.add_argument("--burden-input", default=None, choices=["real", "perm"], help="control: the burden as three plain recovery inputs (zero initial weights), no kernel")
     ap.add_argument("--lr-recovery", type=float, default=None, help="control: learning rate of the recovery network (default: the host's 3e-4)")
     ap.add_argument("--hist", default=None, choices=["real", "perm"], help="pre-frame outage history for arm W+Cin+VH (perm: county-permuted null)")
+    ap.add_argument("--burden-dyn", action="store_true", help="RKD: with --burden real, the burden evolves along the training units' class curve")
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     if a.lr_recovery is not None:
@@ -217,14 +247,30 @@ def main():
         out = RUNS / a.label / f"fold{k:02d}"
         if (out / "DONE.json").exists():
             continue
+        run = out / "RUNNING"            # scheduling guard: a fold another worker is training right now is skipped
+        if run.exists():
+            try:
+                os.kill(int(run.read_text().strip()), 0); alive = True
+            except (ValueError, ProcessLookupError):
+                alive = False
+            except PermissionError:
+                alive = True
+            if alive:
+                print(f"[{a.label} f{k}] in progress in another process, skipped", flush=True)
+                continue
         # I20 never reuses a partial directory, including an existing empty one.
         out.mkdir(parents=True, exist_ok=a.arm != "CRK+Cin")
+        run.write_text(str(os.getpid()))
         dev, held = np.array(sp[a.design][str(k)]["dev"]), np.array(sp[a.design][str(k)]["outer"])
         if a.arm == "CRK+Cin" and len(np.unique(F["fips"][dev])) < 32:
             raise ValueError("I20 real training requires at least 32 unique fitting counties")
         t0 = time.time()
         log = lambda s: print(f"[{a.label} f{k}] {s}", flush=True)  # noqa: E731
-        Ff = design_weighted(F, dev) if a.design_weights else F
+        Fk = F
+        if a.burden_dyn:                 # RKD: per-fold burden path from the training units' curves
+            assert a.burden == "real" and a.arm == "W+Cin+RK", "RKD: the time-varying burden goes with the restoration-side kernel only"
+            Fk = dict(F); Fk["burden"] = burden_path(F, a.data, a.origin_shift, dev)
+        Ff = design_weighted(Fk, dev) if a.design_weights else Fk
         e = G.refit(Ff, dev, a.steps, a.seed, a.arm, log=log)
         res = G.export(e, Ff, held)
         np.savez_compressed(out / "outer.npz", **res)
@@ -240,6 +286,7 @@ def main():
             rk = e.model.rest
             extra = dict(rest_kappa_l=float(rk.L_SCALE * rk.theta_l.detach()), rest_kappa_b=(rk.B_SCALE * rk.theta_b.detach()).tolist(), burden=a.burden)
         extra["origin_shift"] = a.origin_shift
+        extra["burden_dyn"] = bool(a.burden_dyn)
         extra["lr_recovery"] = G.LR_RECOVERY
         extra["burden_input"] = a.burden_input
         if a.arm == "CRK+Cin":
@@ -251,6 +298,7 @@ def main():
         (out / "DONE.json").write_text(json.dumps(dict(label=a.label, data=a.data, arm=a.arm, phi=a.phi, keep=a.keep, train_mask=a.train_mask, mask_placebo=a.mask_placebo, ctx_geo=a.ctx_geo, xu_phi=a.xu_phi, design=a.design, design_weights=a.design_weights, fold=k,
                                                        steps=a.steps, seed=a.seed, fit_loss=e.last_loss,
                                                        seconds=round(time.time() - t0, 1), **extra), indent=1) + "\n")
+        run.unlink(missing_ok=True)
         log(f"done in {time.time() - t0:.0f} s, fit loss {e.last_loss:.4e}")
 
 

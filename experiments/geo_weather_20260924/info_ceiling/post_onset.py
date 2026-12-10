@@ -185,8 +185,9 @@ def ratio_ci(a, b, sub, w, keys, g, counts, sqrt=False):
     return [float(1 - tr((w * a)[sub].sum() / (w * b)[sub].sum())), float(np.quantile(d, .025)), float(np.quantile(d, .975))]
 
 
-def transfer(F0, label, arm, burden, d, n, mode="real"):
-    """Held-out rollout of a model trained at +48 h on the panel shifted by d (as transfer_roll.py)."""
+def transfer(F0, label, arm, burden, d, n, mode="real", dyn=False):
+    """Held-out rollout of a model trained at +48 h on the panel shifted by d (as transfer_roll.py); dyn: RKD burden path
+    recomputed per fold at this origin from that fold's training units."""
     import screen
     import torch
     from asymode import gcrk_train as G
@@ -195,10 +196,13 @@ def transfer(F0, label, arm, burden, d, n, mode="real"):
     P = np.full((n, 144), np.nan)
     for k, dev, held in folds():
         ck = torch.load(ROOT / "runs" / "geo_weather_20260924" / label / f"fold{k:02d}" / "final.pt", weights_only=False)
-        e = G.Engine(Fb, dev[:64], None, 0, arm); e.model.load_state_dict(ck["model_state"]); e.stats = ck["stats"]
+        Fe = Fb
+        if dyn:
+            Fe = dict(Fb); Fe["burden"] = screen.burden_path(Fb, "v1D", d, dev)
+        e = G.Engine(Fe, dev[:64], None, 0, arm); e.model.load_state_dict(ck["model_state"]); e.stats = ck["stats"]
         if e.model.rest is not None:
             e.model.rest.open = True
-        P[held] = G.export(e, Fb, held)["P"].astype(float)
+        P[held] = G.export(e, Fe, held)["P"].astype(float)
     return P
 
 
@@ -360,6 +364,75 @@ def n1() -> None:
     (RES / "post_onset_n1.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
+def pooled_etr(arms: dict, pairs, tag: str) -> dict:
+    """Restoration-time MAE of the units out at the origin, models trained at +48 h transferred to +24/+48/+72/+96 h,
+    first 48 h, pooled over the four origins (as n1). arms: name -> (label, arm, burden, mode, dyn)."""
+    import screen
+    s = load_static(); w, reg, fam = s["w"].astype(float), s["regime"].astype(str), s["family"].astype(str)
+    F0 = screen.load("v1D"); n = len(w); keys, g, counts = boot_setup(reg, fam)
+    rows = {lab: {k_: [] for k_ in ("ae", "sel", "big")} for lab in ("half", "ninety")}
+    for d in (24, 48, 72, 96):
+        Fs = screen.shift_origin(F0, d); y, m, y0 = Fs["y"].astype(float), Fs["m"].astype(float), Fs["y0"].astype(float)
+        sel = (y0 >= .01) & (m[:, :48].sum(1) > 0); yobs = np.where(m > 0, y, np.inf)
+        P = {k_: transfer(F0, lab_, arm_, bur_, d, n, mode_, dyn_) for k_, (lab_, arm_, bur_, mode_, dyn_) in arms.items()}
+        for frac, lab in ((.5, "half"), (.1, "ninety")):
+            To = etr(yobs, y0, frac, 48)
+            ae = {k_: np.abs(np.clip(etr(np.nan_to_num(v), y0, frac, 48), 1, 49) - To) for k_, v in P.items()}
+            ok = sel & np.all([~np.isnan(v[:, :48]).any(1) for v in P.values()], 0)
+            rows[lab]["ae"].append(ae); rows[lab]["sel"].append(ok); rows[lab]["big"].append(ok & (y0 >= .10))
+        print(f"[{tag}] origin +{d} h done", flush=True)
+    W4, G4 = np.tile(w, 4), np.tile(g, 4); out = {}
+    for lab in ("half", "ninety"):
+        AE = {k_: np.concatenate([r_[k_] for r_ in rows[lab]["ae"]]) for k_ in rows[lab]["ae"][0]}
+        SEL, BIG = np.concatenate(rows[lab]["sel"]), np.concatenate(rows[lab]["big"])
+        res = {"rows": int(SEL.sum()), "mae_h": {k_: float(np.average(v[SEL], weights=W4[SEL])) for k_, v in AE.items()},
+               "big_rows": int(BIG.sum()), "big_mae_h": {k_: float(np.average(v[BIG], weights=W4[BIG])) for k_, v in AE.items()}}
+        for a_, b_ in pairs:
+            res[f"{a_}_vs_{b_}"] = ratio_ci(AE[a_], AE[b_], SEL, W4, keys, G4, counts)
+            res[f"big_{a_}_vs_{b_}"] = ratio_ci(AE[a_], AE[b_], BIG, W4, keys, G4, counts)
+        out[lab] = res
+    return out
+
+
+def rkd() -> None:
+    """RKD (notes/SPATIAL_DISSOCIATION_SCOPE_20261210_ZH.md): time-varying regional burden vs fixed (RKF) and hostF, seed 0."""
+    s = load_static(); F, Fs, hist = panel()
+    y, m, y0, w = Fs["y"].astype(float), Fs["m"].astype(float), Fs["y0"].astype(float), s["w"].astype(float)
+    reg, fam, peak = s["regime"].astype(str), s["family"].astype(str), s["peak"].astype(float)
+    n = len(y); keys, g, counts = boot_setup(reg, fam)
+    import screen
+    P = {"hostF": collect("v1r48_hostf_s0", n)[0], "RKF": collect("v1r48_rkf_s0", n)[0], "RKD": collect("v1r48_rkd_s0", n)[0], "Zhu": collect("v1r48_zhu_s0", n)[0]}
+    av = np.all([~np.isnan(v[:, :H]).any(1) for v in P.values()], 0) & (m.sum(1) > 0)
+    out_, S = y0 >= .01, peak >= .10
+    sse = lambda Q: (m[:, :H] * (np.nan_to_num(Q[:, :H]) - y[:, :H]) ** 2).sum(1)  # noqa: E731
+    res = {"units": int(av.sum()), "rmse": {}, "etr48": {}}
+    for b_ in ("RKF", "hostF", "Zhu"):
+        res["rmse"][f"RKD_vs_{b_}"] = {k: ratio_ci(sse(P["RKD"]), sse(P[b_]), sub, w, keys, g, counts, sqrt=True)
+                                       for k, sub in (("all", av), ("out", av & out_), ("S", av & S))}
+    yobs = np.where(m > 0, y, np.inf); sel = av & out_; big = sel & (y0 >= .10)
+    for frac, lab in ((.5, "half"), (.1, "ninety")):
+        To = etr(yobs, y0, frac); ae = {k: np.abs(etr(np.nan_to_num(v), y0, frac) - To) for k, v in P.items()}
+        r_ = {"mae_h": {k: float(np.average(v[sel], weights=w[sel])) for k, v in ae.items()},
+              "big_mae_h": {k: float(np.average(v[big], weights=w[big])) for k, v in ae.items()}}
+        for b_ in ("RKF", "hostF", "Zhu"):
+            r_[f"RKD_vs_{b_}"] = ratio_ci(ae["RKD"], ae[b_], sel, w, keys, g, counts)
+            r_[f"big_RKD_vs_{b_}"] = ratio_ci(ae["RKD"], ae[b_], big, w, keys, g, counts)
+        res["etr48"][lab] = r_
+    arms = {"hostF": ("v1r48_hostf_s0", "W+Cin", False, "real", False), "RKF": ("v1r48_rkf_s0", "W+Cin+RK", True, "real", False),
+            "RKD": ("v1r48_rkd_s0", "W+Cin+RK", True, "real", True)}
+    res["pooled_first48"] = pooled_etr(arms, (("RKD", "RKF"), ("RKD", "hostF"), ("RKF", "hostF")), "RKD")
+    p9 = res["pooled_first48"]["ninety"]["RKD_vs_RKF"]; rm = res["rmse"]["RKD_vs_RKF"]["all"]
+    res["verdict"] = "candidate (seed-1 replication next)" if p9[0] >= .10 and p9[1] > 0 and rm[0] >= -.01 else "dynamic burden not better than fixed"
+    f = lambda v: f"{100 * v[0]:+.1f}% [{100 * v[1]:+.1f}, {100 * v[2]:+.1f}]"  # noqa: E731
+    print("RMSE", {k: {kk: f(vv) for kk, vv in v.items()} for k, v in res["rmse"].items()})
+    for lab in ("half", "ninety"):
+        r_ = res["etr48"][lab]; q_ = res["pooled_first48"][lab]
+        print(f"+48 {lab}: MAE", {k: round(v, 1) for k, v in r_["mae_h"].items()}, {k: f(v) for k, v in r_.items() if "_vs_" in k})
+        print(f"pooled {lab}: MAE", {k: round(v, 1) for k, v in q_["mae_h"].items()}, {k: f(v) for k, v in q_.items() if "_vs_" in k})
+    print("verdict:", res["verdict"])
+    (RES / "post_onset_rkd.json").write_text(json.dumps(res, indent=1) + "\n")
+
+
 def rko() -> None:
     """RKO (notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md): RKF's held-out rates and kappas with the ring burden
     fixed at the origin (implementation check) or the observed burden of each previous hour (oracle)."""
@@ -466,4 +539,4 @@ def zhu48() -> None:
 if __name__ == "__main__":
     if sys.argv[1] == "rke2":
         RATIO_OF_MEANS = True
-    {"fit": fit, "score": score, "etr": etr_followup, "clim0": clim0, "n1": n1, "rko": rko, "rke2": rko, "zhu48": zhu48}[sys.argv[1]]()
+    {"fit": fit, "score": score, "etr": etr_followup, "clim0": clim0, "n1": n1, "rko": rko, "rke2": rko, "zhu48": zhu48, "rkd": rkd}[sys.argv[1]]()
