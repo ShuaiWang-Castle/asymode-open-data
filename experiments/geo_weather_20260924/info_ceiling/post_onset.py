@@ -2,6 +2,9 @@
 
   python post_onset.py fit     LightGBM arms GBM and GBMb, event folds -> OUT/post48_<arm>.npy
   python post_onset.py score   all arms -> results/v1/info_ceiling/post_onset_48.json
+  python post_onset.py etr     follow-ups E1 (restoration-time intervals at +48 h) and E2 (origins +24/+72/+96, models
+                               trained at +48 h transferred) -> results/v1/info_ceiling/post_onset_etr.json
+  python post_onset.py clim0   follow-up E3: regime climatology at the registered (pre-storm) origin -> post_onset_clim0.json
 """
 from __future__ import annotations
 
@@ -11,7 +14,7 @@ import time
 
 import numpy as np
 
-from probe import BOOT_SEED, B, EXP, OUT, REGIMES, RES, ROOT, TRAJ_PARAMS, TRAJ_ROUNDS, folds, load_static
+from probe import BOOT_SEED, B, EVENT_PARAMS, EVENT_ROUNDS, EXP, FEAT, OUT, REGIMES, RES, ROOT, TRAJ_PARAMS, TRAJ_ROUNDS, folds, load_static
 from score_dose import collect
 
 sys.path.insert(0, str(EXP))
@@ -67,7 +70,7 @@ def fit() -> None:
         np.save(f, P)
 
 
-def empirical(y, m, w, y0, reg):
+def empirical(y, m, w, y0, reg, H=H):
     """EMP: size-class x regime survival of the stock for units out at the origin; regime climatology for the others."""
     P = np.zeros_like(y); out = y0 >= .01
     for k, dev, outer in folds():
@@ -163,5 +166,127 @@ def score() -> None:
         print("GBMb vs GBM:", {k: f(v) for k, v in res["GBMb_vs_GBM"].items()})
 
 
+def boot_setup(reg, fam):
+    keys = sorted(set(zip(reg, fam))); gid = {kk: j for j, kk in enumerate(keys)}; g = np.array([gid[kk] for kk in zip(reg, fam)])
+    rng = np.random.default_rng(BOOT_SEED); counts = np.zeros((B, len(keys)))
+    for r in REGIMES:
+        js = np.array([gid[kk] for kk in keys if kk[0] == r]); counts[:, js] = rng.multinomial(len(js), np.full(len(js), 1 / len(js)), size=B)
+    return keys, g, counts
+
+
+def ratio_ci(a, b, sub, w, keys, g, counts, sqrt=False):
+    """1 - sum w a / sum w b over sub (sqrt: RMSE scale), family-cluster bootstrap within regime."""
+    def gs(v):
+        o = np.zeros(len(keys)); np.add.at(o, g[sub], (w * v)[sub]); return o
+    qa, qb = counts @ gs(a), counts @ gs(b); ok = qb > 0
+    tr = (lambda x: np.sqrt(x)) if sqrt else (lambda x: x)
+    d = 1 - tr(qa[ok] / qb[ok])
+    return [float(1 - tr((w * a)[sub].sum() / (w * b)[sub].sum())), float(np.quantile(d, .025)), float(np.quantile(d, .975))]
+
+
+def transfer(F0, label, arm, burden, d, n):
+    """Held-out rollout of a model trained at +48 h on the panel shifted by d (as transfer_roll.py)."""
+    import screen
+    import torch
+    from asymode import gcrk_train as G
+    torch.set_num_threads(2)
+    Fs = screen.shift_origin(F0, d); Fb = screen.attach_burden(Fs, "v1D", d, "real") if burden else Fs
+    P = np.full((n, 144), np.nan)
+    for k, dev, held in folds():
+        ck = torch.load(ROOT / "runs" / "geo_weather_20260924" / label / f"fold{k:02d}" / "final.pt", weights_only=False)
+        e = G.Engine(Fb, dev[:64], None, 0, arm); e.model.load_state_dict(ck["model_state"]); e.stats = ck["stats"]
+        if e.model.rest is not None:
+            e.model.rest.open = True
+        P[held] = G.export(e, Fb, held)["P"].astype(float)
+    return P
+
+
+def direct_etr(Tobs, y0, reg, w, Xd, sel):
+    """EMPm (weighted median by size class x regime) and GBMd (LightGBM L1 on the restoration time), event folds."""
+    import lightgbm as lgb
+    n = len(y0); em, gb = np.full(n, np.nan), np.full(n, np.nan); ar = np.arange(n)
+    for k, dev, outer in folds():
+        tr_all = np.isin(ar, dev) & sel; te_all = np.isin(ar, outer) & sel
+        for r in REGIMES:
+            for lo, hi in SIZE_BINS:
+                cell = (y0 >= lo) & (y0 < hi)
+                tr = tr_all & cell & (reg == r); te = te_all & cell & (reg == r)
+                if not te.any():
+                    continue
+                if tr.sum() < 5:
+                    tr = tr_all & cell
+                o = np.argsort(Tobs[tr]); c = np.cumsum(w[tr][o]) / w[tr].sum()
+                em[te] = Tobs[tr][o][min(np.searchsorted(c, .5), tr.sum() - 1)]
+        bst = lgb.train(dict(EVENT_PARAMS, objective="l1", num_threads=2, verbose=-1), lgb.Dataset(Xd[tr_all], Tobs[tr_all], weight=w[tr_all]), EVENT_ROUNDS)
+        gb[te_all] = bst.predict(Xd[te_all])
+    return em, gb
+
+
+def etr_followup() -> None:
+    import screen
+    s = load_static(); w, reg, fam = s["w"].astype(float), s["regime"].astype(str), s["family"].astype(str)
+    F0 = screen.load("v1D"); n = len(w); keys, g, counts = boot_setup(reg, fam)
+    Wh = np.asarray(np.load(OUT / "Wh.npy", mmap_mode="r")); wc = list(s["Whcols"].astype(str))
+    zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
+    out = {}
+    f = lambda v: f"{100 * v[0]:+.1f}% [{100 * v[1]:+.1f}, {100 * v[2]:+.1f}]"  # noqa: E731
+    for d, Hh in ((48, 96), (24, 48), (48, 48), (72, 48), (96, 48)):
+        Fs = screen.shift_origin(F0, d); y, m, y0 = Fs["y"].astype(float), Fs["m"].astype(float), Fs["y0"].astype(float)
+        hist = screen.hist_features(F0["y_full"][:, d:d + 72].astype(np.float64), F0["obs_full"][:, d:d + 72].astype(bool))
+        cnt = m[:, :Hh].sum(1); sel = (y0 >= .01) & (cnt > 0)
+        yobs = np.where(m > 0, y, np.inf)
+        P = {"hostF": transfer(F0, "v1r48_hostf_s0", "W+Cin", False, d, n), "RKF": transfer(F0, "v1r48_rkf_s0", "W+Cin+RK", True, d, n),
+             "EMP": empirical(y, m, w, y0, reg, 144 - d)}
+        if d == 48:
+            ref = collect("v1r48_hostf_s0", n)[0]; hh = ~np.isnan(ref).any(1)
+            out["transfer_check_max_abs_diff_at_48"] = float(np.nanmax(np.abs(P["hostF"][hh, :96] - ref[hh, :96])))
+        rings = np.nan_to_num(zb["rings"][:, c0 + d - 1, :].astype(np.float32))
+        summ = []
+        for L in (24, 48):
+            seg = Wh[:, d:d + L]
+            summ += [seg[:, :, wc.index("gust")].max(1), seg[:, :, wc.index("wind_speed")].max(1), seg[:, :, wc.index("gust_excess_energy")].max(1),
+                     seg[:, :, wc.index("precip")].sum(1), seg[:, :, wc.index("snowfall")].sum(1), seg[:, :, wc.index("t2m_c")].min(1)]
+        Xd = np.column_stack([b_block(s, hist), rings, np.stack(summ, 1)]).astype(np.float32)
+        res = {"origin": d, "hours": Hh, "units_out": int(sel.sum())}
+        for frac, lab in ((.5, "half"), (.1, "ninety")):
+            To = etr(yobs, y0, frac, Hh)
+            Tp = {k_: etr(np.nan_to_num(v), y0, frac, Hh) for k_, v in P.items()}
+            Tp["EMPm"], Tp["GBMd"] = direct_etr(To, y0, reg, w, Xd, sel)
+            ae = {k_: np.abs(np.clip(v, 1, Hh + 1) - To) for k_, v in Tp.items()}
+            ok = sel & np.all([~np.isnan(v) for v in ae.values()], 0)
+            r_ = {"mae_h": {k_: float(np.average(v[ok], weights=w[ok])) for k_, v in ae.items()}, "obs_median_h": float(np.median(To[ok])),
+                  "units": int(ok.sum())}
+            for a_, b_ in (("RKF", "hostF"), ("hostF", "EMP"), ("RKF", "EMP"), ("hostF", "EMPm"), ("RKF", "EMPm"), ("hostF", "GBMd"), ("RKF", "GBMd"), ("GBMd", "EMPm")):
+                r_[f"{a_}_vs_{b_}"] = ratio_ci(ae[a_], ae[b_], ok, w, keys, g, counts)
+            big = ok & (y0 >= .10)
+            r_["y0_ge_10pct"] = {"units": int(big.sum()), "mae_h": {k_: float(np.average(v[big], weights=w[big])) for k_, v in ae.items()},
+                                 "RKF_vs_hostF": ratio_ci(ae["RKF"], ae["hostF"], big, w, keys, g, counts)}
+            res[lab] = r_
+            print(f"origin +{d} h, {Hh} h, {lab}: units {r_['units']} obs median {r_['obs_median_h']:.0f} h | MAE", {k_: round(v, 1) for k_, v in r_["mae_h"].items()},
+                  "| RKF vs hostF", f(r_["RKF_vs_hostF"]), "| hostF vs EMPm", f(r_["hostF_vs_EMPm"]), "| hostF vs GBMd", f(r_["hostF_vs_GBMd"]),
+                  "| RKF vs GBMd", f(r_["RKF_vs_GBMd"]), "| y0>=10%: RKF vs hostF", f(r_["y0_ge_10pct"]["RKF_vs_hostF"]), flush=True)
+        out[f"{d}_{Hh}"] = res
+    (RES / "post_onset_etr.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
+def clim0() -> None:
+    s = load_static(); y, m, w = s["y"].astype(float), s["m"].astype(float), s["w"].astype(float)
+    reg, fam, peak = s["regime"].astype(str), s["family"].astype(str), s["peak"].astype(float)
+    z = np.load(FEAT, allow_pickle=False); y0 = z["y0"].astype(float); n = len(y)
+    keys, g, counts = boot_setup(reg, fam)
+    C = empirical(y, m, w, y0, reg, 144)
+    sse = lambda P: (m * (np.nan_to_num(P) - y) ** 2).sum(1)  # noqa: E731
+    out = {}
+    for lab in ("v1_host_s0", "v1_hostf_s0"):
+        P = collect(lab, n)[0]; av = ~np.isnan(P).any(1) & (m.sum(1) > 0)
+        out[lab] = {k_: ratio_ci(sse(C), sse(P), av & sv, w, keys, g, counts, sqrt=True)
+                    for k_, sv in (("S", peak >= .10), ("all", np.ones(n, bool)), ("nonS", peak < .10))}
+        print("CLIM vs", lab, {k_: f"{100 * v[0]:+.2f}% [{100 * v[1]:+.2f}, {100 * v[2]:+.2f}]" for k_, v in out[lab].items()}, flush=True)
+    zero = np.zeros_like(y); av = m.sum(1) > 0
+    out["CLIM_vs_zero"] = {k_: ratio_ci(sse(C), sse(zero), av & sv, w, keys, g, counts, sqrt=True) for k_, sv in (("S", peak >= .10), ("all", np.ones(n, bool)), ("nonS", peak < .10))}
+    print("CLIM vs all-zero", {k_: f"{100 * v[0]:+.2f}% [{100 * v[1]:+.2f}, {100 * v[2]:+.2f}]" for k_, v in out["CLIM_vs_zero"].items()})
+    (RES / "post_onset_clim0.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
 if __name__ == "__main__":
-    {"fit": fit, "score": score}[sys.argv[1]]()
+    {"fit": fit, "score": score, "etr": etr_followup, "clim0": clim0}[sys.argv[1]]()
