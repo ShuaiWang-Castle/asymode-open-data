@@ -380,19 +380,42 @@ def rko() -> None:
         return out
     kb_fix = np.repeat(np.einsum("nk,nk->n", rings[:, c0 + SHIFT - 1, :], KB)[:, None], H, 1)
     kb_orc = np.einsum("ntk,nk->nt", rings[:, c0 + SHIFT - 1:c0 + SHIFT - 1 + H, :], KB)
-    Pf, Po = path(kb_fix), path(kb_orc)
+    # RKE: forecastable burden path = burden at the origin x empirical decay curve (regime x origin-burden class), event folds
+    b0 = rings[:, c0 + SHIFT - 1, :]; fut = rings[:, c0 + SHIFT - 1:c0 + SHIFT - 1 + H, :]
+    D = np.zeros_like(fut); ar = np.arange(n)
+    for k_, dev, outer in folds():
+        for j in range(3):
+            cls = np.digitize(b0[:, j], [.005, .05])
+            for r_ in REGIMES:
+                for c in range(3):
+                    te = np.isin(ar, outer) & (reg == r_) & (cls == c) & (b0[:, j] > 0)
+                    if not te.any():
+                        continue
+                    tr = np.isin(ar, dev) & (reg == r_) & (cls == c) & (b0[:, j] > 0)
+                    if tr.sum() < 5:
+                        tr = np.isin(ar, dev) & (cls == c) & (b0[:, j] > 0)
+                    D[te, :, j] = (w[tr, None] * fut[tr, :, j] / b0[tr, j][:, None]).sum(0) / w[tr].sum()
+    kb_emp = np.einsum("ntk,nk->nt", b0[:, None, :] * D, KB)
+    Pf, Po, Pe = path(kb_fix), path(kb_orc), path(kb_emp)
     hh = ~np.isnan(P0[:, :H]).any(1)
     res = {"check_max_abs_diff_fixed_vs_saved": float(np.abs(Pf[hh, :H] - P0[hh, :H]).max())}
     sel = (y0 >= .01) & (m[:, :H].sum(1) > 0) & hh; yobs = np.where(m > 0, y, np.inf)
     sse = lambda P: (m[:, :H] * (P[:, :H] - y[:, :H]) ** 2).sum(1)  # noqa: E731
     allu = hh & (m[:, :H].sum(1) > 0)
     res["rmse_oracle_vs_fixed"] = {"all": ratio_ci(sse(Po), sse(Pf), allu, w, keys, g, counts, sqrt=True), "out": ratio_ci(sse(Po), sse(Pf), sel, w, keys, g, counts, sqrt=True)}
+    res["rmse_emp_vs_fixed"] = {"all": ratio_ci(sse(Pe), sse(Pf), allu, w, keys, g, counts, sqrt=True), "out": ratio_ci(sse(Pe), sse(Pf), sel, w, keys, g, counts, sqrt=True)}
     for frac, lab in ((.5, "half"), (.1, "ninety")):
-        To = etr(yobs, y0, frac, H); ef, eo = np.abs(etr(Pf, y0, frac, H) - To), np.abs(etr(Po, y0, frac, H) - To)
+        To = etr(yobs, y0, frac, H); ef, eo, ee = (np.abs(etr(P_, y0, frac, H) - To) for P_ in (Pf, Po, Pe))
         res[lab] = {"mae_fixed_h": float(np.average(ef[sel], weights=w[sel])), "mae_oracle_h": float(np.average(eo[sel], weights=w[sel])),
+                    "mae_emp_h": float(np.average(ee[sel], weights=w[sel])),
                     "oracle_vs_fixed": ratio_ci(eo, ef, sel, w, keys, g, counts),
-                    "big_oracle_vs_fixed": ratio_ci(eo, ef, sel & (y0 >= .10), w, keys, g, counts)}
+                    "big_oracle_vs_fixed": ratio_ci(eo, ef, sel & (y0 >= .10), w, keys, g, counts),
+                    "emp_vs_fixed": ratio_ci(ee, ef, sel, w, keys, g, counts),
+                    "big_emp_vs_fixed": ratio_ci(ee, ef, sel & (y0 >= .10), w, keys, g, counts)}
+    res["burden_path_r2"] = {f"ring{j}": float(1 - np.average(((b0[:, None, j] * D[:, :, j] - fut[:, :, j]) ** 2)[sel], axis=0, weights=w[sel]).sum()
+                                              / np.average(((b0[:, None, j] - fut[:, :, j]) ** 2)[sel], axis=0, weights=w[sel]).sum()) for j in range(3)}
     res["verdict"] = "design an evolving-backlog component" if res["ninety"]["oracle_vs_fixed"][0] >= .10 and res["ninety"]["oracle_vs_fixed"][1] > 0 else "fixed burden suffices"
+    res["verdict_rke"] = "register the end-to-end backlog component" if res["ninety"]["emp_vs_fixed"][1] > 0 else "backlog evolution not forecastable yet"
     print(json.dumps(res, indent=1))
     (RES / "post_onset_rko.json").write_text(json.dumps(res, indent=1) + "\n")
 
