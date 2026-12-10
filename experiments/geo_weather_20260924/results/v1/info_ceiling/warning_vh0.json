@@ -57,5 +57,31 @@
    -0.024020441729547332
   ]
  },
+ "customer_hours_top10": {
+  "BASE": {
+   "storm_mean": 0.18430939618509537,
+   "customer_hour_weighted": 0.28291363215586707
+  },
+  "VH": {
+   "storm_mean": 0.08458949033689692,
+   "customer_hour_weighted": 0.050606593651337704
+  },
+  "NULL": {
+   "storm_mean": 0.15556512759834362,
+   "customer_hour_weighted": 0.26985365420225343
+  },
+  "VH_minus_BASE": {
+   "storm_mean": [
+    -0.09971990584819845,
+    -0.14090646442881322,
+    -0.06406283667391853
+   ],
+   "customer_hour_weighted": [
+    -0.23230703850452936,
+    -0.2972862127150309,
+    -0.10946355844253905
+   ]
+  }
+ },
  "verdict": "proceed to VH1"
 }

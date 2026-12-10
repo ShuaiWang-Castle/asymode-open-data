@@ -134,6 +134,30 @@ def vh0() -> None:
             pt = within(preds[a_], allq, ww) - within(preds[b_], allq, ww)
             bs = [within(preds[a_], d_, ww) - within(preds[b_], d_, ww) for d_ in draws]
             out["differences"][f"{a_}_vs_{b_}_within_auc_{lab}"] = [float(pt), float(np.quantile(bs, .025)), float(np.quantile(bs, .975))]
+    # supplementary (added after VH0 was reported, registered 2026-12-10): customer-outage-hours in each storm's top 10%
+    import pandas as pd
+    from probe import FEAT, ROOT
+    cust = pd.read_parquet(ROOT / "data" / "interim" / "eaglei_county_customers_2024.parquet")["customers"]
+    cust.index = cust.index.astype(str).str.zfill(5)
+    fips = np.load(FEAT, allow_pickle=False)["fips"].astype(str)
+    CH = np.nan_to_num(cust.reindex(fips).to_numpy(float) * (s["m"].astype(float) * np.nan_to_num(s["y"].astype(float))).sum(1))
+
+    def cov(sc, sel):
+        c, t = [], []
+        for q in sel:
+            jj = idx[systems[q]]
+            if CH[jj].sum() <= 0:
+                continue
+            kk = int(np.ceil(.1 * len(jj))); top = jj[np.argsort(-sc[jj], kind="stable")[:kk]]
+            c.append(CH[top].sum() / CH[jj].sum()); t.append(CH[jj].sum())
+        c, t = np.array(c), np.array(t)
+        return np.array([c.mean(), (c * t).sum() / t.sum()])
+    out["customer_hours_top10"] = {k: dict(zip(("storm_mean", "customer_hour_weighted"), map(float, cov(P, allq)))) for k, P in preds.items()}
+    for a_, b_ in (("VH", "BASE"),):
+        pt = cov(preds[a_], allq) - cov(preds[b_], allq); bs = np.array([cov(preds[a_], d_) - cov(preds[b_], d_) for d_ in draws])
+        out["customer_hours_top10"][f"{a_}_minus_{b_}"] = {lab: [float(pt[j]), float(np.quantile(bs[:, j], .025)), float(np.quantile(bs[:, j], .975))]
+                                                         for j, lab in enumerate(("storm_mean", "customer_hour_weighted"))}
+    print("customer-hours top 10%:", json.dumps(out["customer_hours_top10"]))
     dw = out["differences"]
     out["verdict"] = "proceed to VH1" if all(dw[f"VH_vs_{b}_within_auc_w"][0] >= .02 and dw[f"VH_vs_{b}_within_auc_w"][1] > 0 for b in ("BASE", "NULL")) else "stop"
     for k, r in out["arms"].items():

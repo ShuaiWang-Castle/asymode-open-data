@@ -45,7 +45,38 @@ def main(labels) -> None:
             tp += (ww[top] * sev[top]).sum(); fl += ww[top].sum(); sv += (ww[jj] * sev[jj]).sum()
         return dict(within_auc=num / den, precision_top10=tp / fl, recall_top10=tp / sv)
     pk = {k: np.nanmax(P, 1) for k, P in arms.items()}
-    allq = np.arange(len(systems)); out = {"units": int(av.sum()), "warning": {}, "rmse": {}, "theta": {}}
+    allq = np.arange(len(systems)); out = {"units": int(av.sum()), "warning": {}, "rmse": {}, "theta": {}, "customer_hours_top10": {}}
+    # secondary decision metric (registered 2026-12-10): share of a storm's observed customer-outage-hours in its top 10%
+    import pandas as pd
+    from probe import FEAT, ROOT
+    cust = pd.read_parquet(ROOT / "data" / "interim" / "eaglei_county_customers_2024.parquet")["customers"]
+    cust.index = cust.index.astype(str).str.zfill(5)
+    fips = np.load(FEAT, allow_pickle=False)["fips"].astype(str)
+    CH = cust.reindex(fips).to_numpy(float) * (m * np.nan_to_num(y)).sum(1); CH = np.nan_to_num(CH)
+
+    def cov_by_storm(sc):
+        c, tot = np.full(len(systems), np.nan), np.zeros(len(systems))
+        for si, q in enumerate(systems):
+            jj = idx[q]; jj = jj[av[jj]]
+            if len(jj) == 0 or CH[jj].sum() <= 0:
+                continue
+            k = int(np.ceil(.1 * len(jj))); top = jj[np.argsort(-sc[jj], kind="stable")[:k]]
+            c[si] = CH[top].sum() / CH[jj].sum(); tot[si] = CH[jj].sum()
+        return c, tot
+    cov = {k: cov_by_storm(sc) for k, sc in pk.items()}
+
+    def cov_stat(c, tot, sel):
+        cs, ts = c[sel], tot[sel]; ok = ~np.isnan(cs)
+        return float(cs[ok].mean()), float((cs[ok] * ts[ok]).sum() / ts[ok].sum())
+    for k, (c, tot) in cov.items():
+        sm, wm = cov_stat(c, tot, allq); out["customer_hours_top10"][k] = {"storm_mean": sm, "customer_hour_weighted": wm}
+    for k in cov:
+        if k == "host":
+            continue
+        pts = np.subtract(cov_stat(*cov[k], allq), cov_stat(*cov["host"], allq))
+        bs = np.array([np.subtract(cov_stat(*cov[k], d_), cov_stat(*cov["host"], d_)) for d_ in draws])
+        out["customer_hours_top10"][f"{k}_minus_host"] = {"storm_mean": [float(pts[0]), float(np.quantile(bs[:, 0], .025)), float(np.quantile(bs[:, 0], .975))],
+                                                          "customer_hour_weighted": [float(pts[1]), float(np.quantile(bs[:, 1], .025)), float(np.quantile(bs[:, 1], .975))]}
     for k, sc in pk.items():
         out["warning"][k] = {"weighted": warn(sc, allq, w), "unweighted": warn(sc, allq, one), "pooled_auc_w": wauc(sc[av], sev[av], w[av])}
     for k in pk:
@@ -90,6 +121,8 @@ def main(labels) -> None:
             print(k, [round(x, 4) for x in v])
     for k, v in out["rmse"].items():
         print("RMSE", k, {kk: ([round(100 * x, 2) for x in vv] if isinstance(vv, list) else vv) for kk, vv in v.items()})
+    for k, v in out["customer_hours_top10"].items():
+        print("customer-hours top 10%", k, {kk: (round(vv, 3) if isinstance(vv, float) else [round(x, 3) for x in vv]) for kk, vv in v.items()})
     for lab, th in out["theta"].items():
         print("theta", lab, {c: round(float(np.mean(v)), 3) for c, v in th.items()})
 
