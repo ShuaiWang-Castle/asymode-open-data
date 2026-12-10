@@ -22,6 +22,7 @@ SHIFT = 48
 H = 144 - SHIFT
 NEURAL = {"host": "v1r48_host_s0", "hostF": "v1r48_hostf_s0", "RKF": "v1r48_rkf_s0", "Zhu": "v1r48_zhu_s0"}
 SIZE_BINS = [(.01, .05), (.05, .10), (.10, .25), (.25, 1.01)]
+RATIO_OF_MEANS = False
 
 
 def panel():
@@ -394,7 +395,10 @@ def rko() -> None:
                     tr = np.isin(ar, dev) & (reg == r_) & (cls == c) & (b0[:, j] > 0)
                     if tr.sum() < 5:
                         tr = np.isin(ar, dev) & (cls == c) & (b0[:, j] > 0)
-                    D[te, :, j] = (w[tr, None] * fut[tr, :, j] / b0[tr, j][:, None]).sum(0) / w[tr].sum()
+                    if RATIO_OF_MEANS:          # RKE2: ratio of weighted means
+                        D[te, :, j] = (w[tr, None] * fut[tr, :, j]).sum(0) / (w[tr] * b0[tr, j]).sum()
+                    else:                       # RKE (registered first): mean of ratios
+                        D[te, :, j] = (w[tr, None] * fut[tr, :, j] / b0[tr, j][:, None]).sum(0) / w[tr].sum()
     kb_emp = np.einsum("ntk,nk->nt", b0[:, None, :] * D, KB)
     Pf, Po, Pe = path(kb_fix), path(kb_orc), path(kb_emp)
     hh = ~np.isnan(P0[:, :H]).any(1)
@@ -417,8 +421,10 @@ def rko() -> None:
     res["verdict"] = "design an evolving-backlog component" if res["ninety"]["oracle_vs_fixed"][0] >= .10 and res["ninety"]["oracle_vs_fixed"][1] > 0 else "fixed burden suffices"
     res["verdict_rke"] = "register the end-to-end backlog component" if res["ninety"]["emp_vs_fixed"][1] > 0 else "backlog evolution not forecastable yet"
     print(json.dumps(res, indent=1))
-    (RES / "post_onset_rko.json").write_text(json.dumps(res, indent=1) + "\n")
+    (RES / ("post_onset_rke2.json" if RATIO_OF_MEANS else "post_onset_rko.json")).write_text(json.dumps(res, indent=1) + "\n")
 
 
 if __name__ == "__main__":
-    {"fit": fit, "score": score, "etr": etr_followup, "clim0": clim0, "n1": n1, "rko": rko}[sys.argv[1]]()
+    if sys.argv[1] == "rke2":
+        RATIO_OF_MEANS = True
+    {"fit": fit, "score": score, "etr": etr_followup, "clim0": clim0, "n1": n1, "rko": rko, "rke2": rko}[sys.argv[1]]()
