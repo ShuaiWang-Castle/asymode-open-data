@@ -93,6 +93,8 @@ def main() -> None:
                     row[f"{mdl}_N_logscore"] = float(-np.log(max(np.mean(N == obsN), 1 / (2 * NSIM))))
                 (rows if gname == "all" else sub_rows).append(row)
     HL = pd.concat(held_ll); df, sub = pd.DataFrame(rows), pd.DataFrame(sub_rows)
+    HL.groupby("system")[["I", "E", "X", "T"]].agg(["sum", "count"]).to_csv(RES / "problem_discovery_d6_paircl.csv")
+    (RES / "problem_discovery_d6_fits.json").write_text(json.dumps(fits, indent=1) + "\n")
     df.to_csv(RES / "problem_discovery_d6_systems.csv", index=False); sub.to_csv(RES / "problem_discovery_d6_substate.csv", index=False)
     sys_reg = {q: reg[idx[q][0]] for q in systems}; by_reg = {}
     for q in systems:
@@ -110,7 +112,7 @@ def main() -> None:
             for qn in ("N", "K"):
                 x = dict(cov50=float(D[f"{mdl}_{qn}_cov50"].mean()), cov80=float(D[f"{mdl}_{qn}_cov80"].mean()), cov95=float(D[f"{mdl}_{qn}_cov95"].mean()),
                          pit_ks=float(kstest(D[f"{mdl}_{qn}_pit"], "uniform").statistic), dispersion=float(((D[f"obs{qn}"] - D[f"{mdl}_{qn}_mean"]) ** 2).sum() / D[f"{mdl}_{qn}_var"].sum()))
-                for tau in TAUS:
+                for tau in (TAUS if mdl != "I" else ()):
                     col = f"{mdl}_{qn}_pin{int(tau * 100)}"; base = f"I_{qn}_pin{int(tau * 100)}"
                     gs = D.groupby("system")[[col, base]].sum()
                     pt = float(gs[col].sum() / gs[base].sum() - 1)
