@@ -184,13 +184,13 @@ def ratio_ci(a, b, sub, w, keys, g, counts, sqrt=False):
     return [float(1 - tr((w * a)[sub].sum() / (w * b)[sub].sum())), float(np.quantile(d, .025)), float(np.quantile(d, .975))]
 
 
-def transfer(F0, label, arm, burden, d, n):
+def transfer(F0, label, arm, burden, d, n, mode="real"):
     """Held-out rollout of a model trained at +48 h on the panel shifted by d (as transfer_roll.py)."""
     import screen
     import torch
     from asymode import gcrk_train as G
     torch.set_num_threads(2)
-    Fs = screen.shift_origin(F0, d); Fb = screen.attach_burden(Fs, "v1D", d, "real") if burden else Fs
+    Fs = screen.shift_origin(F0, d); Fb = screen.attach_burden(Fs, "v1D", d, mode) if burden else Fs
     P = np.full((n, 144), np.nan)
     for k, dev, held in folds():
         ck = torch.load(ROOT / "runs" / "geo_weather_20260924" / label / f"fold{k:02d}" / "final.pt", weights_only=False)
@@ -288,5 +288,114 @@ def clim0() -> None:
     (RES / "post_onset_clim0.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
+def n1() -> None:
+    """N1 (notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md): seed-1 hostF, RKF and burden-permuted RKF trained at
+    +48 h, transferred to +24/+48/+72/+96 h, first 48 h; 90% restoration time of the units out at the origin, pooled over
+    the four origins (rows of one county-event share its family cluster); N2 table EMPb alongside."""
+    import screen
+    s = load_static(); w, reg, fam = s["w"].astype(float), s["regime"].astype(str), s["family"].astype(str)
+    F0 = screen.load("v1D"); n = len(w); keys, g, counts = boot_setup(reg, fam)
+    zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
+    arms = {"hostF": ("v1r48_hostf_s1", "W+Cin", False, "real"), "RKF": ("v1r48_rkf_s1", "W+Cin+RK", True, "real"),
+            "RKpF": ("v1r48_rkpf_s1", "W+Cin+RK", True, "perm")}
+    rows = {lab: {k_: [] for k_ in ("ae", "sel", "big")} for lab in ("half", "ninety")}
+    per = {}
+    ar = np.arange(n)
+    for d in (24, 48, 72, 96):
+        Fs = screen.shift_origin(F0, d); y, m, y0 = Fs["y"].astype(float), Fs["m"].astype(float), Fs["y0"].astype(float)
+        sel = (y0 >= .01) & (m[:, :48].sum(1) > 0); yobs = np.where(m > 0, y, np.inf)
+        P = {k_: transfer(F0, lab_, arm_, bur_, d, n, mode_) for k_, (lab_, arm_, bur_, mode_) in arms.items()}
+        b2 = np.nan_to_num(zb["rings"][:, c0 + d - 1, 1].astype(float))           # 50-150 km ring before the origin
+        bcls = np.digitize(b2, [.005, .05])
+        per[d] = {}
+        for frac, lab in ((.5, "half"), (.1, "ninety")):
+            To = etr(yobs, y0, frac, 48)
+            Tp = {k_: etr(np.nan_to_num(v), y0, frac, 48) for k_, v in P.items()}
+            em, eb = np.full(n, np.nan), np.full(n, np.nan)
+            for k, dev, outer in folds():
+                trs, tes = np.isin(ar, dev) & sel, np.isin(ar, outer) & sel
+                for lo, hi in SIZE_BINS:
+                    cell = (y0 >= lo) & (y0 < hi)
+                    for c in range(3):
+                        tr, te = trs & cell & (bcls == c), tes & cell & (bcls == c)
+                        if not te.any():
+                            continue
+                        if tr.sum() < 5:
+                            tr = trs & cell
+                        o = np.argsort(To[tr]); cw = np.cumsum(w[tr][o]) / w[tr].sum(); eb[te] = To[tr][o][min(np.searchsorted(cw, .5), tr.sum() - 1)]
+                    for r in REGIMES:
+                        tr, te = trs & cell & (reg == r), tes & cell & (reg == r)
+                        if not te.any():
+                            continue
+                        if tr.sum() < 5:
+                            tr = trs & cell
+                        o = np.argsort(To[tr]); cw = np.cumsum(w[tr][o]) / w[tr].sum(); em[te] = To[tr][o][min(np.searchsorted(cw, .5), tr.sum() - 1)]
+            Tp["EMPb"], Tp["EMPm"] = eb, em
+            ae = {k_: np.abs(np.clip(v, 1, 49) - To) for k_, v in Tp.items()}
+            ok = sel & np.all([~np.isnan(v) for v in ae.values()], 0)
+            rows[lab]["ae"].append(ae); rows[lab]["sel"].append(ok); rows[lab]["big"].append(ok & (y0 >= .10))
+            per[d][lab] = {"units": int(ok.sum()), "mae_h": {k_: float(np.average(v[ok], weights=w[ok])) for k_, v in ae.items()},
+                           "RKF_vs_hostF": ratio_ci(ae["RKF"], ae["hostF"], ok, w, keys, g, counts),
+                           "RKF_vs_RKpF": ratio_ci(ae["RKF"], ae["RKpF"], ok, w, keys, g, counts)}
+    out = {"per_origin": per, "pooled": {}}
+    W4, G4 = np.tile(w, 4), np.tile(g, 4)
+    f = lambda v: f"{100 * v[0]:+.1f}% [{100 * v[1]:+.1f}, {100 * v[2]:+.1f}]"  # noqa: E731
+    for lab in ("half", "ninety"):
+        AE = {k_: np.concatenate([r_[k_] for r_ in rows[lab]["ae"]]) for k_ in rows[lab]["ae"][0]}
+        SEL, BIG = np.concatenate(rows[lab]["sel"]), np.concatenate(rows[lab]["big"])
+        res = {"rows": int(SEL.sum()), "mae_h": {k_: float(np.average(v[SEL], weights=W4[SEL])) for k_, v in AE.items()},
+               "big_rows": int(BIG.sum()), "big_mae_h": {k_: float(np.average(v[BIG], weights=W4[BIG])) for k_, v in AE.items()}}
+        for a_, b_ in (("RKF", "hostF"), ("RKF", "RKpF"), ("RKpF", "hostF"), ("RKF", "EMPb"), ("RKF", "EMPm"), ("EMPb", "EMPm"), ("hostF", "EMPm")):
+            res[f"{a_}_vs_{b_}"] = ratio_ci(AE[a_], AE[b_], SEL, W4, keys, G4, counts)
+            res[f"big_{a_}_vs_{b_}"] = ratio_ci(AE[a_], AE[b_], BIG, W4, keys, G4, counts)
+        out["pooled"][lab] = res
+        print(f"pooled {lab}: rows {res['rows']} MAE", {k_: round(v, 1) for k_, v in res["mae_h"].items()}, "| RKF vs hostF", f(res["RKF_vs_hostF"]),
+              "| RKF vs RKpF", f(res["RKF_vs_RKpF"]), "| RKF vs EMPb", f(res["RKF_vs_EMPb"]), "| EMPb vs EMPm", f(res["EMPb_vs_EMPm"]), flush=True)
+        print(f"   y0>=10%: rows {res['big_rows']} MAE", {k_: round(v, 1) for k_, v in res["big_mae_h"].items()}, "| RKF vs hostF", f(res["big_RKF_vs_hostF"]),
+              "| RKF vs RKpF", f(res["big_RKF_vs_RKpF"]), "| RKF vs EMPb", f(res["big_RKF_vs_EMPb"]), flush=True)
+    r9 = out["pooled"]["ninety"]
+    out["verdict"] = "replicated" if r9["RKF_vs_hostF"][1] > 0 and r9["RKF_vs_RKpF"][1] > 0 else "not replicated"
+    print("N1 verdict:", out["verdict"])
+    (RES / "post_onset_n1.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
+def rko() -> None:
+    """RKO (notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md): RKF's held-out rates and kappas with the ring burden
+    fixed at the origin (implementation check) or the observed burden of each previous hour (oracle)."""
+    import screen
+    from geo_evidence import fold_of_unit
+    s = load_static(); w, reg, fam = s["w"].astype(float), s["regime"].astype(str), s["family"].astype(str)
+    F0 = screen.load("v1D"); n = len(w); keys, g, counts = boot_setup(reg, fam); fold = fold_of_unit(n)
+    Fs = screen.shift_origin(F0, SHIFT); y, m, y0 = Fs["y"].astype(float), Fs["m"].astype(float), Fs["y0"].astype(float)
+    P0, U, R, _, _ = collect("v1r48_rkf_s0", n)
+    kap = {k: json.loads((ROOT / "runs" / "geo_weather_20260924" / "v1r48_rkf_s0" / f"fold{k:02d}" / "DONE.json").read_text()) for k in range(1, 6)}
+    KL = np.array([kap[f]["rest_kappa_l"] for f in fold]); KB = np.array([kap[f]["rest_kappa_b"] for f in fold])
+    zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
+    rings = np.nan_to_num(zb["rings"].astype(float))
+
+    def path(kb):                                      # kb [n, H]
+        p_, out = y0.copy(), np.zeros((n, 144))
+        for t in range(H):
+            p_ = np.clip(p_ + U[:, t] * (1 - p_) - R[:, t] * p_ / ((1 + KL * R[:, t] * p_) * (1 + kb[:, t])), 0, 1); out[:, t] = p_
+        return out
+    kb_fix = np.repeat(np.einsum("nk,nk->n", rings[:, c0 + SHIFT - 1, :], KB)[:, None], H, 1)
+    kb_orc = np.einsum("ntk,nk->nt", rings[:, c0 + SHIFT - 1:c0 + SHIFT - 1 + H, :], KB)
+    Pf, Po = path(kb_fix), path(kb_orc)
+    hh = ~np.isnan(P0[:, :H]).any(1)
+    res = {"check_max_abs_diff_fixed_vs_saved": float(np.abs(Pf[hh, :H] - P0[hh, :H]).max())}
+    sel = (y0 >= .01) & (m[:, :H].sum(1) > 0) & hh; yobs = np.where(m > 0, y, np.inf)
+    sse = lambda P: (m[:, :H] * (P[:, :H] - y[:, :H]) ** 2).sum(1)  # noqa: E731
+    allu = hh & (m[:, :H].sum(1) > 0)
+    res["rmse_oracle_vs_fixed"] = {"all": ratio_ci(sse(Po), sse(Pf), allu, w, keys, g, counts, sqrt=True), "out": ratio_ci(sse(Po), sse(Pf), sel, w, keys, g, counts, sqrt=True)}
+    for frac, lab in ((.5, "half"), (.1, "ninety")):
+        To = etr(yobs, y0, frac, H); ef, eo = np.abs(etr(Pf, y0, frac, H) - To), np.abs(etr(Po, y0, frac, H) - To)
+        res[lab] = {"mae_fixed_h": float(np.average(ef[sel], weights=w[sel])), "mae_oracle_h": float(np.average(eo[sel], weights=w[sel])),
+                    "oracle_vs_fixed": ratio_ci(eo, ef, sel, w, keys, g, counts),
+                    "big_oracle_vs_fixed": ratio_ci(eo, ef, sel & (y0 >= .10), w, keys, g, counts)}
+    res["verdict"] = "design an evolving-backlog component" if res["ninety"]["oracle_vs_fixed"][0] >= .10 and res["ninety"]["oracle_vs_fixed"][1] > 0 else "fixed burden suffices"
+    print(json.dumps(res, indent=1))
+    (RES / "post_onset_rko.json").write_text(json.dumps(res, indent=1) + "\n")
+
+
 if __name__ == "__main__":
-    {"fit": fit, "score": score, "etr": etr_followup, "clim0": clim0}[sys.argv[1]]()
+    {"fit": fit, "score": score, "etr": etr_followup, "clim0": clim0, "n1": n1, "rko": rko}[sys.argv[1]]()
