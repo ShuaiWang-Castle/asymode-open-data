@@ -75,5 +75,75 @@ def main() -> None:
     (RES / "warning_benchmark.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
+
+
+def vh0() -> None:
+    """VH0: host predicted peak + pre-frame outage history, two-stage weighted logistic regression, event folds."""
+    from scipy.optimize import minimize
+    from geo_evidence import fold_of_unit
+    s = load_static(); n = len(s["w"])
+    w, reg, sysv, peak = s["w"].astype(float), s["regime"].astype(str), s["system"].astype(str), s["peak"].astype(float)
+    sev = (peak >= .10).astype(float); fold = fold_of_unit(n)
+    hp = np.log(np.clip(np.nanmax(collect("v1_host_s0", n)[0], 1), 0, None) + 1e-3)
+    R1 = (reg[:, None] == np.array(sorted(set(reg)))[None, :]).astype(float)
+    Hr, Hn = np.log1p(np.clip(s["H"].astype(float), 0, None)), np.log1p(np.clip(s["Hp"].astype(float), 0, None))
+    def with_missing(Hm):                       # missing history (no record, or no fraction columns): indicator columns,
+        ind = np.c_[np.isnan(Hm[:, 0]), np.isnan(Hm[:, -1]) & ~np.isnan(Hm[:, 0])].astype(float)   # values imputed per fold
+        return np.c_[Hm, ind]
+    designs = {"BASE": np.c_[hp, R1], "VH": np.c_[hp, R1, with_missing(Hr)], "NULL": np.c_[hp, R1, with_missing(Hn)]}
+
+    def fit_predict(X):
+        P = np.zeros(n)
+        for k in range(1, 6):
+            tr, te = fold != k, fold == k
+            X = np.where(np.isnan(X), np.nanmean(X[tr], 0)[None, :], X)                        # training-fold mean imputation
+            mu, sd = X[tr].mean(0), X[tr].std(0) + 1e-9; Z = (X - mu) / sd; Z[:, 1:1 + R1.shape[1]] = X[:, 1:1 + R1.shape[1]]
+            A = np.c_[np.ones(n), Z]
+            def nll(b):
+                eta = A[tr] @ b; return (w[tr] * (np.logaddexp(0, eta) - sev[tr] * eta)).sum() / w[tr].sum() + 1e-3 * (b[1:] ** 2).sum()
+            def grad(b):
+                eta = A[tr] @ b; p_ = 1 / (1 + np.exp(-eta)); g = A[tr].T @ (w[tr] * (p_ - sev[tr])) / w[tr].sum(); g[1:] += 2e-3 * b[1:]; return g
+            b = minimize(nll, np.zeros(A.shape[1]), jac=grad, method="L-BFGS-B").x
+            P[te] = 1 / (1 + np.exp(-(A[te] @ b)))
+        return P
+    preds = {k: fit_predict(X) for k, X in designs.items()}
+    systems = np.unique(sysv); idx = {q: np.where(sysv == q)[0] for q in systems}; sreg = {q: reg[idx[q][0]] for q in systems}
+    rng = np.random.default_rng(20261210)
+    by_reg = {}
+    for si, q in enumerate(systems):
+        by_reg.setdefault(sreg[q], []).append(si)
+    draws = [np.concatenate([rng.choice(v, len(v)) for v in by_reg.values()]) for _ in range(1000)]
+
+    def within(sc, sel, ww):
+        num = den = 0.0
+        for q in sel:
+            jj = idx[systems[q]]
+            if sev[jj].any() and (sev[jj] == 0).any():
+                num += wauc(sc[jj], sev[jj], ww[jj]) * len(jj); den += len(jj)
+        return num / den
+    one = np.ones(n); allq = np.arange(len(systems)); out = {"arms": {}, "differences": {}}
+    for k, P in preds.items():
+        num = tp = fl = sv = 0.0
+        for q in allq:
+            jj = idx[systems[q]]; kk = int(np.ceil(.1 * len(jj))); top = jj[np.argsort(-P[jj], kind="stable")[:kk]]
+            tp += (w[top] * sev[top]).sum(); fl += w[top].sum(); sv += (w[jj] * sev[jj]).sum()
+        out["arms"][k] = dict(within_auc_w=within(P, allq, w), within_auc_u=within(P, allq, one), auc_w=wauc(P, sev, w),
+                              precision_top10=tp / fl, recall_top10=tp / sv, brier=float(np.average((P - sev) ** 2, weights=w)))
+    for a_, b_ in (("VH", "BASE"), ("VH", "NULL"), ("NULL", "BASE")):
+        for lab, ww in (("w", w), ("u", one)):
+            pt = within(preds[a_], allq, ww) - within(preds[b_], allq, ww)
+            bs = [within(preds[a_], d_, ww) - within(preds[b_], d_, ww) for d_ in draws]
+            out["differences"][f"{a_}_vs_{b_}_within_auc_{lab}"] = [float(pt), float(np.quantile(bs, .025)), float(np.quantile(bs, .975))]
+    dw = out["differences"]
+    out["verdict"] = "proceed to VH1" if all(dw[f"VH_vs_{b}_within_auc_w"][0] >= .02 and dw[f"VH_vs_{b}_within_auc_w"][1] > 0 for b in ("BASE", "NULL")) else "stop"
+    for k, r in out["arms"].items():
+        print(k, {kk: round(v, 4) for kk, v in r.items()})
+    for k, v in dw.items():
+        print(k, [round(x, 4) for x in v])
+    print("verdict:", out["verdict"])
+    (RES / "warning_vh0.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+    {"bench": main, "vh0": vh0}[sys.argv[1] if len(sys.argv) > 1 else "bench"]()
