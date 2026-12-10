@@ -15,7 +15,10 @@ Adaptations needed for held-out events (stated in notes/ZHU_BASELINE_SCOPE_20261
   * open-loop expectation rollout over hours 72..215 from the observed hours 0..71 (their evaluation was in-sample and
     3-hour one-step-ahead); training loss = the host's design-weighted masked MSE of the fraction, 900 full-batch Adam
     steps at 3e-3, seed 0 (the host's REFIT protocol).
-usage: python zhu_hawkes.py --label v1_zhu_s0 --folds 1 2 3 4 5 [--seed 0] [--alpha0 learn|zero]
+usage: python zhu_hawkes.py --label v1_zhu_s0 --folds 1 2 3 4 5 [--seed 0] [--alpha0 learn|zero] [--shift 48]
+--shift d: later forecast origin 72 + d (notes/ZHU_BASELINE_SCOPE_20261209_ZH.md section 'post-onset origin'); the prefix
+is the observed hours before the new origin, targets and mask come from screen.shift_origin (the host's shifted panel),
+outputs cover the 144 - d hours after the new origin and are zero-padded to 144 columns (padded hours are masked).
 """
 from __future__ import annotations
 
@@ -43,8 +46,9 @@ REG = 1e-3          # L2 weight of the county deviations of gamma and beta
 
 
 class ZhuHawkes(nn.Module):
-    def __init__(self, d_in: int, n_county: int, learn_alpha: bool = True):
+    def __init__(self, d_in: int, n_county: int, learn_alpha: bool = True, origin: int = ORIGIN):
         super().__init__()
+        self.origin = origin
         self.omega_raw = nn.Parameter(torch.full((d_in,), float(np.log(np.expm1(0.1)))))      # omega = softplus = 0.1
         self.mu = nn.Sequential(nn.Linear(d_in, 128), nn.ReLU(), nn.Linear(128, 128), nn.ReLU(), nn.Linear(128, 1))
         with torch.no_grad():
@@ -72,14 +76,14 @@ class ZhuHawkes(nn.Module):
         for t in range(T):
             v = (1.0 - rho) * x[:, t] + rho * v
             vs.append(v)
-        mu = Fn.softplus(self.mu(torch.stack(vs[ORIGIN:], 1))).squeeze(-1)                      # [U, 144]
+        mu = Fn.softplus(self.mu(torch.stack(vs[self.origin:], 1))).squeeze(-1)                 # [U, 216 - origin]
         gamma, beta, alpha0 = self.params(cidx)
         decay = torch.exp(-beta)
         S = torch.zeros(U, dtype=x.dtype)
-        for t in range(ORIGIN):                                       # self-excitation state from the observed prefix
+        for t in range(self.origin):                                  # self-excitation state from the observed prefix
             S = decay * (S + beta * y_pre[:, t])
         out = []
-        for k in range(T - ORIGIN):
+        for k in range(T - self.origin):
             cross = (wd * S[nbr]).sum(1)
             yhat = torch.clamp(gamma * mu[:, k] + S + alpha0 * cross, 0.0, 1.0)
             out.append(yhat)
@@ -87,23 +91,23 @@ class ZhuHawkes(nn.Module):
         return torch.stack(out, 1)
 
 
-def prefix(F, idx):
-    yp = np.array(F["y_full"][idx, :ORIGIN], dtype=np.float64)
-    ob = np.asarray(F["obs_full"][idx, :ORIGIN]).astype(bool)
+def prefix(F, idx, origin=ORIGIN):
+    yp = np.array(F["y_full"][idx, :origin], dtype=np.float64)
+    ob = np.asarray(F["obs_full"][idx, :origin]).astype(bool)
     yp[~ob] = np.nan
-    for t in range(ORIGIN):                                        # forward fill, then zero
+    for t in range(origin):                                        # forward fill, then zero
         if t:
             miss = np.isnan(yp[:, t]); yp[miss, t] = yp[miss, t - 1]
     return np.nan_to_num(yp, nan=0.0).astype(np.float32)
 
 
-def batch(F, idx, stats, sp, cmap, unseen):
+def batch(F, idx, stats, sp, cmap, unseen, origin=ORIGIN):
     names = list(F["damage_features"].astype(str)); cols = [names.index(c) for c in CH]
     x = (F["xu"][idx][:, :, cols].astype(np.float64) - stats[0]) / stats[1]
     row = np.full(len(F["y"]), -1, np.int64); row[idx] = np.arange(len(idx))
     nb = sp["nbr"][idx].astype(np.int64); r = np.where(nb >= 0, row[np.maximum(nb, 0)], -1); ok = r >= 0
     fips = np.asarray(F["fips"]).astype(str)[idx]
-    return dict(x=torch.from_numpy(np.nan_to_num(x).astype(np.float32)), y_pre=torch.from_numpy(prefix(F, idx)),
+    return dict(x=torch.from_numpy(np.nan_to_num(x).astype(np.float32)), y_pre=torch.from_numpy(prefix(F, idx, origin)),
                 cidx=torch.from_numpy(np.array([cmap.get(f, unseen) for f in fips], np.int64)),
                 nbr=torch.from_numpy(np.where(ok, r, np.arange(len(idx))[:, None])),
                 wd=torch.from_numpy(np.where(ok, sp["wd"][idx], 0.0).astype(np.float32)))
@@ -114,9 +118,12 @@ def main():
     ap.add_argument("--label", required=True); ap.add_argument("--folds", nargs="+", type=int, default=[1, 2, 3, 4, 5])
     ap.add_argument("--seed", type=int, default=0); ap.add_argument("--steps", type=int, default=900)
     ap.add_argument("--alpha0", default="learn", choices=["learn", "zero"]); ap.add_argument("--threads", type=int, default=2)
+    ap.add_argument("--shift", type=int, default=0)
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     F = screen.load("v1D")
+    Fs = screen.shift_origin(F, a.shift) if a.shift else F                     # targets and mask at the new origin
+    origin, H = ORIGIN + a.shift, 144 - a.shift
     sp = dict(np.load(ROOT / "data" / "interim" / "panel_v1" / "space_v1D.npz"))
     assert np.array_equal(sp["fips"], F["fips"])
     splits = json.loads(screen.SPLIT_FILES["v1D"].read_text())
@@ -127,16 +134,16 @@ def main():
             continue
         out.mkdir(parents=True, exist_ok=True)
         dev, held = np.array(splits["event"][str(k)]["dev"]), np.array(splits["event"][str(k)]["outer"])
-        Fw = screen.design_weighted(F, dev)
+        Fw = screen.design_weighted(Fs, dev)
         flat = F["xu"][dev][:, :, cols].reshape(-1, len(cols)).astype(np.float64)
         stats = (np.nanmean(flat, 0), np.nanstd(flat, 0) + 1e-6)
         fips = np.asarray(F["fips"]).astype(str)
         counties = sorted(set(fips[dev])); cmap = {c: i for i, c in enumerate(counties)}; unseen = len(counties)
         torch.manual_seed(a.seed)
-        model = ZhuHawkes(len(cols), len(counties), learn_alpha=a.alpha0 == "learn")
+        model = ZhuHawkes(len(cols), len(counties), learn_alpha=a.alpha0 == "learn", origin=origin)
         opt = torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=3e-3)
-        b = batch(F, dev, stats, sp, cmap, unseen)
-        y = torch.from_numpy(F["y"][dev].astype(np.float32)); mt = torch.from_numpy(Fw["m_train"][dev].astype(np.float32))
+        b = batch(F, dev, stats, sp, cmap, unseen, origin)
+        y = torch.from_numpy(Fs["y"][dev][:, :H].astype(np.float32)); mt = torch.from_numpy(Fw["m_train"][dev][:, :H].astype(np.float32))
         t0 = time.time()
         for step in range(1, a.steps + 1):
             opt.zero_grad(set_to_none=True)
@@ -150,13 +157,13 @@ def main():
                       f"beta median {float(model.params(b['cidx'])[1].median()):.3f}", flush=True)
         model.eval()
         with torch.no_grad():
-            bh = batch(F, held, stats, sp, cmap, unseen)
-            P = model(**bh).numpy()
+            bh = batch(F, held, stats, sp, cmap, unseen, origin)
+            P = np.zeros((len(held), 144), np.float32); P[:, :H] = model(**bh).numpy()
             gamma, beta, alpha0 = model.params(bh["cidx"])
         nanu = np.full_like(P, np.nan)
         np.savez_compressed(out / "outer.npz", idx=held, P=P, u=nanu, r=nanu, raw_logit=nanu)
         torch.save(dict(model_state=model.state_dict(), stats=stats, counties=counties), out / "final.pt")
-        (out / "DONE.json").write_text(json.dumps(dict(label=a.label, model="zhu_hawkes", fold=k, seed=a.seed, steps=a.steps, alpha0_mode=a.alpha0,
+        (out / "DONE.json").write_text(json.dumps(dict(label=a.label, model="zhu_hawkes", fold=k, seed=a.seed, steps=a.steps, alpha0_mode=a.alpha0, shift=a.shift,
                                                        fit_loss=float(loss), seconds=round(time.time() - t0, 1), alpha0=float(alpha0),
                                                        omega=Fn.softplus(model.omega_raw).detach().tolist(), channels=CH,
                                                        held_unseen_share=float((bh["cidx"] == unseen).float().mean()),
