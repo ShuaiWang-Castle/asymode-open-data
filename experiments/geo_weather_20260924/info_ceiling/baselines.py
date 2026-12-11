@@ -66,36 +66,47 @@ def gbm_fit_predict(Xtr, Ttr, wtr, Xte, nl, md):
 
 
 # ---------------------------------------------------------------- AFT with hourly interval censoring
-def _logS(z, dist):
-    import torch
+def _logS_logh(z, dist):
+    """log survival and log hazard of the standard error distribution (numpy; torch is not used here because LightGBM and
+    torch carry separate OpenMP runtimes that crash in one process on macOS)."""
+    from scipy.special import log_ndtr
     if dist == "lognormal":
-        return torch.special.log_ndtr(-z)
+        lS = log_ndtr(-z); return lS, -0.5 * z ** 2 - 0.5 * np.log(2 * np.pi) - lS
     if dist == "loglogistic":
-        return -torch.nn.functional.softplus(z)
-    return -torch.exp(torch.clamp(z, max=30.0))                   # weibull: standard minimum-extreme-value error
+        return -np.logaddexp(0.0, z), -np.logaddexp(0.0, -z)
+    ez = np.exp(np.minimum(z, 50.0)); return -ez, z                  # weibull: standard minimum-extreme-value error
+
+
+def _log1mexp(x):
+    x = np.minimum(x, -1e-300)
+    with np.errstate(divide="ignore", invalid="ignore"):          # np.where evaluates both branches
+        return np.where(x > -0.6931, np.log(-np.expm1(x)), np.log1p(-np.exp(x)))
+
+
+def aft_nll(p, X, T, wn, dist, lam):
+    """Weight-normalised mean negative log-likelihood + 0.01 lambda |b|^2 and its gradient. T in 1..48 is observed in
+    (T-1, T]; T = 49 means T* > 48."""
+    mu = p[0] + X @ p[1:-1]; sg = np.exp(p[-1]); cen = T >= 49; first = T <= 1
+    zb = (np.log(np.minimum(T, 48.0)) - mu) / sg; za = (np.log(np.clip(T - 1.0, 1e-12, None)) - mu) / sg
+    lSb, lhb = _logS_logh(zb, dist); lSa, lha = _logS_logh(za, dist)
+    lSa = np.where(first, 0.0, lSa); lfa = np.where(first, -np.inf, lSa + lha); lfb = lSb + lhb
+    lL = lSa + _log1mexp(lSb - lSa)                                   # log(S(za) - S(zb))
+    ll = np.where(cen, lSb, lL)
+    ra, rb = np.exp(lfa - lL), np.exp(lfb - lL)                        # f(za)/L, f(zb)/L
+    hb = np.exp(lhb)
+    dmu = np.where(cen, hb / sg, (ra - rb) / sg)                       # d ll / d mu
+    ds = np.where(cen, hb * zb, np.where(first, 0.0, ra * np.where(first, 0.0, za)) - rb * zb)   # d ll / d log sigma
+    beta = p[1:-1]
+    f = -float(np.sum(wn * ll)) + 0.01 * lam * float(beta @ beta)
+    g = np.concatenate([[-np.sum(wn * dmu)], -(X.T @ (wn * dmu)) + 0.02 * lam * beta, [-np.sum(wn * ds)]])
+    return f, g
 
 
 def aft_fit(X, T, w, dist, lam):
-    """Weighted MLE of log T* = b0 + X b + sigma e; T in 1..48 observed in (T-1, T], T = 49 means T* > 48."""
-    import torch
+    """Weighted MLE of log T* = b0 + X b + sigma e (scipy L-BFGS-B with the analytic gradient)."""
     from scipy.optimize import minimize
-    Xt = torch.tensor(X, dtype=torch.float64); wt = torch.tensor(w / w.sum(), dtype=torch.float64)
-    cen = torch.tensor(T >= 49); hi = torch.tensor(np.log(np.minimum(T, 48.0)), dtype=torch.float64)
-    lo = torch.tensor(np.log(np.clip(T - 1.0, 1e-12, None)), dtype=torch.float64); first = torch.tensor(T <= 1)
     p0 = np.zeros(X.shape[1] + 2); p0[0] = float(np.average(np.log(np.minimum(T, 48.0)), weights=w))
-
-    def f(p):
-        pt = torch.tensor(p, dtype=torch.float64, requires_grad=True)
-        mu = pt[0] + Xt @ pt[1:-1]; sg = torch.exp(pt[-1])
-        lSb = _logS((hi - mu) / sg, dist); lSa = torch.where(first, torch.zeros_like(mu), _logS((lo - mu) / sg, dist))
-        dl = torch.clamp(lSb - lSa, max=-1e-12)
-        l1mexp = torch.where(dl > -0.6931, torch.log(-torch.expm1(dl)), torch.log1p(-torch.exp(dl)))
-        ll = torch.where(cen, lSb, lSa + l1mexp)
-        loss = -(wt * ll).sum() + 0.01 * lam * (pt[1:-1] ** 2).sum()       # weight-normalised mean NLL + 0.01 lambda |b|^2
-        loss.backward()
-        return float(loss.detach()), pt.grad.numpy().copy()
-
-    r = minimize(f, p0, jac=True, method="L-BFGS-B", options=dict(maxiter=2000))
+    r = minimize(aft_nll, p0, args=(X, T, w / w.sum(), dist, lam), jac=True, method="L-BFGS-B", options=dict(maxiter=2000))
     return r.x, bool(r.success)
 
 
@@ -127,6 +138,7 @@ def wmae(pred, T, w):
 def fit() -> None:
     ctx = setup(); n = ctx["n"]; To, SEL = pooled_obs(ctx); W4 = ctx["W4"]; fam_u = ctx["fam"]
     blk = features(ctx); U4 = np.tile(np.arange(n), 4)
+    print("features", {k: v.shape for k, v in blk.items()}, flush=True)
     out = {f"{m}_{c}": np.full(4 * n, np.nan) for m in ("GBM", "AFT") for c in SETS}; chosen = {k: {} for k in out}
     for k, dev, held in folds():
         tr_u = np.isin(U4, dev) & SEL; te = np.isin(U4, held) & SEL
@@ -145,6 +157,7 @@ def fit() -> None:
                             err[r][0] += float(np.sum(W4[b] * np.abs(P[r] - To[b]))); err[r][1] += float(W4[b].sum())
                     for r in GBM_ROUNDS:
                         sc[(si, nl, md, r)] = err[r][0] / err[r][1]
+            print(f"  fold {k} {c}: LightGBM grid done", flush=True)
             best = min(sc, key=sc.get); si, nl, md, r = best; X = design(blk, sets[si])
             out[f"GBM_{c}"][te] = gbm_fit_predict(X[tr_u], To[tr_u], W4[tr_u], X[te], nl, md)[r]
             chosen[f"GBM_{c}"][f"fold{k}"] = {"inputs": "+".join(sets[si]), "num_leaves": nl, "min_data_in_leaf": md, "rounds": r, "inner_mae_w": sc[best]}
