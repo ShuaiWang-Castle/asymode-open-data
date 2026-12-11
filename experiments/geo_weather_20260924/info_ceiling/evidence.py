@@ -9,8 +9,9 @@ first 48 h, 90% restoration time (49 = not reached), pooled over the four origin
 
   c3c ring term on vs off at inference (c = 1 vs 0) by burden class (registered after C3a)
   c4b C4 on seeds 1-3 and on the absolute error averaged over seeds 1-3; seed 3's E2 (registered after C4)
+  wsens main comparisons design-weighted and unweighted (descriptive)
 
-usage: python evidence.py c1 [seed]|c2|c3|c3c|c4|c4b
+usage: python evidence.py c1 [seed]|c2|c3|c3c|c4|c4b|wsens [e2 seeds]
 """
 from __future__ import annotations
 
@@ -364,5 +365,31 @@ def c4b() -> None:
     report(res, "c4b")
 
 
+def wsens(*seeds_e2) -> None:
+    """Descriptive (registered before running): the main comparisons design-weighted (as registered) and unweighted
+    (every county-event-origin row equal); E2 seeds default 1 2, C1 seeds 0 2."""
+    ctx = setup(); To, SEL = pooled_obs(ctx); F0, n = ctx["F0"], ctx["n"]; ctx_u = dict(ctx, W4=np.ones_like(ctx["W4"]))
+    seeds_e2 = seeds_e2 or ("1", "2"); T = {}
+    for sd in seeds_e2:
+        for nm in ("hostF", "RKF", "RKpF"):
+            T[f"{nm}_s{sd}"] = ode(ctx, nm, sd)
+    for sd in ("0", "2"):
+        lab = f"v1r48_binf_s{sd}"
+        T[f"BinF_s{sd}"] = np.concatenate([t90(ctx, lab, j, lambda d: rollout(F0, lab, "W+Cin", d, n, binput="real")) for j in range(4)])
+        for nm in ("hostF", "RKF"):
+            if f"{nm}_s{sd}" not in T:
+                T[f"{nm}_s{sd}"] = ode(ctx, nm, sd)
+    pairs = [(f"RKF_s{sd}", f"{b}_s{sd}") for sd in seeds_e2 for b in ("hostF", "RKpF")] + \
+            [(a.format(sd), b.format(sd)) for sd in ("0", "2") for a, b in (("RKF_s{}", "BinF_s{}"), ("BinF_s{}", "hostF_s{}"))]
+    res = {"rows": {}, "weighted": {}, "unweighted": {}}
+    for a, b in pairs:
+        ok = SEL & ~np.isnan(T[a]) & ~np.isnan(T[b]); ea, eb = np.abs(T[a] - To), np.abs(T[b] - To); k = f"{a}_vs_{b}"
+        res["rows"][k] = int(ok.sum()); res["weighted"][k] = ci(ea, eb, ok, ctx); res["unweighted"][k] = ci(ea, eb, ok, ctx_u)
+        print(f"  {k:24s} weighted {fmt(res['weighted'][k])} | unweighted {fmt(res['unweighted'][k])}")
+    res["same_reading"] = {k: bool((res["weighted"][k][1] > 0) == (res["unweighted"][k][1] > 0)
+                                   and (res["weighted"][k][2] < 0) == (res["unweighted"][k][2] < 0)) for k in res["weighted"]}
+    print("same reading weighted vs unweighted:", res["same_reading"]); report(res, "wsens")
+
+
 if __name__ == "__main__":
-    {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4, "c4b": c4b}[sys.argv[1]](*sys.argv[2:])
+    {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4, "c4b": c4b, "wsens": wsens}[sys.argv[1]](*sys.argv[2:])
