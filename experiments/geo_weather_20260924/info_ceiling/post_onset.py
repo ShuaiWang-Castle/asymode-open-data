@@ -364,24 +364,60 @@ def n1() -> None:
     (RES / "post_onset_n1.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
-def pooled_etr(arms: dict, pairs, tag: str) -> dict:
+def emp_tables(To, y0, sel, bcls, reg, w):
+    """N2 tables as in n1: EMPb = design-weighted median observed restoration time of training-fold units in the same
+    size bin x 50-150 km burden class (pooled over burden classes when a cell has <5), EMPm = size bin x regime."""
+    n = len(To); ar = np.arange(n); eb, em = np.full(n, np.nan), np.full(n, np.nan)
+    for k, dev, outer in folds():
+        trs, tes = np.isin(ar, dev) & sel, np.isin(ar, outer) & sel
+        for lo, hi in SIZE_BINS:
+            cell = (y0 >= lo) & (y0 < hi)
+            for c in range(3):
+                tr, te = trs & cell & (bcls == c), tes & cell & (bcls == c)
+                if not te.any():
+                    continue
+                if tr.sum() < 5:
+                    tr = trs & cell
+                o = np.argsort(To[tr]); cw = np.cumsum(w[tr][o]) / w[tr].sum(); eb[te] = To[tr][o][min(np.searchsorted(cw, .5), tr.sum() - 1)]
+            for r in REGIMES:
+                tr, te = trs & cell & (reg == r), tes & cell & (reg == r)
+                if not te.any():
+                    continue
+                if tr.sum() < 5:
+                    tr = trs & cell
+                o = np.argsort(To[tr]); cw = np.cumsum(w[tr][o]) / w[tr].sum(); em[te] = To[tr][o][min(np.searchsorted(cw, .5), tr.sum() - 1)]
+    return eb, em
+
+
+def pooled_etr(arms: dict, pairs, tag: str, tables: bool = False, per_origin: bool = False) -> dict:
     """Restoration-time MAE of the units out at the origin, models trained at +48 h transferred to +24/+48/+72/+96 h,
-    first 48 h, pooled over the four origins (as n1). arms: name -> (label, arm, burden, mode, dyn)."""
+    first 48 h, pooled over the four origins (as n1). arms: name -> (label, arm, burden, mode, dyn). tables: add the N2
+    tables EMPb/EMPm; per_origin: also the MAE and the pairs at each origin."""
     import screen
     s = load_static(); w, reg, fam = s["w"].astype(float), s["regime"].astype(str), s["family"].astype(str)
     F0 = screen.load("v1D"); n = len(w); keys, g, counts = boot_setup(reg, fam)
+    zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
     rows = {lab: {k_: [] for k_ in ("ae", "sel", "big")} for lab in ("half", "ninety")}
+    per = {}
     for d in (24, 48, 72, 96):
         Fs = screen.shift_origin(F0, d); y, m, y0 = Fs["y"].astype(float), Fs["m"].astype(float), Fs["y0"].astype(float)
         sel = (y0 >= .01) & (m[:, :48].sum(1) > 0); yobs = np.where(m > 0, y, np.inf)
         P = {k_: transfer(F0, lab_, arm_, bur_, d, n, mode_, dyn_) for k_, (lab_, arm_, bur_, mode_, dyn_) in arms.items()}
+        bcls = np.digitize(np.nan_to_num(zb["rings"][:, c0 + d - 1, 1].astype(float)), [.005, .05])
+        per[d] = {}
         for frac, lab in ((.5, "half"), (.1, "ninety")):
             To = etr(yobs, y0, frac, 48)
-            ae = {k_: np.abs(np.clip(etr(np.nan_to_num(v), y0, frac, 48), 1, 49) - To) for k_, v in P.items()}
-            ok = sel & np.all([~np.isnan(v[:, :48]).any(1) for v in P.values()], 0)
+            Tp = {k_: np.clip(etr(np.nan_to_num(v), y0, frac, 48), 1, 49) for k_, v in P.items()}
+            if tables:
+                Tp["EMPb"], Tp["EMPm"] = emp_tables(To, y0, sel, bcls, reg, w)
+            ae = {k_: np.abs(v - To) for k_, v in Tp.items()}
+            ok = sel & np.all([~np.isnan(v[:, :48]).any(1) for v in P.values()], 0) & np.all([~np.isnan(v) for v in ae.values()], 0)
             rows[lab]["ae"].append(ae); rows[lab]["sel"].append(ok); rows[lab]["big"].append(ok & (y0 >= .10))
+            if per_origin:
+                per[d][lab] = {"units": int(ok.sum()), "mae_h": {k_: float(np.average(v[ok], weights=w[ok])) for k_, v in ae.items()},
+                               **{f"{a_}_vs_{b_}": ratio_ci(ae[a_], ae[b_], ok, w, keys, g, counts) for a_, b_ in pairs}}
         print(f"[{tag}] origin +{d} h done", flush=True)
-    W4, G4 = np.tile(w, 4), np.tile(g, 4); out = {}
+    W4, G4 = np.tile(w, 4), np.tile(g, 4); out = {"per_origin": per} if per_origin else {}
     for lab in ("half", "ninety"):
         AE = {k_: np.concatenate([r_[k_] for r_ in rows[lab]["ae"]]) for k_ in rows[lab]["ae"][0]}
         SEL, BIG = np.concatenate(rows[lab]["sel"]), np.concatenate(rows[lab]["big"])
@@ -489,6 +525,39 @@ def cc(label: str = "v1r48_rkf_s0", dyn: bool = False) -> None:
     print("   fold range (zero)", [round(100 * x, 1) for x in res["fold_range"]["zero"]], "| (half)", [round(100 * x, 1) for x in res["fold_range"]["half"]])
     print("   restoration-time shift of out units (h):", res["etr_shift_h"])
     (RES / f"post_onset_cc_{label}.json").write_text(json.dumps(res, indent=1) + "\n")
+
+
+def ro() -> None:
+    """RO (notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md): RKF trained with each county-event at a random origin
+    of +24/+48/+72/+96 h vs RKF trained at +48 h only, hostF and the N2 tables, N1 protocol; +48 h 96-h RMSE alongside."""
+    import screen
+    s = load_static(); F, Fs, hist = panel()
+    y, m, w = Fs["y"].astype(float), Fs["m"].astype(float), s["w"].astype(float)
+    reg, fam, peak, y0 = s["regime"].astype(str), s["family"].astype(str), s["peak"].astype(float), Fs["y0"].astype(float)
+    n = len(y); keys, g, counts = boot_setup(reg, fam)
+    arms = {"hostF": ("v1r48_hostf_s0", "W+Cin", False, "real", False), "RKF": ("v1r48_rkf_s0", "W+Cin+RK", True, "real", False),
+            "RO": ("v1ro_rkf_s0", "W+Cin+RK", True, "real", False)}
+    pairs = (("RO", "RKF"), ("RO", "EMPb"), ("RKF", "EMPb"), ("RO", "hostF"), ("EMPb", "EMPm"))
+    res = {"pooled_first48": pooled_etr(arms, pairs, "RO", tables=True, per_origin=True)}
+    F0 = screen.load("v1D")
+    P48 = {"RO": transfer(F0, *arms["RO"][:3], 48, n), "RKF": collect("v1r48_rkf_s0", n)[0], "hostF": collect("v1r48_hostf_s0", n)[0]}
+    av = np.all([~np.isnan(v[:, :H]).any(1) for v in P48.values()], 0) & (m.sum(1) > 0)
+    sse = lambda Q: (m[:, :H] * (np.nan_to_num(Q[:, :H]) - y[:, :H]) ** 2).sum(1)  # noqa: E731
+    res["rmse48"] = {f"RO_vs_{b_}": {k: ratio_ci(sse(P48["RO"]), sse(P48[b_]), sub, w, keys, g, counts, sqrt=True)
+                                     for k, sub in (("all", av), ("out", av & (y0 >= .01)), ("S", av & (peak >= .10)))} for b_ in ("RKF", "hostF")}
+    q = res["pooled_first48"]["ninety"]
+    res["verdict"] = ("gap was the training design (run hostF-RO and RKpF-RO next)" if q["RO_vs_RKF"][1] > 0 and q["RO_vs_EMPb"][2] >= 0
+                      else "the burden table stays the better restoration-time tool" if q["RO_vs_EMPb"][2] < 0 else "mixed")
+    f = lambda v: f"{100 * v[0]:+.1f}% [{100 * v[1]:+.1f}, {100 * v[2]:+.1f}]"  # noqa: E731
+    for lab in ("half", "ninety"):
+        q_ = res["pooled_first48"][lab]
+        print(f"pooled {lab}: MAE", {k: round(v, 1) for k, v in q_["mae_h"].items()}, {k: f(v) for k, v in q_.items() if "_vs_" in k and not k.startswith("big_")})
+        print(f"   y0>=10%: MAE", {k: round(v, 1) for k, v in q_["big_mae_h"].items()}, {k: f(v) for k, v in q_.items() if k.startswith("big_")})
+    for d, v in res["pooled_first48"]["per_origin"].items():
+        print(f"+{d} ninety MAE", {k: round(x, 1) for k, x in v["ninety"]["mae_h"].items()}, "| RO vs RKF", f(v["ninety"]["RO_vs_RKF"]), "| RO vs EMPb", f(v["ninety"]["RO_vs_EMPb"]))
+    print("RMSE +48", {k: {kk: f(vv) for kk, vv in v.items()} for k, v in res["rmse48"].items()})
+    print("verdict:", res["verdict"])
+    (RES / "post_onset_ro.json").write_text(json.dumps(res, indent=1) + "\n")
 
 
 def rko() -> None:
@@ -600,4 +669,4 @@ if __name__ == "__main__":
     if sys.argv[1] == "cc":
         cc(*sys.argv[2:3], *([True] if sys.argv[3:4] == ["dyn"] else []))
         sys.exit(0)
-    {"fit": fit, "score": score, "etr": etr_followup, "clim0": clim0, "n1": n1, "rko": rko, "rke2": rko, "zhu48": zhu48, "rkd": rkd}[sys.argv[1]]()
+    {"fit": fit, "score": score, "etr": etr_followup, "clim0": clim0, "n1": n1, "rko": rko, "rke2": rko, "zhu48": zhu48, "rkd": rkd, "ro": ro}[sys.argv[1]]()

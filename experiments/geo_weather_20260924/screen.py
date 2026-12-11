@@ -143,6 +143,26 @@ def burden_path(F: dict, data: str, d: int, dev: np.ndarray) -> np.ndarray:
     return (b0[:, None, :] * D).astype(np.float32)
 
 
+def mix_origins(F0: dict, data: str, ds: list, burden: str | None, seed: int = 20261210) -> dict:
+    """RO (notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md): each county-event enters once, at one forecast origin
+    drawn uniformly from ds with a fixed generator (the same draw for every arm); its row is that origin's shifted panel
+    (shift_origin, + the burden in the hour before that origin). Same rows and compute as single-origin training."""
+    N = len(F0["fips"]); pick = np.random.default_rng(seed).integers(0, len(ds), N)
+    G_ = None
+    for j, d in enumerate(ds):
+        Fd = shift_origin(F0, d) if d else F0
+        if burden:
+            Fd = attach_burden(Fd, data, d, burden)
+        if G_ is None:
+            G_ = {k: (v.copy() if isinstance(v, np.ndarray) and v.ndim >= 1 and v.shape[0] == N else v) for k, v in Fd.items()}
+        rows = pick == j
+        for k, v in Fd.items():
+            if isinstance(v, np.ndarray) and v.ndim >= 1 and v.shape[0] == N:
+                G_[k][rows] = v[rows]
+    G_["ro_origin"] = np.asarray(ds)[pick]
+    return G_
+
+
 def attach_hist(F: dict, mode: str) -> dict:
     """County outage record in EAGLE-I 2014-2017 (info-ceiling block H; perm = its county-permuted version Hp):
     log1p, standardised over all county-events (pre-frame data, no outcome), missing values set to 0, plus two
@@ -199,14 +219,19 @@ def main():
     ap.add_argument("--lr-recovery", type=float, default=None, help="control: learning rate of the recovery network (default: the host's 3e-4)")
     ap.add_argument("--hist", default=None, choices=["real", "perm"], help="pre-frame outage history for arm W+Cin+VH (perm: county-permuted null)")
     ap.add_argument("--burden-dyn", action="store_true", help="RKD: with --burden real, the burden evolves along the training units' class curve")
+    ap.add_argument("--random-origin", default=None, help="RO: comma-separated origin shifts, each county-event trained at one of them drawn at random, e.g. 24,48,72,96 (replaces --origin-shift; evaluate with post_onset.py transfers)")
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     if a.lr_recovery is not None:
         G.LR_RECOVERY = a.lr_recovery
     F = load(a.data)
+    ro = [int(x) for x in a.random_origin.split(",")] if a.random_origin else None
+    if ro:
+        assert not a.origin_shift and not a.burden_dyn and not a.burden_input and not a.hist and not a.phi, "RO: plain host or RK arms only"
+        F = mix_origins(F, a.data, ro, a.burden)
     if a.origin_shift:
         F = shift_origin(F, a.origin_shift)
-    if a.burden:
+    if a.burden and not ro:
         F = attach_burden(F, a.data, a.origin_shift, a.burden)
     if a.burden_input:               # control: the same burden as three plain recovery inputs, log1p(100 b), no kernel
         Fb = attach_burden(F, a.data, a.origin_shift, a.burden_input)
@@ -287,6 +312,7 @@ def main():
             extra = dict(rest_kappa_l=float(rk.L_SCALE * rk.theta_l.detach()), rest_kappa_b=(rk.B_SCALE * rk.theta_b.detach()).tolist(), burden=a.burden)
         extra["origin_shift"] = a.origin_shift
         extra["burden_dyn"] = bool(a.burden_dyn)
+        extra["random_origin"] = ro
         extra["lr_recovery"] = G.LR_RECOVERY
         extra["burden_input"] = a.burden_input
         if a.arm == "CRK+Cin":
