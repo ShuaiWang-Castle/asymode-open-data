@@ -397,6 +397,42 @@ def n1_rmse48(seed: str = "1", out_path: str | None = None) -> dict:
     return res
 
 
+def rkuf() -> None:
+    """RKuF (notes/SPATIAL_DISSOCIATION_SCOPE_20261210_ZH.md): the regional burden as an added damage hazard (the published
+    excitation form, local saturation kept on restoration) vs on the restoration flow (RKF), seed 2, N1 protocol; hostF
+    and burden-permuted RKF as BASE and NULL; +48 h 96-h RMSE alongside."""
+    s = load_static(); F, Fs, hist = panel()
+    y, m, w = Fs["y"].astype(float), Fs["m"].astype(float), s["w"].astype(float)
+    reg, fam, peak, y0 = s["regime"].astype(str), s["family"].astype(str), s["peak"].astype(float), Fs["y0"].astype(float)
+    n = len(y); keys, g, counts = boot_setup(reg, fam)
+    arms = {"hostF": ("v1r48_hostf_s2", "W+Cin", False, "real", False), "RKF": ("v1r48_rkf_s2", "W+Cin+RK", True, "real", False),
+            "RKpF": ("v1r48_rkpf_s2", "W+Cin+RK", True, "perm", False), "RKuF": ("v1r48_rkuf_s2", "W+Cin+RKu", True, "real", False)}
+    pairs = (("RKF", "RKuF"), ("RKuF", "hostF"), ("RKuF", "RKpF"), ("RKF", "hostF"), ("RKF", "RKpF"))
+    res = {"pooled_first48": pooled_etr(arms, pairs, "RKuF", per_origin=True)}
+    P48 = {k: collect(v[0], n)[0] for k, v in arms.items()}
+    av = np.all([~np.isnan(v[:, :H]).any(1) for v in P48.values()], 0) & (m.sum(1) > 0)
+    sse = lambda Q: (m[:, :H] * (np.nan_to_num(Q[:, :H]) - y[:, :H]) ** 2).sum(1)  # noqa: E731
+    res["rmse48"] = {f"{a_}_vs_{b_}": {k: ratio_ci(sse(P48[a_]), sse(P48[b_]), sub, w, keys, g, counts, sqrt=True)
+                                       for k, sub in (("all", av), ("out", av & (y0 >= .01)), ("S", av & (peak >= .10)))} for a_, b_ in pairs}
+    q = res["pooled_first48"]["ninety"]["RKF_vs_RKuF"]
+    res["verdict"] = ("regional term belongs on restoration" if q[1] > 0 else "placement not distinguishable" if q[2] >= 0
+                      else "damage side better")
+    res["kappa"] = {lab: [{kk: json.loads((ROOT / "runs" / "geo_weather_20260924" / lab / f"fold{f_:02d}" / "DONE.json").read_text()).get(kk)
+                           for kk in ("rest_kappa_l", "rest_kappa_b")} for f_ in range(1, 6)] for lab in ("v1r48_rkuf_s2", "v1r48_rkf_s2")}
+    f = lambda v: f"{100 * v[0]:+.1f}% [{100 * v[1]:+.1f}, {100 * v[2]:+.1f}]"  # noqa: E731
+    for lab in ("half", "ninety"):
+        q_ = res["pooled_first48"][lab]
+        print(f"pooled {lab}: MAE", {k: round(v, 1) for k, v in q_["mae_h"].items()}, {k: f(v) for k, v in q_.items() if "_vs_" in k and not k.startswith("big_")})
+        print("   y0>=10%: MAE", {k: round(v, 1) for k, v in q_["big_mae_h"].items()}, {k: f(v) for k, v in q_.items() if k.startswith("big_") and "_vs_" in k})
+    for d, v in res["pooled_first48"]["per_origin"].items():
+        print(f"+{d} ninety MAE", {k: round(x, 1) for k, x in v["ninety"]["mae_h"].items()}, "| RKF vs RKuF", f(v["ninety"]["RKF_vs_RKuF"]),
+              "| RKuF vs hostF", f(v["ninety"]["RKuF_vs_hostF"]))
+    print("RMSE +48", {k: {kk: f(vv) for kk, vv in v.items()} for k, v in res["rmse48"].items()})
+    print("kappa", res["kappa"])
+    print("verdict:", res["verdict"])
+    (RES / "post_onset_rkuf.json").write_text(json.dumps(res, indent=1) + "\n")
+
+
 def emp_tables(To, y0, sel, bcls, reg, w):
     """N2 tables as in n1: EMPb = design-weighted median observed restoration time of training-fold units in the same
     size bin x 50-150 km burden class (pooled over burden classes when a cell has <5), EMPm = size bin x regime."""
@@ -708,4 +744,4 @@ if __name__ == "__main__":
     if sys.argv[1] == "cc":
         cc(*sys.argv[2:3], *([True] if sys.argv[3:4] == ["dyn"] else []))
         sys.exit(0)
-    {"fit": fit, "score": score, "etr": etr_followup, "clim0": clim0, "n1": n1, "rko": rko, "rke2": rko, "zhu48": zhu48, "rkd": rkd, "ro": ro}[sys.argv[1]]()
+    {"fit": fit, "score": score, "etr": etr_followup, "clim0": clim0, "n1": n1, "rko": rko, "rke2": rko, "zhu48": zhu48, "rkd": rkd, "ro": ro, "rkuf": rkuf}[sys.argv[1]]()
