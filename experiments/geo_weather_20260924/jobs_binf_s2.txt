@@ -1,0 +1,5 @@
+--label v1r48_binf_s2 --arm W+Cin --origin-shift 48 --burden-input real --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 2 --steps 900 --folds 1
+--label v1r48_binf_s2 --arm W+Cin --origin-shift 48 --burden-input real --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 2 --steps 900 --folds 2
+--label v1r48_binf_s2 --arm W+Cin --origin-shift 48 --burden-input real --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 2 --steps 900 --folds 3
+--label v1r48_binf_s2 --arm W+Cin --origin-shift 48 --burden-input real --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 2 --steps 900 --folds 4
+--label v1r48_binf_s2 --arm W+Cin --origin-shift 48 --burden-input real --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 2 --steps 900 --folds 5
