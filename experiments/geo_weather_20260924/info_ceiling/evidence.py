@@ -13,8 +13,10 @@ first 48 h, 90% restoration time (49 = not reached), pooled over the four origin
   uq   conformal intervals for the 90% restoration time: coverage and width (decision layer)
   tropdiag  not-reached (49 h) predictions and MAE by regime and seed (post hoc, descriptive)
   stab seed 3's RKF per-regime MAE within 1.5 h of the seeds 0-2 mean (prediction registered before seed 3 finished)
+  seeddesc  every arm and seed side by side, seed-mean E2, per-fold gains vs learned strengths, seed 3 by burden class (post hoc)
+  rel  training randomness on new seeds 4-6: within-fold across-seed variance, F tests vs RKF (registered before training)
 
-usage: python evidence.py c1 [seed]|c2|c3|c3c|c4|c4b|wsens [e2 seeds]|uq|tropdiag|stab
+usage: python evidence.py c1 [seed]|c2|c3|c3c|c4|c4b|wsens [e2 seeds]|uq|tropdiag|stab|seeddesc|rel
 """
 from __future__ import annotations
 
@@ -517,5 +519,159 @@ def stab() -> None:
     print("RKF within 1.5 h in every regime:", res["rkf_within_1p5h"], "| verdict:", res["verdict"]); report(res, "stab")
 
 
+def binf(ctx, seed):
+    """Pooled (4n) predicted restoration time of BinF (burden as three plain recovery inputs) at a seed."""
+    lab, F0, n = f"v1r48_binf_s{seed}", ctx["F0"], ctx["n"]
+    return np.concatenate([t90(ctx, lab, j, lambda d: rollout(F0, lab, "W+Cin", d, n, binput="real")) for j in range(4)])
+
+
+def fold_seed_mae(AE, arm, seeds, ok, fold4, Wt):
+    """MAE of each (fold, seed) model on its fold's held-out rows: array [5 folds, len(seeds)]."""
+    return np.array([[np.average(AE[f"{arm}_s{sd}"][ok & (fold4 == k)], weights=Wt[ok & (fold4 == k)]) for sd in seeds]
+                     for k in range(1, 6)])
+
+
+def churn(T, arm, seeds, ok, Wt):
+    """Mean per-row |T_s - T_s'| over all seed pairs (h): how much the prediction moves when only the seed changes."""
+    pr = [(s, t) for i, s in enumerate(seeds) for t in seeds[i + 1:]]
+    return float(np.mean([np.average(np.abs(T[f"{arm}_s{s}"] - T[f"{arm}_s{t}"])[ok], weights=Wt[ok]) for s, t in pr]))
+
+
+def seeddesc() -> None:
+    """Post hoc (descriptive, added after the registered seed-3 checks c4b / stab / wsens): pooled T90 MAE of every arm
+    and seed on common rows (weighted and unweighted); the seed-mean E2 (absolute error averaged over seeds 1-3); the
+    same arm compared between seeds; per-fold gains next to the learned kernel strengths; on seed 3 the gain by
+    50-150 km burden class (as C3), the ring term switched off at inference (as C3c) and the share predicted not reached;
+    the within-fold across-seed SD of the MAE (training randomness only) and the prediction churn of every arm."""
+    from geo_evidence import fold_of_unit
+    ctx = setup(); To, SEL = pooled_obs(ctx); W, n = ctx["W4"], ctx["n"]; ctx_u = dict(ctx, W4=np.ones_like(W))
+    zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
+    BC = np.concatenate([np.digitize(np.nan_to_num(zb["rings"][:, c0 + d - 1, 1].astype(float)), BCUTS) for d in ORIGINS])
+    fold4 = np.tile(fold_of_unit(n), 4)
+    T = {f"{nm}_s{sd}": ode(ctx, nm, sd) for sd in "0123" for nm in (("hostF", "RKF") if sd == "0" else ODE)}
+    T["RKF_s3_c0"] = ode(ctx, "RKF", "3", 0.0)
+    T["BinF_s0"], T["BinF_s2"] = binf(ctx, "0"), binf(ctx, "2")
+    ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
+    res = {"rows": int(ok.sum()), "mae_weighted_h": {k: mae(v, ok, W) for k, v in AE.items()},
+           "mae_unweighted_h": {k: float(v[ok].mean()) for k, v in AE.items()}}
+    M = {nm: np.mean([AE[f"{nm}_s{sd}"] for sd in "123"], 0) for nm in ODE}
+    res["seed_mean_e2"] = {f"RKF_vs_{b}": {"weighted": ci(M["RKF"], M[b], ok, ctx), "unweighted": ci(M["RKF"], M[b], ok, ctx_u)}
+                           for b in ("hostF", "RKpF")}
+    res["between_seeds"] = {nm: {f"s{a}_vs_s{b}": ci(AE[f"{nm}_s{a}"], AE[f"{nm}_s{b}"], ok, ctx) for a, b in (("3", "1"), ("3", "2"), ("2", "1"))}
+                            for nm in ODE}
+    pf = {}
+    for sd in "0123":
+        for k in range(1, 6):
+            sub = ok & (fold4 == k); row = {"rows": int(sub.sum()), "RKF_vs_hostF": point(AE[f"RKF_s{sd}"], AE[f"hostF_s{sd}"], sub, W)}
+            if sd != "0":
+                row["RKF_vs_RKpF"] = point(AE[f"RKF_s{sd}"], AE[f"RKpF_s{sd}"], sub, W)
+            for nm, lab in (("RKF", "rkf"), ("RKpF", "rkpf")):
+                f = RUNS / f"v1r48_{lab}_s{sd}" / f"fold{k:02d}" / "DONE.json"
+                if f.exists():
+                    dj = json.loads(f.read_text()); row[f"{nm}_kappa_l"] = dj["rest_kappa_l"]; row[f"{nm}_kappa_b"] = dj["rest_kappa_b"]
+            pf[f"s{sd}_f{k}"] = row
+    res["per_fold"] = pf
+    ks = [k for k in pf if "RKF_vs_RKpF" in pf[k]]
+    res["corr_kappa_b_ring2_vs_gain"] = {
+        "vs_hostF_20_fits": float(np.corrcoef([pf[k]["RKF_kappa_b"][1] for k in pf], [pf[k]["RKF_vs_hostF"] for k in pf])[0, 1]),
+        "vs_RKpF_15_fits": float(np.corrcoef([pf[k]["RKF_kappa_b"][1] for k in ks], [pf[k]["RKF_vs_RKpF"] for k in ks])[0, 1])}
+    s3 = {"units_by_class": [int((ok & (BC == c)).sum()) for c in range(3)]}
+    for b in ("hostF", "RKpF"):
+        s3[f"RKF_vs_{b}"] = [ci(AE["RKF_s3"], AE[f"{b}_s3"], ok & (BC == c), ctx) for c in range(3)]
+    s3["ring_on_vs_off"] = [ci(AE["RKF_s3"], AE["RKF_s3_c0"], ok & (BC == c), ctx) for c in range(3)]
+    s3["predicts_not_reached"] = {r: {"observed": float((To[ok & (ctx["R4"] == r)] >= 49).mean())} |
+                                  {nm: float((T[f"{nm}_s3"][ok & (ctx["R4"] == r)] >= 49).mean()) for nm in ODE} for r in REGIMES}
+    res["seed3"] = s3
+    print("rows", res["rows"]); print("MAE weighted h:", {k: round(v, 2) for k, v in res["mae_weighted_h"].items()})
+    print("MAE unweighted h:", {k: round(v, 2) for k, v in res["mae_unweighted_h"].items()})
+    for k, v in res["seed_mean_e2"].items():
+        print(f"seed-mean (1-3) {k}: weighted {fmt(v['weighted'])} | unweighted {fmt(v['unweighted'])}")
+    for nm, v in res["between_seeds"].items():
+        print(f"{nm} between seeds:", {k: fmt(x) for k, x in v.items()})
+    for k, v in pf.items():
+        print(f"  {k}: vs host {100 * v['RKF_vs_hostF']:+.0f}%" + (f", vs RKpF {100 * v['RKF_vs_RKpF']:+.0f}%" if "RKF_vs_RKpF" in v else "")
+              + f" | RKF kappa_L {v['RKF_kappa_l']:.1f} kappa_b {[round(x, 1) for x in v['RKF_kappa_b']]}")
+    print("corr(kappa_b ring 2, fold gain):", {k: round(v, 2) for k, v in res["corr_kappa_b_ring2_vs_gain"].items()})
+    for b in ("hostF", "RKpF"):
+        print(f"seed 3 RKF vs {b} by class:", "; ".join(fmt(v) for v in s3[f"RKF_vs_{b}"]))
+    print("seed 3 ring on vs off by class:", "; ".join(fmt(v) for v in s3["ring_on_vs_off"]))
+    print("seed 3 predicts not reached:", {r: {k: round(100 * x) for k, x in v.items()} for r, v in s3["predicts_not_reached"].items()})
+    arms = {"hostF": "0123", "BinF": "02", "RKpF": "123", "RKF": "0123"}
+    res["within_fold_seed_sd_h"], res["churn_h"] = {}, {}
+    for wn, Wt in (("unweighted", np.ones_like(W)), ("weighted", W)):
+        res["within_fold_seed_sd_h"][wn] = {a: float(np.sqrt(fold_seed_mae(AE, a, s, ok, fold4, Wt).var(1, ddof=1).mean())) for a, s in arms.items()}
+        res["churn_h"][wn] = {a: churn(T, a, s, ok, Wt) for a, s in arms.items()}
+        print(f"{wn}: within-fold across-seed SD h", {a: round(v, 2) for a, v in res["within_fold_seed_sd_h"][wn].items()},
+              "| churn h", {a: round(v, 2) for a, v in res["churn_h"][wn].items()})
+    report(res, "seeddesc")
+
+
+REL_SEEDS, REL_FCRIT = ("4", "5", "6"), 2.98          # one-sided F(10, 10) at alpha 0.05 (2.978)
+
+
+def perm_var_ratio(mb, mr, n_perm=10000, seed=20261211):
+    """Descriptive check without normality: centre each arm's [fold, seed] MAEs by fold, swap arm labels within fold;
+    share of permutations whose variance ratio b / RKF is at least the observed one."""
+    cb, cr = mb - mb.mean(1, keepdims=True), mr - mr.mean(1, keepdims=True); k = cb.shape[1]
+    obs = (cb ** 2).sum() / (cr ** 2).sum(); X = np.concatenate([cb, cr], 1); rng = np.random.default_rng(seed); hit = 0
+    for _ in range(n_perm):
+        Y = np.array([rng.permutation(r) for r in X]); hit += (Y[:, :k] ** 2).sum() / (Y[:, k:] ** 2).sum() >= obs
+    return float((hit + 1) / (n_perm + 1))
+
+
+def rel() -> None:
+    """REL (registered 2026-12-11 before training seeds 4-6): training randomness of the pooled T90 MAE, new seeds only.
+    Within a fold the training and test units are fixed and only the seed changes; V_a = mean over the five folds of the
+    across-seed variance (ddof 1; 10 df). Primary (unweighted): F = V_b / V_RKF > 2.98 for b = hostF, RKpF, BinF;
+    secondary: the same with design weights. Descriptive: permutation p, E2 per new seed and seed means, churn, kappa."""
+    from scipy import stats
+    from geo_evidence import fold_of_unit
+    ctx = setup(); To, SEL = pooled_obs(ctx); W, n = ctx["W4"], ctx["n"]; ctx_u = dict(ctx, W4=np.ones_like(W))
+    fold4 = np.tile(fold_of_unit(n), 4); arms = ("hostF", "BinF", "RKpF", "RKF"); bs = ("hostF", "RKpF", "BinF")
+    T = {f"{a}_s{sd}": (binf(ctx, sd) if a == "BinF" else ode(ctx, a, sd)) for sd in REL_SEEDS for a in arms}
+    ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
+    res = {"rows": int(ok.sum()), "seeds": list(REL_SEEDS), "f_crit": REL_FCRIT}
+
+    def reading(ps):
+        if all(ps.values()):
+            return "replicated: only the kernel with the real burden is stable across training runs"
+        if ps["hostF"] and ps["RKpF"]:
+            return ("the kernel with the real burden is more stable than the host and the structure-matched null; "
+                    "burden as plain inputs not distinguishable")
+        return "reproducibility not confirmed"
+    for wn, Wt in (("unweighted", np.ones_like(W)), ("weighted", W)):
+        m = {a: fold_seed_mae(AE, a, REL_SEEDS, ok, fold4, Wt) for a in arms}
+        V = {a: float(m[a].var(1, ddof=1).mean()) for a in arms}; Fv = {b: V[b] / V["RKF"] for b in bs}
+        r = {"fold_seed_mae_h": {a: m[a].tolist() for a in arms}, "within_fold_sd_h": {a: V[a] ** .5 for a in arms}, "F": Fv,
+             "p_one_sided": {b: float(stats.f.sf(f, 10, 10)) for b, f in Fv.items()}, "pass": {b: bool(f > REL_FCRIT) for b, f in Fv.items()},
+             "perm_p": {b: perm_var_ratio(m[b], m["RKF"]) for b in bs}, "churn_h": {a: churn(T, a, REL_SEEDS, ok, Wt) for a in arms},
+             "pooled_mae_h": {f"{a}_s{sd}": mae(AE[f"{a}_s{sd}"], ok, Wt) for a in arms for sd in REL_SEEDS}}
+        r["reading"] = reading(r["pass"]); res[wn] = r
+        print(f"{wn}: within-fold SD h", {a: round(v, 2) for a, v in r["within_fold_sd_h"].items()}, "| F", {b: round(f, 2) for b, f in Fv.items()},
+              "| p", {b: round(p, 4) for b, p in r["p_one_sided"].items()}, "| perm p", r["perm_p"], "|", r["reading"])
+        print("   pooled MAE h:", {k: round(v, 2) for k, v in r["pooled_mae_h"].items()})
+    res["verdict"] = res["unweighted"]["reading"]
+    e2 = {f"s{sd}": {f"RKF_vs_{b}": {"weighted": ci(AE[f"RKF_s{sd}"], AE[f"{b}_s{sd}"], ok, ctx),
+                                     "unweighted": ci(AE[f"RKF_s{sd}"], AE[f"{b}_s{sd}"], ok, ctx_u)} for b in bs} for sd in REL_SEEDS}
+    M = {a: np.mean([AE[f"{a}_s{sd}"] for sd in REL_SEEDS], 0) for a in arms}
+    e2["mean_s456"] = {f"RKF_vs_{b}": {"weighted": ci(M["RKF"], M[b], ok, ctx), "unweighted": ci(M["RKF"], M[b], ok, ctx_u)} for b in bs}
+    T13 = {f"{a}_s{sd}": ode(ctx, a, sd) for sd in "123" for a in ODE}
+    ok16 = ok & np.all([~np.isnan(v) for v in T13.values()], 0); AE16 = AE | {k: np.abs(v - To) for k, v in T13.items()}
+    M16 = {a: np.mean([AE16[f"{a}_s{sd}"] for sd in sorted(set("123") | set(REL_SEEDS))], 0) for a in ODE}
+    e2["mean_s1to6"] = {f"RKF_vs_{b}": {"weighted": ci(M16["RKF"], M16[b], ok16, ctx), "unweighted": ci(M16["RKF"], M16[b], ok16, ctx_u)}
+                        for b in ("hostF", "RKpF")}
+    res["e2"] = e2
+    for k, v in e2.items():
+        print(f"E2 {k}:", "; ".join(f"{c} w {fmt(x['weighted'])} u {fmt(x['unweighted'])}" for c, x in v.items()))
+    kap = {}
+    for sd in REL_SEEDS:
+        for k in range(1, 6):
+            dj = json.loads((RUNS / f"v1r48_rkf_s{sd}" / f"fold{k:02d}" / "DONE.json").read_text())
+            kap[f"s{sd}_f{k}"] = {"kappa_l": dj["rest_kappa_l"], "kappa_b": dj["rest_kappa_b"]}
+    res["rkf_kappa"] = kap; res["folds_ring2_below_5"] = int(sum(v["kappa_b"][1] < 5 for v in kap.values()))
+    print("RKF kappa_b by fold:", {k: [round(x, 1) for x in v["kappa_b"]] for k, v in kap.items()}, "| ring 2 < 5 in", res["folds_ring2_below_5"], "of 15")
+    print("verdict (primary, unweighted):", res["verdict"]); report(res, "rel")
+
+
 if __name__ == "__main__":
-    {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4, "c4b": c4b, "wsens": wsens, "uq": uq, "tropdiag": tropdiag, "stab": stab}[sys.argv[1]](*sys.argv[2:])
+    {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4, "c4b": c4b, "wsens": wsens, "uq": uq, "tropdiag": tropdiag, "stab": stab, "seeddesc": seeddesc, "rel": rel}[sys.argv[1]](*sys.argv[2:])

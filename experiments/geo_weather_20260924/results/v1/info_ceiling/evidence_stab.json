@@ -1,0 +1,65 @@
+{
+ "registered_rkf_means_h": {
+  "tropical": 11.94,
+  "winter": 12.74,
+  "synoptic_wind": 16.33,
+  "convective": 10.65,
+  "heavy_rain": 19.54
+ },
+ "host_means_h": {
+  "tropical": 14.71,
+  "winter": 17.5,
+  "synoptic_wind": 18.92,
+  "convective": 13.41,
+  "heavy_rain": 18.66
+ },
+ "seed3_mae_h": {
+  "tropical": {
+   "hostF": 10.143617021276595,
+   "RKF": 11.132978723404255,
+   "RKpF": 9.686170212765957
+  },
+  "winter": {
+   "hostF": 15.034843205574912,
+   "RKF": 12.452961672473867,
+   "RKpF": 13.72822299651568
+  },
+  "synoptic_wind": {
+   "hostF": 15.787781350482316,
+   "RKF": 15.019292604501608,
+   "RKpF": 15.790996784565916
+  },
+  "convective": {
+   "hostF": 11.696774193548388,
+   "RKF": 10.825806451612904,
+   "RKpF": 11.129032258064516
+  },
+  "heavy_rain": {
+   "hostF": 14.60344827586207,
+   "RKF": 16.82758620689655,
+   "RKpF": 15.137931034482758
+  }
+ },
+ "rkf_deviation_h": {
+  "tropical": -0.8070212765957443,
+  "winter": -0.28703832752613323,
+  "synoptic_wind": -1.3107073954983903,
+  "convective": 0.1758064516129032,
+  "heavy_rain": -2.7124137931034475
+ },
+ "host_deviation_h": {
+  "tropical": -4.566382978723405,
+  "winter": -2.465156794425088,
+  "synoptic_wind": -3.132218649517686,
+  "convective": -1.7132258064516126,
+  "heavy_rain": -4.056551724137931
+ },
+ "rkf_within_1p5h": {
+  "tropical": true,
+  "winter": true,
+  "synoptic_wind": true,
+  "convective": true,
+  "heavy_rain": false
+ },
+ "verdict": "seed stability not confirmed"
+}
