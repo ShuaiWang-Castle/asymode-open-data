@@ -174,15 +174,15 @@ def c1(seed: str = "0") -> None:
     print("verdict:", res["verdict"]); report(res, "c1" if seed == "0" else f"c1_s{seed}")
 
 
-def tables(To, y0, sel, cls, w):
-    """Design-weighted median observed restoration time of training-fold units in the same size bin (x class),
+def tables(To, y0, sel, cls, w, ncls=3):
+    """Design-weighted median observed restoration time of training-fold units in the same size bin (x class, ncls classes),
     falling back to the size bin when a cell has <5 (as post_onset.emp_tables)."""
     n = len(To); ar = np.arange(n); out = np.full(n, np.nan)
     for k, dev, outer in folds():
         trs, tes = np.isin(ar, dev) & sel, np.isin(ar, outer) & sel
         for lo, hi in SIZE_BINS:
             cell = (y0 >= lo) & (y0 < hi)
-            for c in ((None,) if cls is None else range(3)):
+            for c in ((None,) if cls is None else range(ncls)):
                 inc = np.ones(n, bool) if c is None else (cls == c)
                 tr, te = trs & cell & inc, tes & cell & inc
                 if not te.any():
