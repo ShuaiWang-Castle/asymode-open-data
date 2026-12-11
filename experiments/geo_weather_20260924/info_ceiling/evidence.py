@@ -16,8 +16,9 @@ first 48 h, 90% restoration time (49 = not reached), pooled over the four origin
   seeddesc  every arm and seed side by side, seed-mean E2, per-fold gains vs learned strengths, seed 3 by burden class (post hoc)
   rel  training randomness on new seeds 4-6: within-fold across-seed variance, F tests vs RKF (registered before training)
   med  MED: the same hosts trained for the conditional median trajectory (L1), seed 0, vs the tables and the MSE models
+  medfull  MED follow-up on new seeds 1-2: E2, E3b (BinFM), E4 (ring on/off), E6, vs the table, intervals, seed spread
 
-usage: python evidence.py c1 [seed]|c2|c3|c3c|c4|c4b|wsens [e2 seeds]|uq|tropdiag|stab|seeddesc|rel|med [seed]
+usage: python evidence.py c1 [seed]|c2|c3|c3c|c4|c4b|wsens [e2 seeds]|uq|tropdiag|stab|seeddesc|rel|med [seed]|medfull
 """
 from __future__ import annotations
 
@@ -752,6 +753,111 @@ def med(seed: str = "0") -> None:
     report(res, f"med_s{seed}" if seed != "0" else "med")
 
 
+MED_SEEDS = ("1", "2")             # MED follow-up: new seeds for E2 (seed 0 was the screen)
+
+
+def binfm(ctx, seed):
+    """Pooled (4n) predicted restoration time of BinFM (BinF trained with the L1 loss) at a seed."""
+    lab, F0, n = f"v1r48_binfm_s{seed}", ctx["F0"], ctx["n"]
+    return np.concatenate([t90(ctx, lab, j, lambda d: rollout(F0, lab, "W+Cin", d, n, binput="real")) for j in range(4)])
+
+
+def medfull() -> None:
+    """MED follow-up (notes/MEDIAN_TRAJECTORY_SCOPE_20261211_ZH.md, registered after the seed-0 screen): the evidence
+    standard on new seeds 1 and 2 for RKM - E2 (vs hostM and vs RKpM), E3b (vs BinFM), E4 (ring term on vs off by burden
+    class), E6 (without the two most influential families) - plus RKM vs the burden table per seed and on the seed mean,
+    conformal intervals, and the within-fold across-seed spread over seeds 0-2."""
+    from geo_evidence import fold_of_unit
+    ctx = setup(); To, SEL = pooled_obs(ctx); W, n, w = ctx["W4"], ctx["n"], ctx["w"]; ctx_u = dict(ctx, W4=np.ones_like(W)); U = np.ones_like(W)
+    zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
+    T = {"EMP0": [], "EMPb": []}
+    for o in ctx["org"]:
+        bc = np.digitize(np.nan_to_num(zb["rings"][:, c0 + o["d"] - 1, 1].astype(float)), BCUTS)
+        T["EMP0"].append(tables(o["To"], o["y0"], o["sel"], None, w)); T["EMPb"].append(tables(o["To"], o["y0"], o["sel"], bc, w))
+    T = {k: np.concatenate(v) for k, v in T.items()}
+    BC = np.concatenate([np.digitize(np.nan_to_num(zb["rings"][:, c0 + d - 1, 1].astype(float)), BCUTS) for d in ORIGINS])
+    for sd in ("0",) + MED_SEEDS:
+        for a in ("hostM", "RKM", "RKpM"):
+            T[f"{a}_s{sd}"] = ode(ctx, a, sd)
+    for sd in MED_SEEDS:
+        T[f"BinFM_s{sd}"] = binfm(ctx, sd); T[f"RKMoff_s{sd}"] = ode(ctx, "RKM", sd, 0.0)
+    for sd in ("0",) + MED_SEEDS:                    # the MSE arms on the same seeds (R2 on the seed mean, descriptive)
+        for a in ("hostF", "RKF"):
+            T[f"{a}_s{sd}"] = ode(ctx, a, sd)
+    ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
+    both = lambda a, b, sub=None: {"weighted": ci(AE[a], AE[b], ok if sub is None else sub, ctx),  # noqa: E731
+                                   "unweighted": ci(AE[a], AE[b], ok if sub is None else sub, ctx_u)}
+    res = {"rows": int(ok.sum()), "seeds": list(MED_SEEDS), "mae_h": {k: {"w": mae(v, ok, W), "u": mae(v, ok, U)} for k, v in AE.items()}}
+    e2 = {f"s{sd}": {"RKM_vs_hostM": both(f"RKM_s{sd}", f"hostM_s{sd}"), "RKM_vs_RKpM": both(f"RKM_s{sd}", f"RKpM_s{sd}")} for sd in MED_SEEDS}
+    res["E2"] = e2; res["E2_pass"] = all(e2[f"s{sd}"][c]["weighted"][1] > 0 for sd in MED_SEEDS for c in ("RKM_vs_hostM", "RKM_vs_RKpM"))
+    e3 = {f"s{sd}": {"RKM_vs_BinFM": both(f"RKM_s{sd}", f"BinFM_s{sd}"), "BinFM_vs_hostM": both(f"BinFM_s{sd}", f"hostM_s{sd}")} for sd in MED_SEEDS}
+    res["E3b"] = e3; res["E3b_pass"] = all(e3[f"s{sd}"]["RKM_vs_BinFM"]["weighted"][1] > 0 for sd in MED_SEEDS)
+    e4 = {}
+    for sd in MED_SEEDS:
+        a, b = AE[f"RKM_s{sd}"], AE[f"RKMoff_s{sd}"]
+        e4[f"s{sd}"] = {"units_by_class": [int((ok & (BC == c)).sum()) for c in range(3)],
+                        "mae_on_h": [mae(a, ok & (BC == c), W) for c in range(3)], "mae_off_h": [mae(b, ok & (BC == c), W) for c in range(3)],
+                        "on_vs_off": [ci(a, b, ok & (BC == c), ctx) for c in range(3)],
+                        "mean_shift_h": [float(np.average((T[f"RKM_s{sd}"] - T[f"RKMoff_s{sd}"])[ok & (BC == c)], weights=W[ok & (BC == c)])) for c in range(3)]}
+    res["E4"] = e4; res["E4_pass"] = all(e4[f"s{sd}"]["on_vs_off"][2][1] > 0 for sd in MED_SEEDS)
+    # E6 against the NULL (as C4) and, tightened for MED because the seed-0 NULL was weaker than the host, against the BASE;
+    # consistency() keeps C4's key name "RKF_vs_RKpF" for "a vs b"
+    e6 = {f"s{sd}": consistency(AE[f"RKM_s{sd}"], AE[f"RKpM_s{sd}"], ok, ctx) for sd in MED_SEEDS}
+    e6b = {f"s{sd}": consistency(AE[f"RKM_s{sd}"], AE[f"hostM_s{sd}"], ok, ctx) for sd in MED_SEEDS}
+    Mr, Mp, Mh = (np.mean([AE[f"{a}_s{sd}"] for sd in MED_SEEDS], 0) for a in ("RKM", "RKpM", "hostM"))
+    e6["mean"] = consistency(Mr, Mp, ok, ctx); e6b["mean"] = consistency(Mr, Mh, ok, ctx)
+    res["E6"] = e6; res["E6_base"] = e6b
+    res["E6_pass"] = all(e[f"s{sd}"]["without_top2"]["RKF_vs_RKpF"][1] > 0 for e in (e6, e6b) for sd in MED_SEEDS)
+    res["established"] = bool(res["E2_pass"] and res["E4_pass"] and res["E6_pass"])
+    res["value_reading"] = "the kernel's form brings accuracy" if res["E3b_pass"] else "same information: interpretable and counterfactual"
+    # model sufficiency: RKM vs the burden table, per seed (0-2) and on the seed mean (0-2)
+    S3 = ("0",) + MED_SEEDS
+    M = {a: np.mean([AE[f"{a}_s{sd}"] for sd in S3], 0) for a in ("hostM", "RKM", "RKpM", "hostF", "RKF")}
+    AE.update({f"{a}_mean": v for a, v in M.items()})
+    res["vs_table"] = {**{f"RKM_s{sd}_vs_EMPb": both(f"RKM_s{sd}", "EMPb") for sd in S3}, "RKM_mean_vs_EMPb": both("RKM_mean", "EMPb"),
+                       "hostM_mean_vs_EMP0": both("hostM_mean", "EMP0"), "hostM_mean_vs_EMPb": both("hostM_mean", "EMPb"),
+                       "RKM_mean_vs_hostM_mean": both("RKM_mean", "hostM_mean"), "RKM_mean_vs_RKpM_mean": both("RKM_mean", "RKpM_mean"),
+                       "R2_hostM_mean_vs_hostF_mean": both("hostM_mean", "hostF_mean"), "R2_RKM_mean_vs_RKF_mean": both("RKM_mean", "RKF_mean")}
+    res["R1_replicated"] = all(res["vs_table"][f"RKM_s{sd}_vs_EMPb"]["weighted"][1] > 0 for sd in MED_SEEDS)
+    res["per_origin_mean"] = {f"+{d}": {"RKM_vs_EMPb": ci(M["RKM"], AE["EMPb"], ok & (ctx["O4"] == j), ctx),
+                                        "RKM_vs_hostM": ci(M["RKM"], M["hostM"], ok & (ctx["O4"] == j), ctx),
+                                        "mae_w": {k: mae(v, ok & (ctx["O4"] == j), W) for k, v in (("EMPb", AE["EMPb"]), *M.items())}}
+                              for j, d in enumerate(ORIGINS)}
+    # conformal 80% intervals (as uq), seed by seed
+    fold_u = fold_of_unit(n); fold4 = np.tile(fold_u, 4); y04 = np.concatenate([o["y0"] for o in ctx["org"]])
+    sb = np.digitize(y04, [b[1] for b in SIZE_BINS[:-1]]); WD, cov = {}, {}
+    for k in ["EMPb"] + [f"{a}_s{sd}" for sd in MED_SEEDS for a in ("hostM", "RKM", "RKpM")]:
+        lo, hi = conformal(T[k], To, ok, fold4, sb, .2); WD[k] = hi - lo; cov[k] = float(((To >= lo) & (To <= hi))[ok].mean())
+    res["uq80"] = {"coverage_unweighted": cov, "width_h_unweighted": {k: float(v[ok].mean()) for k, v in WD.items()},
+                   "width_reduction": {f"RKM_s{sd}_vs_{b}": {"weighted": ci(WD[f"RKM_s{sd}"], WD[bb], ok, ctx), "unweighted": ci(WD[f"RKM_s{sd}"], WD[bb], ok, ctx_u)}
+                                       for sd in MED_SEEDS for b, bb in (("hostM", f"hostM_s{sd}"), ("RKpM", f"RKpM_s{sd}"), ("EMPb", "EMPb"))}}
+    # within-fold across-seed spread over seeds 0-2 (as REL, descriptive)
+    sp = {}
+    for wn, Wt in (("unweighted", U), ("weighted", W)):
+        sp[wn] = {a: float(np.sqrt(fold_seed_mae(AE, a, S3, ok, fold4, Wt).var(1, ddof=1).mean())) for a in ("hostM", "RKpM", "RKM")}
+    res["within_fold_seed_sd_h"] = sp
+    kap = {}
+    for sd in MED_SEEDS:
+        for k in range(1, 6):
+            dj = json.loads((RUNS / f"v1r48_rkm_s{sd}" / f"fold{k:02d}" / "DONE.json").read_text())
+            kap[f"s{sd}_f{k}"] = {"kappa_l": dj["rest_kappa_l"], "kappa_b": dj["rest_kappa_b"]}
+    res["rkm_kappa"] = kap
+    print("rows", res["rows"]); print("MAE h (w/u):", {k: f"{v['w']:.2f}/{v['u']:.2f}" for k, v in res["mae_h"].items()})
+    for sd in MED_SEEDS:
+        print(f"seed {sd}: E2 vs hostM w {fmt(e2[f's{sd}']['RKM_vs_hostM']['weighted'])} u {fmt(e2[f's{sd}']['RKM_vs_hostM']['unweighted'])}; "
+              f"vs RKpM w {fmt(e2[f's{sd}']['RKM_vs_RKpM']['weighted'])} u {fmt(e2[f's{sd}']['RKM_vs_RKpM']['unweighted'])}")
+        print(f"   E3b vs BinFM w {fmt(e3[f's{sd}']['RKM_vs_BinFM']['weighted'])}; BinFM vs hostM w {fmt(e3[f's{sd}']['BinFM_vs_hostM']['weighted'])}")
+        print("   E4 on vs off by class: " + "; ".join(fmt(v) for v in e4[f"s{sd}"]["on_vs_off"]))
+        show(f"   E6 seed {sd} (vs RKpM)", e6[f"s{sd}"]); show(f"   E6 seed {sd} (vs hostM)", e6b[f"s{sd}"])
+    show("   E6 seed mean (vs RKpM)", e6["mean"]); show("   E6 seed mean (vs hostM)", e6b["mean"])
+    for k, v in res["vs_table"].items():
+        print(f"  {k}: w {fmt(v['weighted'])} | u {fmt(v['unweighted'])}")
+    print("within-fold seed SD h:", sp)
+    print("E2", res["E2_pass"], "E3b", res["E3b_pass"], "E4", res["E4_pass"], "E6", res["E6_pass"], "-> established:", res["established"], "|", res["value_reading"],
+          "| R1 replicated:", res["R1_replicated"])
+    report(res, "medfull")
+
+
 if __name__ == "__main__":
     {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4, "c4b": c4b, "wsens": wsens, "uq": uq, "tropdiag": tropdiag, "stab": stab, "seeddesc": seeddesc, "rel": rel,
-     "med": med}[sys.argv[1]](*sys.argv[2:])
+     "med": med, "medfull": medfull}[sys.argv[1]](*sys.argv[2:])

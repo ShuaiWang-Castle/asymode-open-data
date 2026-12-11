@@ -4,6 +4,7 @@ held-out rates and fold kappas (seeds 0-2), stock recomputed as in RKO with the 
 (RKF-O), the burden fixed at the origin (implementation check) and the ring term off (kappa = 0); every path, the saved
 prediction and the observed stock through the PPC regression (same steps, fixed effects and clustering).
     python kappa_scale.py   -> results/v1/info_ceiling/kappa_scale.json
+    python kappa_scale.py rkm 1 2   -> kappa_scale_rkm.json (MED follow-up: RKM, seeds 1 and 2; no PPC re-check)
 """
 from __future__ import annotations
 
@@ -21,8 +22,9 @@ SEEDS = ("0", "1", "2")
 OBS_B_REGISTERED = (0.046, 0.202)        # the observed B interval written in the registration (congestion_ppc.json)
 
 
-def main() -> None:
+def main(arm: str = "rkf", *seeds) -> None:
     import screen
+    SEEDS_ = tuple(seeds) or SEEDS; tag = arm.upper()
     d = build(); y = d["y"]; n = len(y)
     ui, tt, ctrl, x3, cl, sysv = d["ui"], d["tt"], d["ctrl"], d["x3"], d["cl"], d["sysv"]
     keep = (tt >= SHIFT) & (tt + STEP <= 143)
@@ -45,8 +47,8 @@ def main() -> None:
     prev = rings[:, c0 + SHIFT - 1:c0 + SHIFT - 1 + H, :]                     # observed burden of the previous hour, steps 0..H-1
     res = {"steps": int(keep.sum()), "units": int(len(np.unique(ui_k))), "storms": int(len(np.unique(clk))),
            "coef": {"observed": coef(y[ui_k, tt_k], y[ui_k, tt_k + STEP])}, "check": {}, "kappa": {}}
-    for sd in SEEDS:
-        lab = f"v1r48_rkf_s{sd}"; P0, U, R, _, _ = collect(lab, n)
+    for sd in SEEDS_:
+        lab = f"v1r48_{arm}_s{sd}"; P0, U, R, _, _ = collect(lab, n)
         kap = {k: json.loads((ROOT / "runs" / "geo_weather_20260924" / lab / f"fold{k:02d}" / "DONE.json").read_text()) for k in range(1, 6)}
         KL = np.array([kap[f]["rest_kappa_l"] for f in fold]); KB = np.array([kap[f]["rest_kappa_b"] for f in fold])
         res["kappa"][f"s{sd}"] = [{"kappa_l": kap[k]["rest_kappa_l"], "kappa_rings": kap[k]["rest_kappa_b"]} for k in range(1, 6)]
@@ -65,23 +67,24 @@ def main() -> None:
         for nm, P in paths.items():
             a, b = P[ui_k, tt_k - SHIFT], P[ui_k, tt_k + STEP - SHIFT]
             assert not np.isnan(a).any() and not np.isnan(b).any(), (sd, nm)
-            res["coef"][f"RKF-{nm}_s{sd}"] = coef(a, b)
+            res["coef"][f"{tag}-{nm}_s{sd}"] = coef(a, b)
         print(f"seed {sd}: fixed vs saved max |diff| {res['check'][f's{sd}_fixed_vs_saved_max_abs']:.1e}", flush=True)
     ppc = json.loads((RES / "congestion_ppc.json").read_text())["coef"]
     mx = lambda u, v: float(max(abs(a_ - b_) for fe in ("A", "B") for a_, b_ in zip(u[fe], v[fe])))  # noqa: E731
     # registered as bit-identical; equal to ~1e-16 (floating-point summation order), so the largest difference is reported
     res["check"]["observed_vs_ppc_max_abs"] = mx(res["coef"]["observed"], ppc["observed"])
-    res["check"]["saved_s0_vs_ppc_rkf_max_abs"] = mx(res["coef"]["RKF-saved_s0"], ppc["RKF"])
+    if arm == "rkf":
+        res["check"]["saved_s0_vs_ppc_rkf_max_abs"] = mx(res["coef"]["RKF-saved_s0"], ppc["RKF"])
     ob = res["coef"]["observed"]["B"]
     res["check"]["observed_interval_as_registered"] = (round(ob[1], 3), round(ob[2], 3)) == OBS_B_REGISTERED
     cfr = json.loads((RES / "congestion_replication.json").read_text())["specs"]["B"]["x"]
     side = {}
-    for sd in SEEDS:
-        v = res["coef"][f"RKF-O_s{sd}"]["B"]
+    for sd in SEEDS_:
+        v = res["coef"][f"{tag}-O_s{sd}"]["B"]
         side[sd] = ("inside" if ob[1] <= v[0] <= ob[2] and v[1] > 0 else "inside, own interval includes 0" if ob[1] <= v[0] <= ob[2]
                     else "below" if v[0] < ob[1] else "above")
     res["rkf_o_vs_observed_B"] = side
-    res["rkf_o_inside_independent_years_B"] = {sd: bool(cfr[1] <= res["coef"][f"RKF-O_s{sd}"]["B"][0] <= cfr[2]) for sd in SEEDS}
+    res["rkf_o_inside_independent_years_B"] = {sd: bool(cfr[1] <= res["coef"][f"{tag}-O_s{sd}"]["B"][0] <= cfr[2]) for sd in SEEDS_}
     res["ring_50_150_largest_folds"] = int(sum(int(np.argmax(f["kappa_rings"]) == 1) for s in res["kappa"].values() for f in s))
     if all(v == "inside" for v in side.values()):
         res["verdict"] = "kappa scale matches the within-episode coupling measured without the model"
@@ -95,10 +98,11 @@ def main() -> None:
     for k, v in res["coef"].items():
         print(f"   {k:16s} A {v['A'][0]:+.4f} [{v['A'][1]:+.4f}, {v['A'][2]:+.4f}] | B {v['B'][0]:+.4f} [{v['B'][1]:+.4f}, {v['B'][2]:+.4f}]")
     print("RKF-O vs observed (B):", side, "| inside independent-years interval:", res["rkf_o_inside_independent_years_B"],
-          "| 50-150 km ring largest in", res["ring_50_150_largest_folds"], "of 15 fold fits")
+          "| 50-150 km ring largest in", res["ring_50_150_largest_folds"], f"of {5 * len(SEEDS_)} fold fits")
     print("verdict:", res["verdict"])
-    (RES / "kappa_scale.json").write_text(json.dumps(res, indent=1) + "\n")
+    (RES / ("kappa_scale.json" if arm == "rkf" else f"kappa_scale_{arm}.json")).write_text(json.dumps(res, indent=1) + "\n")
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    main(*sys.argv[1:])
