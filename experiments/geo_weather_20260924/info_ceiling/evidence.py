@@ -7,7 +7,9 @@ first 48 h, 90% restoration time (49 = not reached), pooled over the four origin
   c3  dose-response: RKF's gain by 50-150 km burden class; ring weights scaled by c at inference (seeds 1, 2)
   c4  consistency: RKF vs RKpF by regime; leave-one-family-out and without the two most influential families
 
-usage: python evidence.py c1|c2|c3|c4
+  c3c ring term on vs off at inference (c = 1 vs 0) by burden class (registered after C3a)
+
+usage: python evidence.py c1 [seed]|c2|c3|c3c|c4
 """
 from __future__ import annotations
 
@@ -132,31 +134,32 @@ def report(res, name):
     (RES / f"evidence_{name}.json").write_text(json.dumps(res, indent=1) + "\n")
 
 
-def c1() -> None:
+def c1(seed: str = "0") -> None:
     ctx = setup(); F0, n = ctx["F0"], ctx["n"]; To, SEL = pooled_obs(ctx); W = ctx["W4"]
-    lab = "v1r48_binf_s0"; j48 = ORIGINS.index(48)
+    lab = f"v1r48_binf_s{seed}"; j48 = ORIGINS.index(48); hl, rl = f"v1r48_hostf_s{seed}", f"v1r48_rkf_s{seed}"
     P48 = rollout(F0, lab, "W+Cin", 48, n, binput="real")       # code check: equals the training-time held-out export
     ref = collect(lab, n)[0]; hh = ~np.isnan(ref[:, :96]).any(1)
     chk = float(np.nanmax(np.abs(P48[hh, :96] - ref[hh, :96])))
     f48 = CACHE / f"{lab}_d48.npy"
     if not f48.exists():
         CACHE.mkdir(exist_ok=True); np.save(f48, t90_of(P48, ctx["org"][j48]["y0"]))
-    T = {"hostF_s0": np.concatenate([t90(ctx, "v1r48_hostf_s0", j, lambda d: transfer(F0, "v1r48_hostf_s0", "W+Cin", False, d, n)) for j in range(4)]),
-         "RKF_s0": np.concatenate([t90(ctx, "v1r48_rkf_s0", j, lambda d: transfer(F0, "v1r48_rkf_s0", "W+Cin+RK", True, d, n)) for j in range(4)]),
-         "BinF_s0": np.concatenate([t90(ctx, lab, j, lambda d: rollout(F0, lab, "W+Cin", d, n, binput="real")) for j in range(4)])}
+    T = {"hostF": np.concatenate([t90(ctx, hl, j, lambda d: transfer(F0, hl, "W+Cin", False, d, n)) for j in range(4)]),
+         "RKF": np.concatenate([t90(ctx, rl, j, lambda d: transfer(F0, rl, "W+Cin+RK", True, d, n)) for j in range(4)]),
+         "BinF": np.concatenate([t90(ctx, lab, j, lambda d: rollout(F0, lab, "W+Cin", d, n, binput="real")) for j in range(4)])}
+    T = {f"{k}_s{seed}": v for k, v in T.items()}
     ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
-    pairs = [("RKF_s0", "BinF_s0"), ("BinF_s0", "hostF_s0"), ("RKF_s0", "hostF_s0")]
+    pairs = [(f"RKF_s{seed}", f"BinF_s{seed}"), (f"BinF_s{seed}", f"hostF_s{seed}"), (f"RKF_s{seed}", f"hostF_s{seed}")]
     res = {"check_binf_max_abs_diff_at_48": chk, "rows": int(ok.sum()), "mae_h": {k: mae(v, ok, W) for k, v in AE.items()},
            "pooled": {f"{a}_vs_{b}": ci(AE[a], AE[b], ok, ctx) for a, b in pairs},
            "per_origin": {ORIGINS[j]: {f"{a}_vs_{b}": ci(AE[a], AE[b], ok & (ctx["O4"] == j), ctx) for a, b in pairs} for j in range(4)}}
-    lo, hi = res["pooled"]["RKF_s0_vs_BinF_s0"][1:]
+    lo, hi = res["pooled"][f"RKF_s{seed}_vs_BinF_s{seed}"][1:]
     res["verdict"] = ("kernel form adds accuracy" if lo > 0 else "accuracy comes from the information; kernel value = interpretation"
                       if hi >= 0 else "kernel form worse")
     print(f"BinF check (max |diff| at +48 h, first 96 h): {chk:.2e}; rows {res['rows']}")
     print("MAE h:", {k: round(v, 2) for k, v in res["mae_h"].items()})
     for k, v in res["pooled"].items():
         print(f"  {k}: {fmt(v)}")
-    print("verdict:", res["verdict"]); report(res, "c1")
+    print("verdict:", res["verdict"]); report(res, "c1" if seed == "0" else f"c1_s{seed}")
 
 
 def tables(To, y0, sel, cls, w):
@@ -260,6 +263,28 @@ def c3() -> None:
     print("C3a pass (high - low vs RKpF > 0 on both seeds):", res["dose_pass"]); report(res, "c3")
 
 
+def c3c() -> None:
+    """C3c (registered 12-11 after C3a): the ring term switched on vs off at inference in the same trained RKF
+    (c = 1 vs c = 0), by 50-150 km burden class, seeds 1 and 2. Pass: high-class gain CI > 0 on both seeds."""
+    ctx = setup(); To, SEL = pooled_obs(ctx); W = ctx["W4"]
+    zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
+    BC = np.concatenate([np.digitize(np.nan_to_num(zb["rings"][:, c0 + d - 1, 1].astype(float)), BCUTS) for d in ORIGINS])
+    res = {"classes": ["<0.5%", "0.5-5%", ">=5%"], "by_seed": {}}
+    for sd in ("1", "2"):
+        T1, T0 = ode(ctx, "RKF", sd), ode(ctx, "RKF", sd, 0.0)
+        ok = SEL & ~np.isnan(T1) & ~np.isnan(T0); a, b = np.abs(T1 - To), np.abs(T0 - To)
+        r = {"units_by_class": [int((ok & (BC == c)).sum()) for c in range(3)],
+             "mae_on_h": [mae(a, ok & (BC == c), W) for c in range(3)], "mae_off_h": [mae(b, ok & (BC == c), W) for c in range(3)],
+             "on_vs_off": [ci(a, b, ok & (BC == c), ctx) for c in range(3)],
+             "mean_shift_h": [float(np.average((T1 - T0)[ok & (BC == c)], weights=W[ok & (BC == c)])) for c in range(3)]}
+        res["by_seed"][f"s{sd}"] = r
+        print(f"seed {sd}: ring term on vs off by class: " + "; ".join(fmt(v) for v in r["on_vs_off"])
+              + " | MAE off/on h: " + "; ".join(f"{x:.1f}/{y:.1f}" for x, y in zip(r["mae_off_h"], r["mae_on_h"]))
+              + " | mean shift h: " + ", ".join(f"{x:+.1f}" for x in r["mean_shift_h"]))
+    res["pass"] = all(res["by_seed"][f"s{sd}"]["on_vs_off"][2][1] > 0 for sd in ("1", "2"))
+    print("C3c pass (high-class gain CI > 0 on both seeds):", res["pass"]); report(res, "c3c")
+
+
 def c4() -> None:
     ctx = setup(); To, SEL = pooled_obs(ctx); W = ctx["W4"]; keys = ctx["keys"]
     res = {"by_regime": {}, "leave_one_family": {}, "without_top2": {}}
@@ -287,4 +312,4 @@ def c4() -> None:
 
 
 if __name__ == "__main__":
-    {"c1": c1, "c2": c2, "c3": c3, "c4": c4}[sys.argv[1]]()
+    {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4}[sys.argv[1]](*sys.argv[2:])
