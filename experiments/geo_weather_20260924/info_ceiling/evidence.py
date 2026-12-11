@@ -388,7 +388,20 @@ def wsens(*seeds_e2) -> None:
         print(f"  {k:24s} weighted {fmt(res['weighted'][k])} | unweighted {fmt(res['unweighted'][k])}")
     res["same_reading"] = {k: bool((res["weighted"][k][1] > 0) == (res["unweighted"][k][1] > 0)
                                    and (res["weighted"][k][2] < 0) == (res["unweighted"][k][2] < 0)) for k in res["weighted"]}
-    print("same reading weighted vs unweighted:", res["same_reading"]); report(res, "wsens")
+    print("same reading weighted vs unweighted:", res["same_reading"])
+    # post hoc (added after the registered run): seed 0 RKF vs hostF, and unweighted points by regime for every pair
+    ph = pairs + [("RKF_s0", "hostF_s0")]; res["post_hoc"] = {"RKF_s0_vs_hostF_s0": {}, "by_regime_unweighted": {}}
+    a0, b0 = np.abs(T["RKF_s0"] - To), np.abs(T["hostF_s0"] - To); ok0 = SEL & ~np.isnan(T["RKF_s0"]) & ~np.isnan(T["hostF_s0"])
+    res["post_hoc"]["RKF_s0_vs_hostF_s0"] = {"weighted": ci(a0, b0, ok0, ctx), "unweighted": ci(a0, b0, ok0, ctx_u)}
+    res["post_hoc"]["unweighted_mae_h"] = {k: float(np.abs(v - To)[SEL & ~np.isnan(v)].mean()) for k, v in T.items()}
+    for a, b in ph:
+        ea, eb = np.abs(T[a] - To), np.abs(T[b] - To); ok = SEL & ~np.isnan(T[a]) & ~np.isnan(T[b])
+        res["post_hoc"]["by_regime_unweighted"][f"{a}_vs_{b}"] = {r: {"rows": int((ok & (ctx["R4"] == r)).sum()),
+                                                                     "gain": point(ea, eb, ok & (ctx["R4"] == r), ctx_u["W4"])} for r in REGIMES}
+    print("post hoc: RKF_s0 vs hostF_s0", {k: fmt(v) for k, v in res["post_hoc"]["RKF_s0_vs_hostF_s0"].items()})
+    for k, v in res["post_hoc"]["by_regime_unweighted"].items():
+        print(f"  {k:24s}", " ".join(f"{r[:5]} ({d['rows']}) {100 * d['gain']:+.0f}%" for r, d in v.items()))
+    report(res, "wsens")
 
 
 if __name__ == "__main__":
