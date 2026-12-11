@@ -68,8 +68,10 @@ def main() -> None:
             res["coef"][f"RKF-{nm}_s{sd}"] = coef(a, b)
         print(f"seed {sd}: fixed vs saved max |diff| {res['check'][f's{sd}_fixed_vs_saved_max_abs']:.1e}", flush=True)
     ppc = json.loads((RES / "congestion_ppc.json").read_text())["coef"]
-    res["check"]["observed_equals_ppc"] = res["coef"]["observed"] == ppc["observed"]
-    res["check"]["saved_s0_equals_ppc_rkf"] = res["coef"]["RKF-saved_s0"] == ppc["RKF"]
+    mx = lambda u, v: float(max(abs(a_ - b_) for fe in ("A", "B") for a_, b_ in zip(u[fe], v[fe])))  # noqa: E731
+    # registered as bit-identical; equal to ~1e-16 (floating-point summation order), so the largest difference is reported
+    res["check"]["observed_vs_ppc_max_abs"] = mx(res["coef"]["observed"], ppc["observed"])
+    res["check"]["saved_s0_vs_ppc_rkf_max_abs"] = mx(res["coef"]["RKF-saved_s0"], ppc["RKF"])
     ob = res["coef"]["observed"]["B"]
     res["check"]["observed_interval_as_registered"] = (round(ob[1], 3), round(ob[2], 3)) == OBS_B_REGISTERED
     cfr = json.loads((RES / "congestion_replication.json").read_text())["specs"]["B"]["x"]
