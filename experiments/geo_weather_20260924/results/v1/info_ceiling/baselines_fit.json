@@ -1,0 +1,168 @@
+{
+ "chosen": {
+  "GBM_none": {
+   "fold1": {
+    "inputs": "S+H+W",
+    "num_leaves": 16,
+    "min_data_in_leaf": 10,
+    "rounds": 400,
+    "inner_mae_w": 8.48834132126867
+   },
+   "fold2": {
+    "inputs": "S+H+W",
+    "num_leaves": 16,
+    "min_data_in_leaf": 60,
+    "rounds": 200,
+    "inner_mae_w": 8.341395601726912
+   },
+   "fold3": {
+    "inputs": "S+H+W",
+    "num_leaves": 4,
+    "min_data_in_leaf": 60,
+    "rounds": 400,
+    "inner_mae_w": 7.850906319653698
+   },
+   "fold4": {
+    "inputs": "S+H",
+    "num_leaves": 16,
+    "min_data_in_leaf": 60,
+    "rounds": 200,
+    "inner_mae_w": 7.880756014295598
+   },
+   "fold5": {
+    "inputs": "S+H",
+    "num_leaves": 8,
+    "min_data_in_leaf": 60,
+    "rounds": 400,
+    "inner_mae_w": 8.3173751820273
+   }
+  },
+  "GBM_burden": {
+   "fold1": {
+    "inputs": "S+B+H+W",
+    "num_leaves": 16,
+    "min_data_in_leaf": 60,
+    "rounds": 400,
+    "inner_mae_w": 6.895705455223303
+   },
+   "fold2": {
+    "inputs": "S+B+H",
+    "num_leaves": 16,
+    "min_data_in_leaf": 60,
+    "rounds": 100,
+    "inner_mae_w": 7.226003751396921
+   },
+   "fold3": {
+    "inputs": "S+B+H+W",
+    "num_leaves": 8,
+    "min_data_in_leaf": 60,
+    "rounds": 400,
+    "inner_mae_w": 6.76420382832708
+   },
+   "fold4": {
+    "inputs": "S+B+H+W",
+    "num_leaves": 8,
+    "min_data_in_leaf": 60,
+    "rounds": 400,
+    "inner_mae_w": 6.885427346371505
+   },
+   "fold5": {
+    "inputs": "S+B+H",
+    "num_leaves": 16,
+    "min_data_in_leaf": 10,
+    "rounds": 200,
+    "inner_mae_w": 7.495906935465891
+   }
+  },
+  "AFT_none": {
+   "fold1": {
+    "inputs": "S+H+W",
+    "dist": "loglogistic",
+    "lambda": 0.1,
+    "inner_mae_w": 8.762312359121552,
+    "converged_inner": "144/144",
+    "converged_final": true
+   },
+   "fold2": {
+    "inputs": "S+H+W",
+    "dist": "lognormal",
+    "lambda": 1.0,
+    "inner_mae_w": 8.816272169976884,
+    "converged_inner": "144/144",
+    "converged_final": true
+   },
+   "fold3": {
+    "inputs": "S+H",
+    "dist": "loglogistic",
+    "lambda": 1.0,
+    "inner_mae_w": 7.6065233606344105,
+    "converged_inner": "144/144",
+    "converged_final": true
+   },
+   "fold4": {
+    "inputs": "S+H",
+    "dist": "loglogistic",
+    "lambda": 1.0,
+    "inner_mae_w": 7.5517144707442485,
+    "converged_inner": "144/144",
+    "converged_final": true
+   },
+   "fold5": {
+    "inputs": "S+H",
+    "dist": "loglogistic",
+    "lambda": 10.0,
+    "inner_mae_w": 9.324215499555871,
+    "converged_inner": "144/144",
+    "converged_final": true
+   }
+  },
+  "AFT_burden": {
+   "fold1": {
+    "inputs": "S+B+H+W",
+    "dist": "loglogistic",
+    "lambda": 1.0,
+    "inner_mae_w": 7.018742051174854,
+    "converged_inner": "144/144",
+    "converged_final": true
+   },
+   "fold2": {
+    "inputs": "S+B+H+W",
+    "dist": "loglogistic",
+    "lambda": 10.0,
+    "inner_mae_w": 7.151847161039279,
+    "converged_inner": "144/144",
+    "converged_final": true
+   },
+   "fold3": {
+    "inputs": "S+B+H+W",
+    "dist": "weibull",
+    "lambda": 10.0,
+    "inner_mae_w": 6.725480606510248,
+    "converged_inner": "144/144",
+    "converged_final": true
+   },
+   "fold4": {
+    "inputs": "S+B+H",
+    "dist": "loglogistic",
+    "lambda": 10.0,
+    "inner_mae_w": 6.811224147041455,
+    "converged_inner": "144/144",
+    "converged_final": true
+   },
+   "fold5": {
+    "inputs": "S+B+H",
+    "dist": "loglogistic",
+    "lambda": 10.0,
+    "inner_mae_w": 7.8306326405306494,
+    "converged_inner": "144/144",
+    "converged_final": true
+   }
+  }
+ },
+ "rows_predicted": {
+  "GBM_none": 1621,
+  "GBM_burden": 1621,
+  "AFT_none": 1621,
+  "AFT_burden": 1621
+ }
+}

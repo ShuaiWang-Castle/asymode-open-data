@@ -163,6 +163,26 @@ def mix_origins(F0: dict, data: str, ds: list, burden: str | None, seed: int = 2
     return G_
 
 
+def stack_origins(F: dict, F0: dict, data: str, ds: list, burden: str | None) -> tuple[dict, np.ndarray]:
+    """MO (notes/MULTI_ORIGIN_SCOPE_20261211_ZH.md): append, for each extra origin d, the county-events that are out at d
+    (stock >= 1% at the origin and observed in its first 48 h, the N1 rows) as extra rows of the panel F, which is already
+    shifted to its own origin; each appended row is that origin's shifted panel (+ the burden in the hour before it).
+    Every array with one row per county-event is extended. Returns the panel and the source county-event of each
+    appended row (main adds an appended row to a fold's training rows only when its county-event is a training unit)."""
+    N = len(F["fips"]); src = []
+    parts = {k: [v] for k, v in F.items() if isinstance(v, np.ndarray) and v.ndim >= 1 and v.shape[0] == N}
+    for d in ds:
+        Fd = shift_origin(F0, d) if d else F0
+        if burden:
+            Fd = attach_burden(Fd, data, d, burden)
+        rows = np.where((Fd["y0"] >= .01) & (Fd["m"][:, :48].sum(1) > 0))[0]
+        src.append(rows)
+        for k in parts:
+            parts[k].append(Fd[k][rows])
+    G = dict(F); G.update({k: np.concatenate(v) for k, v in parts.items()})
+    return G, np.concatenate(src)
+
+
 def attach_hist(F: dict, mode: str) -> dict:
     """County outage record in EAGLE-I 2014-2017 (info-ceiling block H; perm = its county-permuted version Hp):
     log1p, standardised over all county-events (pre-frame data, no outcome), missing values set to 0, plus two
@@ -220,13 +240,14 @@ def main():
     ap.add_argument("--hist", default=None, choices=["real", "perm"], help="pre-frame outage history for arm W+Cin+VH (perm: county-permuted null)")
     ap.add_argument("--burden-dyn", action="store_true", help="RKD: with --burden real, the burden evolves along the training units' class curve")
     ap.add_argument("--loss", default="mse", choices=["mse", "l1"], help="training loss; l1 = MED, the conditional median trajectory (notes/MEDIAN_TRAJECTORY_SCOPE_20261211_ZH.md)")
+    ap.add_argument("--stack-origins", default=None, help="MO: comma-separated extra origins whose out county-events (stock >= 1%%, observed in the first 48 h) are appended as training rows, e.g. 24,72,96 (with --origin-shift)")
     ap.add_argument("--random-origin", default=None, help="RO: comma-separated origin shifts, each county-event trained at one of them drawn at random, e.g. 24,48,72,96 (replaces --origin-shift; evaluate with post_onset.py transfers)")
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     if a.lr_recovery is not None:
         G.LR_RECOVERY = a.lr_recovery
     G.LOSS = a.loss
-    F = load(a.data)
+    F = load(a.data); F0 = F
     ro = [int(x) for x in a.random_origin.split(",")] if a.random_origin else None
     if ro:
         assert not a.origin_shift and not a.burden_dyn and not a.burden_input and not a.hist and not a.phi, "RO: plain host or RK arms only"
@@ -268,8 +289,16 @@ def main():
              ("_placebo" if a.mask_placebo else "") + ".npz"
         F = dict(F); F["m_train"] = np.load(ROOT / "data" / "interim" / "geo_weather" / tm)["m_train"]
         assert F["m_train"].shape == F["m"].shape and (F["m_train"] <= F["m"]).all()
+    so = [int(x) for x in a.stack_origins.split(",")] if a.stack_origins else None
+    N0 = len(F["fips"])
+    if so:
+        assert a.origin_shift and not ro and not a.burden_dyn and not a.burden_input and not a.hist and not a.phi and not a.vuln \
+            and not a.train_mask and not a.xu_phi and not a.ctx_geo and a.arm in ("W+Cin", "W+Cin+RK"), "MO: plain host or RK arms only"
+        assert a.origin_shift not in so
+        F, src_app = stack_origins(F, F0, a.data, so, a.burden)
+        print(f"MO: {len(src_app)} rows appended from origins {so}", flush=True)
     sp = json.loads(SPLIT_FILES[a.data].read_text())
-    assert sp["n_units"] == len(F["fips"])
+    assert sp["n_units"] == N0
     for k in a.folds:
         out = RUNS / a.label / f"fold{k:02d}"
         if (out / "DONE.json").exists():
@@ -289,6 +318,9 @@ def main():
         out.mkdir(parents=True, exist_ok=a.arm != "CRK+Cin")
         run.write_text(str(os.getpid()))
         dev, held = np.array(sp[a.design][str(k)]["dev"]), np.array(sp[a.design][str(k)]["outer"])
+        n_app = 0
+        if so:                           # MO: appended rows of training county-events only; held-out rows stay at the base origin
+            app = N0 + np.where(np.isin(src_app, dev))[0]; n_app = len(app); dev = np.concatenate([dev, app])
         if a.arm == "CRK+Cin" and len(np.unique(F["fips"][dev])) < 32:
             raise ValueError("I20 real training requires at least 32 unique fitting counties")
         t0 = time.time()
@@ -315,6 +347,8 @@ def main():
         extra["origin_shift"] = a.origin_shift
         extra["burden_dyn"] = bool(a.burden_dyn)
         extra["random_origin"] = ro
+        if so:
+            extra["stack_origins"] = so; extra["stack_rows_train"] = n_app
         extra["lr_recovery"] = G.LR_RECOVERY
         extra["burden_input"] = a.burden_input
         if a.loss != "mse":

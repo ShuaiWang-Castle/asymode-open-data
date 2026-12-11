@@ -38,7 +38,8 @@ BCUTS = [.005, .05]               # 50-150 km burden classes (as EMPb)
 ODE = {"hostF": ("v1r48_hostf_s{}", "W+Cin", False, "real"), "RKF": ("v1r48_rkf_s{}", "W+Cin+RK", True, "real"),
        "RKpF": ("v1r48_rkpf_s{}", "W+Cin+RK", True, "perm"),
        "hostM": ("v1r48_hostm_s{}", "W+Cin", False, "real"), "RKM": ("v1r48_rkm_s{}", "W+Cin+RK", True, "real"),
-       "RKpM": ("v1r48_rkpm_s{}", "W+Cin+RK", True, "perm")}      # MED: trained with the L1 loss (screen.py --loss l1)
+       "RKpM": ("v1r48_rkpm_s{}", "W+Cin+RK", True, "perm"),      # MED: trained with the L1 loss (screen.py --loss l1)
+       "hostMO": ("v1r48_hostmo_s{}", "W+Cin", False, "real"), "RKMO": ("v1r48_rkmo_s{}", "W+Cin+RK", True, "real")}  # MO: + stacked origins
 MSE_ARMS = ("hostF", "RKF", "RKpF")
 SCALES = (0.0, 0.5, 2.0)
 
@@ -858,6 +859,73 @@ def medfull() -> None:
     report(res, "medfull")
 
 
+def mo(seed: str = "0") -> None:
+    """MO (notes/MULTI_ORIGIN_SCOPE_20261211_ZH.md, registered before training): hostMO / RKMO = hostM / RKM trained with
+    the out county-events of origins +24/+72/+96 stacked onto the +48 h rows. M1 RKMO vs RKM; M2 RKMO vs the tuned direct
+    models (baselines.py, cached predictions) and EMPb; M3 RKMO vs hostMO. Descriptive: per origin, units not restored in
+    48 h, bias, not-reached share, kappa, 96-h trajectories at +48 h."""
+    from post_onset import H, collect, panel, ratio_ci
+    ctx = setup(); w, n = ctx["w"], ctx["n"]; To, SEL = pooled_obs(ctx); W = ctx["W4"]; ctx_u = dict(ctx, W4=np.ones_like(W)); U = np.ones_like(W)
+    zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
+    T = {"EMPb": np.concatenate([tables(o["To"], o["y0"], o["sel"], np.digitize(np.nan_to_num(zb["rings"][:, c0 + o["d"] - 1, 1].astype(float)), BCUTS), w)
+                                 for o in ctx["org"]])}
+    for m in ("GBM_burden", "AFT_burden"):
+        T[m] = np.load(CACHE / f"base_{m}.npy")
+    arms = ("hostM", "RKM", "hostMO", "RKMO")
+    for a in arms:
+        T[a] = ode(ctx, a, seed)
+    ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
+    both = lambda a, b, sub: {"weighted": ci(AE[a], AE[b], sub, ctx), "unweighted": ci(AE[a], AE[b], sub, ctx_u)}  # noqa: E731
+    res = {"seed": seed, "rows": int(ok.sum()),
+           "arms": {k: {"mae_w": mae(AE[k], ok, W), "mae_u": mae(AE[k], ok, U), "bias_w": float(np.average((v - To)[ok], weights=W[ok])),
+                        "not_reached_w": float(np.average(v[ok] >= 49, weights=W[ok])), "not_reached_u": float(np.mean(v[ok] >= 49))} for k, v in T.items()}}
+    cmp_ = {"M1_RKMO_vs_RKM": ("RKMO", "RKM"), "M1_hostMO_vs_hostM": ("hostMO", "hostM"),
+            "M2_RKMO_vs_AFT_burden": ("RKMO", "AFT_burden"), "M2_RKMO_vs_GBM_burden": ("RKMO", "GBM_burden"), "M2_RKMO_vs_EMPb": ("RKMO", "EMPb"),
+            "M3_RKMO_vs_hostMO": ("RKMO", "hostMO"), "hostMO_vs_AFT_burden": ("hostMO", "AFT_burden")}
+    res["compare"] = {k: both(a, b, ok) for k, (a, b) in cmp_.items()}
+    lab = lambda v: "model more accurate" if v[1] > 0 else ("direct model more accurate" if v[2] < 0 else "tie")  # noqa: E731
+    res["M1"] = bool(res["compare"]["M1_RKMO_vs_RKM"]["weighted"][1] > 0)
+    res["M2"] = {b: lab(res["compare"][f"M2_RKMO_vs_{b}"]["weighted"]) for b in ("AFT_burden", "GBM_burden", "EMPb")}
+    res["M3"] = bool(res["compare"]["M3_RKMO_vs_hostMO"]["weighted"][1] > 0)
+    res["main_model"] = "RKMO" if res["M1"] and all(v != "direct model more accurate" for v in res["M2"].values()) else "RKM"
+    res["per_origin"] = {f"+{d}": {"mae_w": {k: mae(AE[k], ok & (ctx["O4"] == j), W) for k in T},
+                                   "RKMO_vs_RKM": ci(AE["RKMO"], AE["RKM"], ok & (ctx["O4"] == j), ctx),
+                                   "RKMO_vs_AFT_burden": ci(AE["RKMO"], AE["AFT_burden"], ok & (ctx["O4"] == j), ctx)} for j, d in enumerate(ORIGINS)}
+    nr = ok & (To >= 49)
+    res["not_restored_in_48h"] = {"rows": int(nr.sum()), "mae_w": {k: mae(AE[k], nr, W) for k in T},
+                                  "bias_w": {k: float(np.average((v - To)[nr], weights=W[nr])) for k, v in T.items()}}
+    kap = {}
+    for k in range(1, 6):
+        dj = json.loads((RUNS / ODE["RKMO"][0].format(seed) / f"fold{k:02d}" / "DONE.json").read_text())
+        assert dj.get("loss") == "l1" and dj.get("stack_origins") == [24, 72, 96], "MO arms: L1 loss with origins 24, 72, 96 stacked"
+        kap[f"f{k}"] = {"kappa_l": dj["rest_kappa_l"], "kappa_b": dj["rest_kappa_b"], "stack_rows_train": dj["stack_rows_train"]}
+    res["kappa_RKMO"] = kap
+    s = load_static(); _, Fs, _ = panel(); y, m = Fs["y"].astype(float), Fs["m"].astype(float); reg, fam = s["regime"].astype(str), s["family"].astype(str)
+    keys, g, counts = boot_setup(reg, fam); y0 = Fs["y0"].astype(float)
+    P = {a: collect(ODE[a][0].format(seed), n)[0] for a in arms}
+    av = np.all([~np.isnan(v[:, :H]).any(1) for v in P.values()], 0) & (m.sum(1) > 0)
+    sse = lambda X: (m[:, :H] * (np.nan_to_num(X[:, :H]) - y[:, :H]) ** 2).sum(1)  # noqa: E731
+    sae = lambda X: (m[:, :H] * np.abs(np.nan_to_num(X[:, :H]) - y[:, :H])).sum(1)  # noqa: E731
+    nobs = (w[av] * m[av, :H].sum(1)).sum()
+    tr = {"units": int(av.sum()), "rmse": {a: float(np.sqrt((w[av] * sse(v)[av]).sum() / nobs)) for a, v in P.items()},
+          "mae": {a: float((w[av] * sae(v)[av]).sum() / nobs) for a, v in P.items()}}
+    for a_, b_ in (("RKMO", "RKM"), ("hostMO", "hostM"), ("RKMO", "hostMO")):
+        tr[f"{a_}_vs_{b_}"] = {"rmse_all": ratio_ci(sse(P[a_]), sse(P[b_]), av, w, keys, g, counts, sqrt=True),
+                               "rmse_out": ratio_ci(sse(P[a_]), sse(P[b_]), av & (y0 >= .01), w, keys, g, counts, sqrt=True),
+                               "mae_all": ratio_ci(sae(P[a_]), sae(P[b_]), av, w, keys, g, counts)}
+    res["trajectory_48"] = tr
+    print("rows", res["rows"])
+    for k, v in res["arms"].items():
+        print(f"  {k:10s} MAE w {v['mae_w']:5.2f} u {v['mae_u']:5.2f} | bias w {v['bias_w']:+5.2f} | not reached w {v['not_reached_w']:.2f} u {v['not_reached_u']:.2f}")
+    for k, v in res["compare"].items():
+        print(f"  {k}: w {fmt(v['weighted'])} | u {fmt(v['unweighted'])}")
+    for d, v in res["per_origin"].items():
+        print(f"  origin {d}: " + " ".join(f"{k} {x:.2f}" for k, x in v["mae_w"].items()) + f" | RKMO vs RKM {fmt(v['RKMO_vs_RKM'])} | vs AFT {fmt(v['RKMO_vs_AFT_burden'])}")
+    print("  not restored in 48 h:", {k: round(x, 2) for k, x in res["not_restored_in_48h"]["mae_w"].items()})
+    print("M1:", res["M1"], "| M2:", res["M2"], "| M3:", res["M3"], "| main model:", res["main_model"])
+    print("trajectory +48 h RMSE", {k: round(v, 5) for k, v in tr["rmse"].items()}, "MAE", {k: round(v, 5) for k, v in tr["mae"].items()})
+    report(res, "mo" if seed == "0" else f"mo_s{seed}")
+
 if __name__ == "__main__":
     {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4, "c4b": c4b, "wsens": wsens, "uq": uq, "tropdiag": tropdiag, "stab": stab, "seeddesc": seeddesc, "rel": rel,
-     "med": med, "medfull": medfull}[sys.argv[1]](*sys.argv[2:])
+     "med": med, "medfull": medfull, "mo": mo}[sys.argv[1]](*sys.argv[2:])
