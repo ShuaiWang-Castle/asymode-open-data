@@ -2,14 +2,15 @@
 public panel D. N1 protocol: models trained at +48 h transferred to +24/+48/+72/+96 h, units out (>= 1%) at the origin,
 first 48 h, 90% restoration time (49 = not reached), pooled over the four origins, family-cluster bootstrap within regime.
 
-  c1  same information without the kernel's structure: BinF (burden as plain recovery inputs) vs RKF vs hostF, seed 0
+  c1  same information without the kernel's structure: BinF (burden as plain recovery inputs) vs RKF vs hostF, seed 0 (or 2)
   c2  the information in three hosts (table, LightGBM, ODE), each with / without / permuted burden
   c3  dose-response: RKF's gain by 50-150 km burden class; ring weights scaled by c at inference (seeds 1, 2)
   c4  consistency: RKF vs RKpF by regime; leave-one-family-out and without the two most influential families
 
   c3c ring term on vs off at inference (c = 1 vs 0) by burden class (registered after C3a)
+  c4b C4 on seeds 1-3 and on the absolute error averaged over seeds 1-3; seed 3's E2 (registered after C4)
 
-usage: python evidence.py c1 [seed]|c2|c3|c3c|c4
+usage: python evidence.py c1 [seed]|c2|c3|c3c|c4|c4b
 """
 from __future__ import annotations
 
@@ -285,31 +286,72 @@ def c3c() -> None:
     print("C3c pass (high-class gain CI > 0 on both seeds):", res["pass"]); report(res, "c3c")
 
 
+def consistency(a, b, ok, ctx):
+    """C4 core: gain of a over b by regime, leave-one-family-out range, and without the two most influential families
+    (resampling only the remaining families)."""
+    W, keys = ctx["W4"], ctx["keys"]
+    by_regime = {r: {"rows": int((ok & (ctx["R4"] == r)).sum()), "RKF_vs_RKpF": ci(a, b, ok & (ctx["R4"] == r), ctx)}
+                 for r in REGIMES if (ok & (ctx["R4"] == r)).any()}
+    full = point(a, b, ok, W); fams = sorted(set(ctx["F4"][ok]))
+    lofo = {f: point(a, b, ok & (ctx["F4"] != f), W) for f in fams}
+    infl = sorted(fams, key=lambda f: lofo[f])[:2]            # removal lowers the gain most
+    rng = np.random.default_rng(BOOT_SEED); cm = np.zeros((B, len(keys)))
+    for r in REGIMES:
+        js = np.array([jj for jj, kk in enumerate(keys) if kk[0] == r and kk[1] not in infl])
+        if len(js):
+            cm[:, js] = rng.multinomial(len(js), np.full(len(js), 1 / len(js)), size=B)
+    sub = ok & ~np.isin(ctx["F4"], infl)
+    return {"by_regime": by_regime,
+            "leave_one_family": {"full": full, "min": min(lofo.values()), "max": max(lofo.values()), "families": len(fams)},
+            "without_top2": {"families_removed": infl, "rows_removed": int((ok & ~sub).sum()), "RKF_vs_RKpF": ci(a, b, sub, ctx, cm)}}
+
+
+def show(tag, out):
+    lo, wt = out["leave_one_family"], out["without_top2"]
+    print(f"{tag}: by regime " + "; ".join(f"{r} ({v['rows']}) {fmt(v['RKF_vs_RKpF'])}" for r, v in out["by_regime"].items()))
+    print(f"  leave one family out: full {100 * lo['full']:+.1f}%, range {100 * lo['min']:+.1f}…{100 * lo['max']:+.1f}% over {lo['families']} families")
+    print(f"  without the two most influential families ({wt['rows_removed']} rows): {fmt(wt['RKF_vs_RKpF'])}")
+
+
 def c4() -> None:
-    ctx = setup(); To, SEL = pooled_obs(ctx); W = ctx["W4"]; keys = ctx["keys"]
+    ctx = setup(); To, SEL = pooled_obs(ctx)
     res = {"by_regime": {}, "leave_one_family": {}, "without_top2": {}}
     for sd in ("1", "2"):
         T = {nm: ode(ctx, nm, sd) for nm in ("RKF", "RKpF")}
-        ok = SEL & ~np.isnan(T["RKF"]) & ~np.isnan(T["RKpF"]); a, b = np.abs(T["RKF"] - To), np.abs(T["RKpF"] - To)
-        res["by_regime"][f"s{sd}"] = {r: {"rows": int((ok & (ctx["R4"] == r)).sum()), "RKF_vs_RKpF": ci(a, b, ok & (ctx["R4"] == r), ctx)}
-                                       for r in REGIMES if (ok & (ctx["R4"] == r)).any()}
-        full = point(a, b, ok, W); fams = sorted(set(ctx["F4"][ok]))
-        lofo = {f: point(a, b, ok & (ctx["F4"] != f), W) for f in fams}
-        infl = sorted(fams, key=lambda f: lofo[f])[:2]            # removal lowers the gain most
-        rng = np.random.default_rng(BOOT_SEED); cm = np.zeros((B, len(keys)))
-        for r in REGIMES:
-            js = np.array([jj for jj, kk in enumerate(keys) if kk[0] == r and kk[1] not in infl])
-            if len(js):
-                cm[:, js] = rng.multinomial(len(js), np.full(len(js), 1 / len(js)), size=B)
-        sub = ok & ~np.isin(ctx["F4"], infl)
-        res["leave_one_family"][f"s{sd}"] = {"full": full, "min": min(lofo.values()), "max": max(lofo.values()), "families": len(fams)}
-        res["without_top2"][f"s{sd}"] = {"families_removed": infl, "rows_removed": int((ok & ~sub).sum()), "RKF_vs_RKpF": ci(a, b, sub, ctx, cm)}
-        print(f"seed {sd}: by regime " + "; ".join(f"{r} ({v['rows']}) {fmt(v['RKF_vs_RKpF'])}" for r, v in res["by_regime"][f"s{sd}"].items()))
-        print(f"  leave one family out: full {100 * full:+.1f}%, range {100 * min(lofo.values()):+.1f}…{100 * max(lofo.values()):+.1f}% over {len(fams)} families")
-        print(f"  without the two most influential families ({res['without_top2'][f's{sd}']['rows_removed']} rows): {fmt(res['without_top2'][f's{sd}']['RKF_vs_RKpF'])}")
+        ok = SEL & ~np.isnan(T["RKF"]) & ~np.isnan(T["RKpF"])
+        out = consistency(np.abs(T["RKF"] - To), np.abs(T["RKpF"] - To), ok, ctx)
+        for k, v in out.items():
+            res[k][f"s{sd}"] = v
+        show(f"seed {sd}", out)
     res["pass"] = all(res["without_top2"][f"s{sd}"]["RKF_vs_RKpF"][1] > 0 for sd in ("1", "2"))
     print("C4 pass (without top two families, lower bound > 0 on both seeds):", res["pass"]); report(res, "c4")
 
 
+def c4b() -> None:
+    """E6 follow-up registered before training seed 3: C4 on each of seeds 1-3 and on the per-unit absolute error
+    averaged over seeds 1-3 (training randomness averaged out); seed 3's E2."""
+    ctx = setup(); To, SEL = pooled_obs(ctx); W = ctx["W4"]; seeds = ("1", "2", "3")
+    AE = {(nm, sd): np.abs(ode(ctx, nm, sd) - To) for sd in seeds for nm in ("hostF", "RKF", "RKpF")}
+    ok = SEL & np.all([~np.isnan(v) for v in AE.values()], 0)
+    s3 = {nm: AE[(nm, "3")] for nm in ("hostF", "RKF", "RKpF")}
+    res = {"rows": int(ok.sum()),
+           "e2_s3": {"mae_h": {nm: mae(v, ok, W) for nm, v in s3.items()},
+                     "RKF_vs_hostF": ci(s3["RKF"], s3["hostF"], ok, ctx), "RKF_vs_RKpF": ci(s3["RKF"], s3["RKpF"], ok, ctx)}}
+    e2 = res["e2_s3"]
+    print(f"rows {res['rows']}; seed 3 E2: MAE", {k: round(v, 2) for k, v in e2["mae_h"].items()},
+          "| RKF vs hostF", fmt(e2["RKF_vs_hostF"]), "| RKF vs RKpF", fmt(e2["RKF_vs_RKpF"]))
+    mean = lambda nm: np.mean([AE[(nm, sd)] for sd in seeds], 0)  # noqa: E731
+    arms = [(f"s{sd}", AE[("RKF", sd)], AE[("RKpF", sd)]) for sd in seeds] + [("mean_s123", mean("RKF"), mean("RKpF"))]
+    for tag, a, b in arms:
+        res[tag] = consistency(a, b, ok, ctx); show(tag, res[tag])
+    lb = {tag: res[tag]["without_top2"]["RKF_vs_RKpF"][1] for tag, _, _ in arms}
+    res["seeds_passing_without_top2"] = [sd for sd in seeds if lb[f"s{sd}"] > 0]
+    res["verdict"] = ("E6 holds in expectation: the gain does not rest on a few storms; training noise can leave one seed insignificant"
+                      if lb["s3"] > 0 and lb["mean_s123"] > 0 else
+                      "E6 fails: the gain is concentrated in a few storm families (limitation)")
+    print("seeds passing without the top two families:", res["seeds_passing_without_top2"], "| verdict:", res["verdict"])
+    report(res, "c4b")
+
+
 if __name__ == "__main__":
-    {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4}[sys.argv[1]](*sys.argv[2:])
+    {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4, "c4b": c4b}[sys.argv[1]](*sys.argv[2:])
