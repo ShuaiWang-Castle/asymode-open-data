@@ -486,3 +486,9 @@ def trajectory_loss(P: torch.Tensor, y: torch.Tensor, m: torch.Tensor) -> torch.
     """Masked MSE of the outage fraction over the rollout hours 72..215."""
     s, n = masked_se(P, y, m)
     return s.sum() / n.sum().clamp_min(1.0)
+
+
+def trajectory_l1(P: torch.Tensor, y: torch.Tensor, m: torch.Tensor) -> torch.Tensor:
+    """Masked mean absolute error of the outage fraction over the rollout hours 72..215 (MED: the conditional median
+    trajectory, notes/MEDIAN_TRAJECTORY_SCOPE_20261211_ZH.md)."""
+    return ((P - y).abs() * m).sum() / m.sum().clamp_min(1.0)

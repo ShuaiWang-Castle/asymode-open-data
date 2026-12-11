@@ -1,0 +1,15 @@
+--label v1r48_hostm_s0 --arm W+Cin --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 1 --loss l1
+--label v1r48_hostm_s0 --arm W+Cin --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 2 --loss l1
+--label v1r48_hostm_s0 --arm W+Cin --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 3 --loss l1
+--label v1r48_hostm_s0 --arm W+Cin --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 4 --loss l1
+--label v1r48_hostm_s0 --arm W+Cin --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 5 --loss l1
+--label v1r48_rkm_s0 --arm W+Cin+RK --burden real --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 1 --loss l1
+--label v1r48_rkm_s0 --arm W+Cin+RK --burden real --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 2 --loss l1
+--label v1r48_rkm_s0 --arm W+Cin+RK --burden real --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 3 --loss l1
+--label v1r48_rkm_s0 --arm W+Cin+RK --burden real --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 4 --loss l1
+--label v1r48_rkm_s0 --arm W+Cin+RK --burden real --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 5 --loss l1
+--label v1r48_rkpm_s0 --arm W+Cin+RK --burden perm --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 1 --loss l1
+--label v1r48_rkpm_s0 --arm W+Cin+RK --burden perm --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 2 --loss l1
+--label v1r48_rkpm_s0 --arm W+Cin+RK --burden perm --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 3 --loss l1
+--label v1r48_rkpm_s0 --arm W+Cin+RK --burden perm --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 4 --loss l1
+--label v1r48_rkpm_s0 --arm W+Cin+RK --burden perm --origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 0 --steps 900 --folds 5 --loss l1

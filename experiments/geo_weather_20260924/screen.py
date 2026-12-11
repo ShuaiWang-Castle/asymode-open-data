@@ -176,16 +176,16 @@ def attach_hist(F: dict, mode: str) -> dict:
     return F
 
 
-def design_weighted(F: dict, dev: np.ndarray) -> dict:
+def design_weighted(F: dict, dev: np.ndarray, l1: bool = False) -> dict:
     """DATASET_DESIGN v1 section 1 and amendment 2 S7: the training loss weighs county-event i of regime r by
     w_i / Z_r, Z_r = the design-weighted all-zero SSE of r over the training units (regimes with Z_r = 0 left out),
-    scaled so the mean weight over observed training cells is 1."""
+    scaled so the mean weight over observed training cells is 1. l1 (MED): Z_r = the all-zero absolute error."""
     w, reg = F["w"].astype(float), F["regime"].astype(str)
     m, y = F["m"].astype(float), F["y"].astype(float)
     u = np.zeros(len(w))
     for r in sorted(set(reg[dev])):
         ii = dev[reg[dev] == r]
-        Z = float((w[ii, None] * m[ii] * y[ii] ** 2).sum())
+        Z = float((w[ii, None] * m[ii] * (np.abs(y[ii]) if l1 else y[ii] ** 2)).sum())
         if Z > 0:
             u[ii] = w[ii] / Z
     scale = m[dev].sum() / max((m[dev] * u[dev, None]).sum(), 1e-300)
@@ -219,11 +219,13 @@ def main():
     ap.add_argument("--lr-recovery", type=float, default=None, help="control: learning rate of the recovery network (default: the host's 3e-4)")
     ap.add_argument("--hist", default=None, choices=["real", "perm"], help="pre-frame outage history for arm W+Cin+VH (perm: county-permuted null)")
     ap.add_argument("--burden-dyn", action="store_true", help="RKD: with --burden real, the burden evolves along the training units' class curve")
+    ap.add_argument("--loss", default="mse", choices=["mse", "l1"], help="training loss; l1 = MED, the conditional median trajectory (notes/MEDIAN_TRAJECTORY_SCOPE_20261211_ZH.md)")
     ap.add_argument("--random-origin", default=None, help="RO: comma-separated origin shifts, each county-event trained at one of them drawn at random, e.g. 24,48,72,96 (replaces --origin-shift; evaluate with post_onset.py transfers)")
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     if a.lr_recovery is not None:
         G.LR_RECOVERY = a.lr_recovery
+    G.LOSS = a.loss
     F = load(a.data)
     ro = [int(x) for x in a.random_origin.split(",")] if a.random_origin else None
     if ro:
@@ -295,7 +297,7 @@ def main():
         if a.burden_dyn:                 # RKD: per-fold burden path from the training units' curves
             assert a.burden == "real" and a.arm == "W+Cin+RK", "RKD: the time-varying burden goes with the restoration-side kernel only"
             Fk = dict(F); Fk["burden"] = burden_path(F, a.data, a.origin_shift, dev)
-        Ff = design_weighted(Fk, dev) if a.design_weights else Fk
+        Ff = design_weighted(Fk, dev, l1=a.loss == "l1") if a.design_weights else Fk
         e = G.refit(Ff, dev, a.steps, a.seed, a.arm, log=log)
         res = G.export(e, Ff, held)
         np.savez_compressed(out / "outer.npz", **res)
@@ -315,6 +317,8 @@ def main():
         extra["random_origin"] = ro
         extra["lr_recovery"] = G.LR_RECOVERY
         extra["burden_input"] = a.burden_input
+        if a.loss != "mse":
+            extra["loss"] = a.loss
         if a.arm == "CRK+Cin":
             extra.update(kernel_trace=e.training_trace, microbatch=e.microbatch_size)
         if e.model.haz_beta is not None:

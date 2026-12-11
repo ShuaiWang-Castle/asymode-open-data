@@ -23,11 +23,12 @@ import copy
 import numpy as np
 import torch
 
-from .asym_host import AsymODE, masked_se, trajectory_loss
+from .asym_host import AsymODE, masked_se, trajectory_l1, trajectory_loss
 from .geo_mech import MECH, LocalMechanisms
 
 POLICY = dict(min_steps=400, patience_steps=200, max_steps=1600, eval_every=10)
 LR_HOST, LR_RECOVERY = 3e-3, 3e-4
+LOSS = "mse"           # training loss: "mse" (default) or "l1" (MED, screen.py --loss l1)
 N_WEATHER = 14          # leading columns of x^U and x^R that are raw weather (not clipped)
 N_STATIC = 6            # x^R columns after the weather block: county background (not clipped)
 CLIP = 5.0
@@ -295,11 +296,13 @@ class Engine:
             self.model.rest.open = self.step >= DOSE_WARMUP
         if self.microbatch_size is None:
             out = self.model(self.fit)
-            loss = trajectory_loss(out["P"], self.fit["y"], self.fit.get("m_train", self.fit["m"]))
+            lossf = trajectory_l1 if LOSS == "l1" else trajectory_loss
+            loss = lossf(out["P"], self.fit["y"], self.fit.get("m_train", self.fit["m"]))
             if not torch.isfinite(loss):
                 raise RuntimeError("nonfinite training loss")
             loss.backward()
         else:
+            assert LOSS == "mse", "the microbatch path (CRK) has the MSE loss only"
             # The kernel uses one drop-path coin per optimization step, including
             # all county chunks and any checkpoint recomputation. No sampling.
             denominator = self.fit.get("m_train", self.fit["m"]).sum().clamp_min(1.0)

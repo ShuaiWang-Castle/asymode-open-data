@@ -15,8 +15,9 @@ first 48 h, 90% restoration time (49 = not reached), pooled over the four origin
   stab seed 3's RKF per-regime MAE within 1.5 h of the seeds 0-2 mean (prediction registered before seed 3 finished)
   seeddesc  every arm and seed side by side, seed-mean E2, per-fold gains vs learned strengths, seed 3 by burden class (post hoc)
   rel  training randomness on new seeds 4-6: within-fold across-seed variance, F tests vs RKF (registered before training)
+  med  MED: the same hosts trained for the conditional median trajectory (L1), seed 0, vs the tables and the MSE models
 
-usage: python evidence.py c1 [seed]|c2|c3|c3c|c4|c4b|wsens [e2 seeds]|uq|tropdiag|stab|seeddesc|rel
+usage: python evidence.py c1 [seed]|c2|c3|c3c|c4|c4b|wsens [e2 seeds]|uq|tropdiag|stab|seeddesc|rel|med [seed]
 """
 from __future__ import annotations
 
@@ -34,7 +35,10 @@ CACHE = OUT / "evidence_cache"
 PERM_SEED = 20261002              # the RKpF null's permutation over county-events (screen.attach_burden)
 BCUTS = [.005, .05]               # 50-150 km burden classes (as EMPb)
 ODE = {"hostF": ("v1r48_hostf_s{}", "W+Cin", False, "real"), "RKF": ("v1r48_rkf_s{}", "W+Cin+RK", True, "real"),
-       "RKpF": ("v1r48_rkpf_s{}", "W+Cin+RK", True, "perm")}
+       "RKpF": ("v1r48_rkpf_s{}", "W+Cin+RK", True, "perm"),
+       "hostM": ("v1r48_hostm_s{}", "W+Cin", False, "real"), "RKM": ("v1r48_rkm_s{}", "W+Cin+RK", True, "real"),
+       "RKpM": ("v1r48_rkpm_s{}", "W+Cin+RK", True, "perm")}      # MED: trained with the L1 loss (screen.py --loss l1)
+MSE_ARMS = ("hostF", "RKF", "RKpF")
 SCALES = (0.0, 0.5, 2.0)
 
 
@@ -226,7 +230,7 @@ def c2() -> None:
         print(f"  tables and LightGBM at origin +{d} h", flush=True)
     T = {k: np.concatenate(v) for k, v in T.items()}
     for sd in ("1", "2"):
-        for nm in ODE:
+        for nm in MSE_ARMS:
             T[f"{nm}_s{sd}"] = ode(ctx, nm, sd)
     ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
     hosts = {"table": ("EMPb", "EMP0", "EMPpb"), "lightgbm": ("GBMb", "GBM0", "GBMpb"),
@@ -249,7 +253,7 @@ def c3() -> None:
     BC = np.concatenate([np.digitize(np.nan_to_num(zb["rings"][:, c0 + d - 1, 1].astype(float)), BCUTS) for d in ORIGINS])
     res = {"classes": ["<0.5%", "0.5-5%", ">=5%"], "dose": {}, "scale": {}}
     for sd in ("1", "2"):
-        T = {nm: ode(ctx, nm, sd) for nm in ODE}
+        T = {nm: ode(ctx, nm, sd) for nm in MSE_ARMS}
         for c in SCALES:
             T[f"RKF_c{c:g}"] = ode(ctx, "RKF", sd, c)
         ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
@@ -554,11 +558,11 @@ def seeddesc() -> None:
     ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
     res = {"rows": int(ok.sum()), "mae_weighted_h": {k: mae(v, ok, W) for k, v in AE.items()},
            "mae_unweighted_h": {k: float(v[ok].mean()) for k, v in AE.items()}}
-    M = {nm: np.mean([AE[f"{nm}_s{sd}"] for sd in "123"], 0) for nm in ODE}
+    M = {nm: np.mean([AE[f"{nm}_s{sd}"] for sd in "123"], 0) for nm in MSE_ARMS}
     res["seed_mean_e2"] = {f"RKF_vs_{b}": {"weighted": ci(M["RKF"], M[b], ok, ctx), "unweighted": ci(M["RKF"], M[b], ok, ctx_u)}
                            for b in ("hostF", "RKpF")}
     res["between_seeds"] = {nm: {f"s{a}_vs_s{b}": ci(AE[f"{nm}_s{a}"], AE[f"{nm}_s{b}"], ok, ctx) for a, b in (("3", "1"), ("3", "2"), ("2", "1"))}
-                            for nm in ODE}
+                            for nm in MSE_ARMS}
     pf = {}
     for sd in "0123":
         for k in range(1, 6):
@@ -580,7 +584,7 @@ def seeddesc() -> None:
         s3[f"RKF_vs_{b}"] = [ci(AE["RKF_s3"], AE[f"{b}_s3"], ok & (BC == c), ctx) for c in range(3)]
     s3["ring_on_vs_off"] = [ci(AE["RKF_s3"], AE["RKF_s3_c0"], ok & (BC == c), ctx) for c in range(3)]
     s3["predicts_not_reached"] = {r: {"observed": float((To[ok & (ctx["R4"] == r)] >= 49).mean())} |
-                                  {nm: float((T[f"{nm}_s3"][ok & (ctx["R4"] == r)] >= 49).mean()) for nm in ODE} for r in REGIMES}
+                                  {nm: float((T[f"{nm}_s3"][ok & (ctx["R4"] == r)] >= 49).mean()) for nm in MSE_ARMS} for r in REGIMES}
     res["seed3"] = s3
     print("rows", res["rows"]); print("MAE weighted h:", {k: round(v, 2) for k, v in res["mae_weighted_h"].items()})
     print("MAE unweighted h:", {k: round(v, 2) for k, v in res["mae_unweighted_h"].items()})
@@ -655,9 +659,9 @@ def rel() -> None:
                                      "unweighted": ci(AE[f"RKF_s{sd}"], AE[f"{b}_s{sd}"], ok, ctx_u)} for b in bs} for sd in REL_SEEDS}
     M = {a: np.mean([AE[f"{a}_s{sd}"] for sd in REL_SEEDS], 0) for a in arms}
     e2["mean_s456"] = {f"RKF_vs_{b}": {"weighted": ci(M["RKF"], M[b], ok, ctx), "unweighted": ci(M["RKF"], M[b], ok, ctx_u)} for b in bs}
-    T13 = {f"{a}_s{sd}": ode(ctx, a, sd) for sd in "123" for a in ODE}
+    T13 = {f"{a}_s{sd}": ode(ctx, a, sd) for sd in "123" for a in MSE_ARMS}
     ok16 = ok & np.all([~np.isnan(v) for v in T13.values()], 0); AE16 = AE | {k: np.abs(v - To) for k, v in T13.items()}
-    M16 = {a: np.mean([AE16[f"{a}_s{sd}"] for sd in sorted(set("123") | set(REL_SEEDS))], 0) for a in ODE}
+    M16 = {a: np.mean([AE16[f"{a}_s{sd}"] for sd in sorted(set("123") | set(REL_SEEDS))], 0) for a in MSE_ARMS}
     e2["mean_s1to6"] = {f"RKF_vs_{b}": {"weighted": ci(M16["RKF"], M16[b], ok16, ctx), "unweighted": ci(M16["RKF"], M16[b], ok16, ctx_u)}
                         for b in ("hostF", "RKpF")}
     res["e2"] = e2
@@ -673,5 +677,81 @@ def rel() -> None:
     print("verdict (primary, unweighted):", res["verdict"]); report(res, "rel")
 
 
+def med(seed: str = "0") -> None:
+    """MED (notes/MEDIAN_TRAJECTORY_SCOPE_20261211_ZH.md, registered before training): hostM / RKM / RKpM = hostF / RKF /
+    RKpF trained with the L1 loss (conditional median trajectory), seed 0. N1 protocol. R1 RKM vs EMPb (the best table);
+    R2 the median objective vs MSE for the same arm; R3 RKM vs hostM (BASE) and vs RKpM (NULL). Descriptive: unweighted,
+    bias, not-reached share, per origin, per regime, kappa, 96-h trajectory RMSE / MAE at +48 h."""
+    from post_onset import H, collect, panel, ratio_ci
+    ctx = setup(); w, n = ctx["w"], ctx["n"]; To, SEL = pooled_obs(ctx); W = ctx["W4"]; ctx_u = dict(ctx, W4=np.ones_like(W))
+    zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
+    T = {"EMP0": [], "EMPb": []}
+    for o in ctx["org"]:
+        R = np.nan_to_num(zb["rings"][:, c0 + o["d"] - 1, :].astype(float)); bc = np.digitize(R[:, 1], BCUTS)
+        T["EMP0"].append(tables(o["To"], o["y0"], o["sel"], None, w)); T["EMPb"].append(tables(o["To"], o["y0"], o["sel"], bc, w))
+    T = {k: np.concatenate(v) for k, v in T.items()}
+    arms = ["hostM", "RKM", "RKpM", "hostF", "RKF"] + (["RKpF"] if seed != "0" else [])
+    for a in arms:
+        T[a] = ode(ctx, a, seed)
+    ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
+    U = np.ones_like(W)
+    res = {"seed": seed, "rows": int(ok.sum()), "obs_not_reached": {"w": float(np.average(To[ok] >= 49, weights=W[ok])), "u": float(np.mean(To[ok] >= 49))},
+           "arms": {k: {"mae_w": mae(AE[k], ok, W), "mae_u": mae(AE[k], ok, U), "bias_w": float(np.average((v - To)[ok], weights=W[ok])),
+                        "bias_u": float(np.mean((v - To)[ok])), "not_reached_w": float(np.average(v[ok] >= 49, weights=W[ok])),
+                        "not_reached_u": float(np.mean(v[ok] >= 49))} for k, v in T.items()}}
+    cmp_ = {"R1_RKM_vs_EMPb": ("RKM", "EMPb"), "R2_hostM_vs_hostF": ("hostM", "hostF"), "R2_RKM_vs_RKF": ("RKM", "RKF"),
+            "R3_RKM_vs_hostM": ("RKM", "hostM"), "R3_RKM_vs_RKpM": ("RKM", "RKpM"),
+            "RKM_vs_EMP0": ("RKM", "EMP0"), "hostM_vs_EMPb": ("hostM", "EMPb"), "hostM_vs_EMP0": ("hostM", "EMP0"),
+            "RKpM_vs_hostM": ("RKpM", "hostM"), "RKF_vs_EMPb": ("RKF", "EMPb")}
+    res["compare"] = {k: {"weighted": ci(AE[a], AE[b], ok, ctx), "unweighted": ci(AE[a], AE[b], ok, ctx_u)} for k, (a, b) in cmp_.items()}
+    r1 = res["compare"]["R1_RKM_vs_EMPb"]["weighted"]
+    res["R1"] = "model beats the best table" if r1[1] > 0 else ("table remains better" if r1[2] < 0 else "model ties the best table")
+    res["R2"] = {k: bool(res["compare"][k]["weighted"][1] > 0) for k in ("R2_hostM_vs_hostF", "R2_RKM_vs_RKF")}
+    r3 = [res["compare"][k]["weighted"][1] > 0 for k in ("R3_RKM_vs_hostM", "R3_RKM_vs_RKpM")]
+    res["R3"] = ("single-seed gain on both numbers: train seeds 1-2" if all(r3) else
+                 "gain over the host only (the NULL matches)" if r3[0] else "no single-seed gain over the host")
+    po = {}
+    for j, d in enumerate(ORIGINS):
+        sub = ok & (ctx["O4"] == j)
+        po[f"+{d}"] = {"mae_w": {k: mae(AE[k], sub, W) for k in T}, "RKM_vs_EMPb": ci(AE["RKM"], AE["EMPb"], sub, ctx),
+                       "RKM_vs_hostM": ci(AE["RKM"], AE["hostM"], sub, ctx)}
+    res["per_origin"] = po
+    res["per_regime"] = {g: {k: {"mae_u": float(np.mean(AE[k][ok & (ctx["R4"] == g)])), "bias_u": float(np.mean((T[k] - To)[ok & (ctx["R4"] == g)])),
+                                 "not_reached_u": float(np.mean(T[k][ok & (ctx["R4"] == g)] >= 49))} for k in T}
+                         | {"obs_not_reached_u": float(np.mean(To[ok & (ctx["R4"] == g)] >= 49))} for g in REGIMES}
+    kap = {}
+    for a in ("RKM", "RKpM"):
+        for k in range(1, 6):
+            dj = json.loads((RUNS / ODE[a][0].format(seed) / f"fold{k:02d}" / "DONE.json").read_text())
+            assert dj.get("loss") == "l1", "MED arms must be trained with the L1 loss"
+            kap[f"{a}_f{k}"] = {"kappa_l": dj["rest_kappa_l"], "kappa_b": dj["rest_kappa_b"]}
+    res["kappa"] = kap
+    # 96-h trajectories at the +48 h training origin, all units (as post_onset.n1_rmse48)
+    s = load_static(); _, Fs, _ = panel(); y, m = Fs["y"].astype(float), Fs["m"].astype(float); reg, fam = s["regime"].astype(str), s["family"].astype(str)
+    keys, g, counts = boot_setup(reg, fam); y0 = Fs["y0"].astype(float)
+    P = {a: collect(ODE[a][0].format(seed), n)[0] for a in arms}
+    av = np.all([~np.isnan(v[:, :H]).any(1) for v in P.values()], 0) & (m.sum(1) > 0)
+    sse = lambda X: (m[:, :H] * (np.nan_to_num(X[:, :H]) - y[:, :H]) ** 2).sum(1)  # noqa: E731
+    sae = lambda X: (m[:, :H] * np.abs(np.nan_to_num(X[:, :H]) - y[:, :H])).sum(1)  # noqa: E731
+    nobs = (w[av] * m[av, :H].sum(1)).sum()
+    tr = {"units": int(av.sum()), "rmse": {a: float(np.sqrt((w[av] * sse(v)[av]).sum() / nobs)) for a, v in P.items()},
+          "mae": {a: float((w[av] * sae(v)[av]).sum() / nobs) for a, v in P.items()}}
+    for a_, b_ in (("hostM", "hostF"), ("RKM", "RKF"), ("RKM", "hostM")):
+        tr[f"{a_}_vs_{b_}"] = {"rmse_all": ratio_ci(sse(P[a_]), sse(P[b_]), av, w, keys, g, counts, sqrt=True),
+                               "rmse_out": ratio_ci(sse(P[a_]), sse(P[b_]), av & (y0 >= .01), w, keys, g, counts, sqrt=True),
+                               "mae_all": ratio_ci(sae(P[a_]), sae(P[b_]), av, w, keys, g, counts),
+                               "mae_out": ratio_ci(sae(P[a_]), sae(P[b_]), av & (y0 >= .01), w, keys, g, counts)}
+    res["trajectory_48"] = tr
+    print("rows", res["rows"], "| observed not reached w/u", {k: round(v, 3) for k, v in res["obs_not_reached"].items()})
+    for k, v in res["arms"].items():
+        print(f"  {k:6s} MAE w {v['mae_w']:5.2f} u {v['mae_u']:5.2f} | bias w {v['bias_w']:+5.2f} u {v['bias_u']:+5.2f} | not reached w {v['not_reached_w']:.2f} u {v['not_reached_u']:.2f}")
+    for k, v in res["compare"].items():
+        print(f"  {k}: w {fmt(v['weighted'])} | u {fmt(v['unweighted'])}")
+    print("R1:", res["R1"], "| R2:", res["R2"], "| R3:", res["R3"])
+    print("trajectory +48 h RMSE", {k: round(v, 5) for k, v in tr["rmse"].items()}, "MAE", {k: round(v, 5) for k, v in tr["mae"].items()})
+    report(res, f"med_s{seed}" if seed != "0" else "med")
+
+
 if __name__ == "__main__":
-    {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4, "c4b": c4b, "wsens": wsens, "uq": uq, "tropdiag": tropdiag, "stab": stab, "seeddesc": seeddesc, "rel": rel}[sys.argv[1]](*sys.argv[2:])
+    {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4, "c4b": c4b, "wsens": wsens, "uq": uq, "tropdiag": tropdiag, "stab": stab, "seeddesc": seeddesc, "rel": rel,
+     "med": med}[sys.argv[1]](*sys.argv[2:])
