@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import sys
 
+import lightgbm  # noqa: F401  (must load before torch: two OpenMP runtimes crash on macOS when torch comes first)
 import numpy as np
 
 from evidence import BCUTS, CACHE, ORIGINS, RES, ROOT, ci, fmt, mae, ode, pooled_obs, setup, tables
@@ -199,7 +200,17 @@ def compare(*seeds) -> None:
     lab = lambda v: "model more accurate" if v[1] > 0 else ("direct model more accurate" if v[2] < 0 else "tie")  # noqa: E731
     res["reading"] = {b: lab(res["RKM_vs"][b]["weighted"]) for b in base}
     res["model_sufficient"] = all(r != "direct model more accurate" for r in res["reading"].values())
+    # descriptive (added before any comparison was run): the 2109 model at its own training origin (+48 h only)
+    from evidence import t90_of
+    from post_onset import collect
+    j48 = ORIGINS.index(48); n = ctx["n"]; Tz = np.full(4 * n, np.nan)
+    Tz[j48 * n:(j48 + 1) * n] = t90_of(collect("v1r48_zhu_s0", n)[0], ctx["org"][j48]["y0"])
+    AE["Zhu"] = np.abs(Tz - To); oz = ok & (ctx["O4"] == j48) & ~np.isnan(Tz)
+    res["zhu_48"] = {"rows": int(oz.sum()), "mae_h": {k: {"w": mae(AE[k], oz, W), "u": mae(AE[k], oz, U)} for k in ("Zhu", "EMPb", "GBM_burden", "AFT_burden", "hostM", "RKM")},
+                     "RKM_vs_Zhu": {"weighted": ci(AE["RKM"], AE["Zhu"], oz, ctx), "unweighted": ci(AE["RKM"], AE["Zhu"], oz, ctx_u)}}
     print("rows", res["rows"], "| RKM seeds", seeds, "(registered)" if final else "(preview, no reading)")
+    print(f"  +48 h only ({res['zhu_48']['rows']} rows): " + ", ".join(f"{k} {v['w']:.2f}/{v['u']:.2f}" for k, v in res["zhu_48"]["mae_h"].items())
+          + f" | RKM vs Zhu w {fmt(res['zhu_48']['RKM_vs_Zhu']['weighted'])}")
     for k, v in res["mae_h"].items():
         print(f"  {k:11s} MAE w {v['w']:5.2f} u {v['u']:5.2f}")
     for b in base:
