@@ -11,8 +11,10 @@ first 48 h, 90% restoration time (49 = not reached), pooled over the four origin
   c4b C4 on seeds 1-3 and on the absolute error averaged over seeds 1-3; seed 3's E2 (registered after C4)
   wsens main comparisons design-weighted and unweighted (descriptive)
   uq   conformal intervals for the 90% restoration time: coverage and width (decision layer)
+  tropdiag  not-reached (49 h) predictions and MAE by regime and seed (post hoc, descriptive)
+  stab seed 3's RKF per-regime MAE within 1.5 h of the seeds 0-2 mean (prediction registered before seed 3 finished)
 
-usage: python evidence.py c1 [seed]|c2|c3|c3c|c4|c4b|wsens [e2 seeds]|uq
+usage: python evidence.py c1 [seed]|c2|c3|c3c|c4|c4b|wsens [e2 seeds]|uq|tropdiag|stab
 """
 from __future__ import annotations
 
@@ -472,5 +474,48 @@ def uq() -> None:
     report(res, "uq")
 
 
+def tropdiag() -> None:
+    """Post hoc (descriptive, after wsens): per regime and seed, the share of rows each model predicts as not reached
+    within 48 h (49), agreement with the observed reached/not split, and MAE on observed-not-reached vs reached rows."""
+    ctx = setup(); To, SEL = pooled_obs(ctx)
+    T = {f"{nm}_s{sd}": ode(ctx, nm, sd) for sd in ("0", "1", "2") for nm in (("hostF", "RKF") if sd == "0" else ("hostF", "RKF", "RKpF"))}
+    res = {}
+    for r in REGIMES:
+        k = SEL & (ctx["R4"] == r); o49 = To[k] >= 49
+        res[r] = {"rows": int(k.sum()), "observed_not_reached": float(o49.mean()), "models": {}}
+        for nm, v in T.items():
+            e = np.abs(v[k] - To[k])
+            res[r]["models"][nm] = {"predicts_not_reached": float((v[k] >= 49).mean()), "agree_reached": float(((v[k] >= 49) == o49).mean()),
+                                    "mae_h": float(e.mean()), "mae_obs_not_reached_h": float(e[o49].mean()) if o49.any() else None,
+                                    "mae_obs_reached_h": float(e[~o49].mean())}
+        print(f"{r}: rows {res[r]['rows']}, observed not reached {100 * res[r]['observed_not_reached']:.0f}%")
+        for nm, d in res[r]["models"].items():
+            print(f"   {nm:9s} predicts not reached {100 * d['predicts_not_reached']:3.0f}% | agree {100 * d['agree_reached']:3.0f}% | MAE {d['mae_h']:5.1f} h")
+    report(res, "tropdiag")
+
+
+STAB_RKF = {"tropical": 11.94, "winter": 12.74, "synoptic_wind": 16.33, "convective": 10.65, "heavy_rain": 19.54}
+STAB_HOST = {"tropical": 14.71, "winter": 17.50, "synoptic_wind": 18.92, "convective": 13.41, "heavy_rain": 18.66}
+# registered 2026-12-11 before seed 3 finished: seeds 0-2 mean unweighted T90 MAE by regime (h), from evidence_tropdiag.json
+
+
+def stab() -> None:
+    """Prediction registered before seed 3 finished: seed 3's RKF unweighted T90 MAE lies within +-1.5 h of the seeds 0-2
+    mean in every regime (the host's deviation is reported, no prediction)."""
+    ctx = setup(); To, SEL = pooled_obs(ctx)
+    T = {nm: ode(ctx, nm, "3") for nm in ("hostF", "RKF", "RKpF")}
+    res = {"registered_rkf_means_h": STAB_RKF, "host_means_h": STAB_HOST, "seed3_mae_h": {}, "rkf_deviation_h": {}, "host_deviation_h": {}}
+    for r in REGIMES:
+        k = SEL & (ctx["R4"] == r) & np.all([~np.isnan(v) for v in T.values()], 0)
+        res["seed3_mae_h"][r] = {nm: float(np.abs(v[k] - To[k]).mean()) for nm, v in T.items()}
+        res["rkf_deviation_h"][r] = res["seed3_mae_h"][r]["RKF"] - STAB_RKF[r]; res["host_deviation_h"][r] = res["seed3_mae_h"][r]["hostF"] - STAB_HOST[r]
+        print(f"  {r:14s} seed 3 MAE RKF {res['seed3_mae_h'][r]['RKF']:5.2f} (dev {res['rkf_deviation_h'][r]:+.2f}) | "
+              f"hostF {res['seed3_mae_h'][r]['hostF']:5.2f} (dev {res['host_deviation_h'][r]:+.2f}) | RKpF {res['seed3_mae_h'][r]['RKpF']:5.2f}")
+    res["rkf_within_1p5h"] = {r: bool(abs(v) <= 1.5) for r, v in res["rkf_deviation_h"].items()}
+    res["verdict"] = ("the kernel's seed stability replicates on a new seed" if all(res["rkf_within_1p5h"].values())
+                      else "seed stability not confirmed")
+    print("RKF within 1.5 h in every regime:", res["rkf_within_1p5h"], "| verdict:", res["verdict"]); report(res, "stab")
+
+
 if __name__ == "__main__":
-    {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4, "c4b": c4b, "wsens": wsens, "uq": uq}[sys.argv[1]](*sys.argv[2:])
+    {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4, "c4b": c4b, "wsens": wsens, "uq": uq, "tropdiag": tropdiag, "stab": stab}[sys.argv[1]](*sys.argv[2:])
