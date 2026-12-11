@@ -1,0 +1,290 @@
+"""Component evidence standard (notes/COMPONENT_EVIDENCE_STANDARD_20261211_ZH.md): checks C1-C4 on trained models,
+public panel D. N1 protocol: models trained at +48 h transferred to +24/+48/+72/+96 h, units out (>= 1%) at the origin,
+first 48 h, 90% restoration time (49 = not reached), pooled over the four origins, family-cluster bootstrap within regime.
+
+  c1  same information without the kernel's structure: BinF (burden as plain recovery inputs) vs RKF vs hostF, seed 0
+  c2  the information in three hosts (table, LightGBM, ODE), each with / without / permuted burden
+  c3  dose-response: RKF's gain by 50-150 km burden class; ring weights scaled by c at inference (seeds 1, 2)
+  c4  consistency: RKF vs RKpF by regime; leave-one-family-out and without the two most influential families
+
+usage: python evidence.py c1|c2|c3|c4
+"""
+from __future__ import annotations
+
+import json
+import sys
+
+import numpy as np
+
+from post_onset import SIZE_BINS, b_block, boot_setup, collect, direct_etr, emp_tables, etr, transfer
+from probe import BOOT_SEED, B, EVENT_PARAMS, EVENT_ROUNDS, OUT, REGIMES, RES, ROOT, folds, load_static
+
+ORIGINS = (24, 48, 72, 96)
+RUNS = ROOT / "runs" / "geo_weather_20260924"
+CACHE = OUT / "evidence_cache"
+PERM_SEED = 20261002              # the RKpF null's permutation over county-events (screen.attach_burden)
+BCUTS = [.005, .05]               # 50-150 km burden classes (as EMPb)
+ODE = {"hostF": ("v1r48_hostf_s{}", "W+Cin", False, "real"), "RKF": ("v1r48_rkf_s{}", "W+Cin+RK", True, "real"),
+       "RKpF": ("v1r48_rkpf_s{}", "W+Cin+RK", True, "perm")}
+SCALES = (0.0, 0.5, 2.0)
+
+
+def setup():
+    import screen
+    s = load_static(); w, reg, fam = s["w"].astype(float), s["regime"].astype(str), s["family"].astype(str)
+    F0 = screen.load("v1D"); n = len(w); keys, g, counts = boot_setup(reg, fam)
+    org = []
+    for d in ORIGINS:
+        Fs = screen.shift_origin(F0, d); y, m, y0 = Fs["y"].astype(float), Fs["m"].astype(float), Fs["y0"].astype(float)
+        sel = (y0 >= .01) & (m[:, :48].sum(1) > 0)
+        org.append(dict(d=d, y0=y0, sel=sel, To=etr(np.where(m > 0, y, np.inf), y0, .1, 48)))
+    return dict(s=s, w=w, reg=reg, fam=fam, F0=F0, n=n, keys=keys, g=g, counts=counts, org=org,
+                W4=np.tile(w, 4), G4=np.tile(g, 4), R4=np.tile(reg, 4), F4=np.tile(fam, 4), O4=np.repeat(np.arange(4), n))
+
+
+def rollout(F0, label, arm, d, n, binput=None, c=1.0):
+    """Held-out rollout at origin d of a model trained at +48 h (as post_onset.transfer, real burden for RK arms).
+    binput: the burden as plain recovery inputs (BinF, as screen.py --burden-input); c: ring weights x c at inference."""
+    import screen
+    import torch
+    from asymode import gcrk_train as G
+    torch.set_num_threads(2)
+    Fe = screen.shift_origin(F0, d)
+    if "RK" in arm:
+        Fe = screen.attach_burden(Fe, "v1D", d, "real")
+    if binput:
+        Fb = screen.attach_burden(Fe, "v1D", d, binput)
+        extra = np.log1p(100.0 * Fb["burden"])[:, None, :].repeat(Fe["xr"].shape[1], 1).astype(np.float32)
+        Fe = dict(Fe); Fe["xr"] = np.concatenate([Fe["xr"], extra], -1); Fe["xr_extra"] = extra.shape[-1]
+    P = np.full((n, 144), np.nan)
+    for k, dev, held in folds():
+        ck = torch.load(RUNS / label / f"fold{k:02d}" / "final.pt", weights_only=False)
+        e = G.Engine(Fe, dev[:64], None, 0, arm); e.model.load_state_dict(ck["model_state"]); e.stats = ck["stats"]
+        if e.model.rest is not None:
+            e.model.rest.open = True
+            with torch.no_grad():
+                e.model.rest.theta_b.mul_(c)
+        P[held] = G.export(e, Fe, held)["P"].astype(float)
+    return P
+
+
+def t90_of(P, y0):
+    T = np.clip(etr(np.nan_to_num(P), y0, .1, 48), 1, 49)
+    T[np.isnan(P[:, :48]).any(1)] = np.nan
+    return T
+
+
+def t90(ctx, tag, j, make):
+    """Predicted 90% restoration time at origin ORIGINS[j], cached as <tag>_d<origin>.npy."""
+    f = CACHE / f"{tag}_d{ORIGINS[j]}.npy"
+    if f.exists():
+        return np.load(f)
+    T = t90_of(make(ORIGINS[j]), ctx["org"][j]["y0"])
+    CACHE.mkdir(exist_ok=True); np.save(f, T)
+    return T
+
+
+def ode(ctx, name, seed, c=1.0):
+    """Pooled (4n) predicted restoration time of hostF / RKF / RKpF at a seed; c != 1: RKF with scaled ring weights."""
+    lab, arm, bur, mode = ODE[name]; lab = lab.format(seed); F0, n = ctx["F0"], ctx["n"]
+    if c == 1.0:
+        mk = lambda d: transfer(F0, lab, arm, bur, d, n, mode)  # noqa: E731
+        tag = lab
+    else:
+        mk = lambda d: rollout(F0, lab, arm, d, n, c=c)  # noqa: E731
+        tag = f"{lab}_c{c:g}"
+    out = []
+    for j in range(4):
+        out.append(t90(ctx, tag, j, mk)); print(f"  {tag} origin +{ORIGINS[j]} h", flush=True)
+    return np.concatenate(out)
+
+
+def pooled_obs(ctx):
+    return np.concatenate([o["To"] for o in ctx["org"]]), np.concatenate([o["sel"] for o in ctx["org"]])
+
+
+def draws(a, b, sub, ctx, counts=None):
+    """Per-draw gain 1 - sum w a / sum w b over sub (pooled rows), family-cluster bootstrap within regime."""
+    K = len(ctx["keys"]); oa, ob = np.zeros(K), np.zeros(K); W, G = ctx["W4"], ctx["G4"]
+    np.add.at(oa, G[sub], (W * a)[sub]); np.add.at(ob, G[sub], (W * b)[sub])
+    cm = ctx["counts"] if counts is None else counts
+    qa, qb = cm @ oa, cm @ ob
+    return np.where(qb > 0, 1 - qa / np.where(qb > 0, qb, 1.0), np.nan)
+
+
+def point(a, b, sub, W):
+    return float(1 - (W * a)[sub].sum() / (W * b)[sub].sum())
+
+
+def ci(a, b, sub, ctx, counts=None):
+    dd = draws(a, b, sub, ctx, counts)
+    return [point(a, b, sub, ctx["W4"]), float(np.nanquantile(dd, .025)), float(np.nanquantile(dd, .975))]
+
+
+def mae(ae, sub, W):
+    return float(np.average(ae[sub], weights=W[sub]))
+
+
+fmt = lambda v: f"{100 * v[0]:+.1f}% [{100 * v[1]:+.1f}, {100 * v[2]:+.1f}]"  # noqa: E731
+
+
+def report(res, name):
+    (RES / f"evidence_{name}.json").write_text(json.dumps(res, indent=1) + "\n")
+
+
+def c1() -> None:
+    ctx = setup(); F0, n = ctx["F0"], ctx["n"]; To, SEL = pooled_obs(ctx); W = ctx["W4"]
+    lab = "v1r48_binf_s0"; j48 = ORIGINS.index(48)
+    P48 = rollout(F0, lab, "W+Cin", 48, n, binput="real")       # code check: equals the training-time held-out export
+    ref = collect(lab, n)[0]; hh = ~np.isnan(ref[:, :96]).any(1)
+    chk = float(np.nanmax(np.abs(P48[hh, :96] - ref[hh, :96])))
+    f48 = CACHE / f"{lab}_d48.npy"
+    if not f48.exists():
+        CACHE.mkdir(exist_ok=True); np.save(f48, t90_of(P48, ctx["org"][j48]["y0"]))
+    T = {"hostF_s0": np.concatenate([t90(ctx, "v1r48_hostf_s0", j, lambda d: transfer(F0, "v1r48_hostf_s0", "W+Cin", False, d, n)) for j in range(4)]),
+         "RKF_s0": np.concatenate([t90(ctx, "v1r48_rkf_s0", j, lambda d: transfer(F0, "v1r48_rkf_s0", "W+Cin+RK", True, d, n)) for j in range(4)]),
+         "BinF_s0": np.concatenate([t90(ctx, lab, j, lambda d: rollout(F0, lab, "W+Cin", d, n, binput="real")) for j in range(4)])}
+    ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
+    pairs = [("RKF_s0", "BinF_s0"), ("BinF_s0", "hostF_s0"), ("RKF_s0", "hostF_s0")]
+    res = {"check_binf_max_abs_diff_at_48": chk, "rows": int(ok.sum()), "mae_h": {k: mae(v, ok, W) for k, v in AE.items()},
+           "pooled": {f"{a}_vs_{b}": ci(AE[a], AE[b], ok, ctx) for a, b in pairs},
+           "per_origin": {ORIGINS[j]: {f"{a}_vs_{b}": ci(AE[a], AE[b], ok & (ctx["O4"] == j), ctx) for a, b in pairs} for j in range(4)}}
+    lo, hi = res["pooled"]["RKF_s0_vs_BinF_s0"][1:]
+    res["verdict"] = ("kernel form adds accuracy" if lo > 0 else "accuracy comes from the information; kernel value = interpretation"
+                      if hi >= 0 else "kernel form worse")
+    print(f"BinF check (max |diff| at +48 h, first 96 h): {chk:.2e}; rows {res['rows']}")
+    print("MAE h:", {k: round(v, 2) for k, v in res["mae_h"].items()})
+    for k, v in res["pooled"].items():
+        print(f"  {k}: {fmt(v)}")
+    print("verdict:", res["verdict"]); report(res, "c1")
+
+
+def tables(To, y0, sel, cls, w):
+    """Design-weighted median observed restoration time of training-fold units in the same size bin (x class),
+    falling back to the size bin when a cell has <5 (as post_onset.emp_tables)."""
+    n = len(To); ar = np.arange(n); out = np.full(n, np.nan)
+    for k, dev, outer in folds():
+        trs, tes = np.isin(ar, dev) & sel, np.isin(ar, outer) & sel
+        for lo, hi in SIZE_BINS:
+            cell = (y0 >= lo) & (y0 < hi)
+            for c in ((None,) if cls is None else range(3)):
+                inc = np.ones(n, bool) if c is None else (cls == c)
+                tr, te = trs & cell & inc, tes & cell & inc
+                if not te.any():
+                    continue
+                if tr.sum() < 5:
+                    tr = trs & cell
+                o = np.argsort(To[tr]); cw = np.cumsum(w[tr][o]) / w[tr].sum(); out[te] = To[tr][o][min(np.searchsorted(cw, .5), tr.sum() - 1)]
+    return out
+
+
+def gbm(X, To, w, sel):
+    import lightgbm as lgb
+    n = len(To); ar = np.arange(n); out = np.full(n, np.nan)
+    for k, dev, outer in folds():
+        tr, te = np.isin(ar, dev) & sel, np.isin(ar, outer) & sel
+        bst = lgb.train(dict(EVENT_PARAMS, objective="l1", num_threads=2, verbose=-1), lgb.Dataset(X[tr], To[tr], weight=w[tr]), EVENT_ROUNDS)
+        out[te] = np.clip(bst.predict(X[te]), 1, 49)
+    return out
+
+
+def c2() -> None:
+    import screen
+    ctx = setup(); s, w, F0, n = ctx["s"], ctx["w"], ctx["F0"], ctx["n"]; To, SEL = pooled_obs(ctx); W = ctx["W4"]
+    Wh = np.asarray(np.load(OUT / "Wh.npy", mmap_mode="r")); wc = list(s["Whcols"].astype(str))
+    zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
+    perm = np.random.default_rng(PERM_SEED).permutation(n)
+    T = {k: [] for k in ("EMP0", "EMPb", "EMPpb", "GBM0", "GBMb", "GBMpb")}; checks = {}
+    for j, o in enumerate(ctx["org"]):
+        d, y0, sel, Toj = o["d"], o["y0"], o["sel"], o["To"]
+        R = np.nan_to_num(zb["rings"][:, c0 + d - 1, :].astype(float)); Rp = R[perm]
+        bc, bcp = np.digitize(R[:, 1], BCUTS), np.digitize(Rp[:, 1], BCUTS)
+        T["EMP0"].append(tables(Toj, y0, sel, None, w)); T["EMPb"].append(tables(Toj, y0, sel, bc, w)); T["EMPpb"].append(tables(Toj, y0, sel, bcp, w))
+        eb, _ = emp_tables(Toj, y0, sel, bc, ctx["reg"], w)
+        checks[f"EMPb_vs_emp_tables_max_abs_diff_{d}"] = float(np.nanmax(np.abs(T["EMPb"][-1] - eb)))
+        hist = screen.hist_features(F0["y_full"][:, d:d + 72].astype(np.float64), F0["obs_full"][:, d:d + 72].astype(bool))
+        summ = []
+        for L in (24, 48):
+            seg = Wh[:, d:d + L]
+            summ += [seg[:, :, wc.index("gust")].max(1), seg[:, :, wc.index("wind_speed")].max(1), seg[:, :, wc.index("gust_excess_energy")].max(1),
+                     seg[:, :, wc.index("precip")].sum(1), seg[:, :, wc.index("snowfall")].sum(1), seg[:, :, wc.index("t2m_c")].min(1)]
+        Bn, Sm = b_block(s, hist), np.stack(summ, 1)
+        for k, X in (("GBM0", [Bn, Sm]), ("GBMb", [Bn, R, Sm]), ("GBMpb", [Bn, Rp, Sm])):
+            T[k].append(gbm(np.column_stack(X).astype(np.float32), Toj, w, sel))
+        _, gbd = direct_etr(Toj, y0, ctx["reg"], w, np.column_stack([Bn, R, Sm]).astype(np.float32), sel)
+        checks[f"GBMb_vs_GBMd_max_abs_diff_{d}"] = float(np.nanmax(np.abs(T["GBMb"][-1] - np.clip(gbd, 1, 49))))
+        print(f"  tables and LightGBM at origin +{d} h", flush=True)
+    T = {k: np.concatenate(v) for k, v in T.items()}
+    for sd in ("1", "2"):
+        for nm in ODE:
+            T[f"{nm}_s{sd}"] = ode(ctx, nm, sd)
+    ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
+    hosts = {"table": ("EMPb", "EMP0", "EMPpb"), "lightgbm": ("GBMb", "GBM0", "GBMpb"),
+             "ode_s1": ("RKF_s1", "hostF_s1", "RKpF_s1"), "ode_s2": ("RKF_s2", "hostF_s2", "RKpF_s2")}
+    res = {"checks": checks, "rows": int(ok.sum()), "mae_h": {k: mae(v, ok, W) for k, v in AE.items()}, "hosts": {}}
+    for h, (wb, wo, wp) in hosts.items():
+        r = {"with_vs_without": ci(AE[wb], AE[wo], ok, ctx), "with_vs_permuted": ci(AE[wb], AE[wp], ok, ctx)}
+        r["information_effective"] = bool(r["with_vs_without"][1] > 0 and r["with_vs_permuted"][1] > 0); res["hosts"][h] = r
+    res["all_hosts"] = all(v["information_effective"] for v in res["hosts"].values())
+    print("checks:", {k: round(v, 6) for k, v in checks.items()}); print("rows", res["rows"])
+    print("MAE h:", {k: round(v, 2) for k, v in res["mae_h"].items()})
+    for h, r in res["hosts"].items():
+        print(f"  {h}: with vs without {fmt(r['with_vs_without'])}; with vs permuted {fmt(r['with_vs_permuted'])}; effective {r['information_effective']}")
+    print("information effective in every host:", res["all_hosts"]); report(res, "c2")
+
+
+def c3() -> None:
+    ctx = setup(); n = ctx["n"]; To, SEL = pooled_obs(ctx); W = ctx["W4"]
+    zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
+    BC = np.concatenate([np.digitize(np.nan_to_num(zb["rings"][:, c0 + d - 1, 1].astype(float)), BCUTS) for d in ORIGINS])
+    res = {"classes": ["<0.5%", "0.5-5%", ">=5%"], "dose": {}, "scale": {}}
+    for sd in ("1", "2"):
+        T = {nm: ode(ctx, nm, sd) for nm in ODE}
+        for c in SCALES:
+            T[f"RKF_c{c:g}"] = ode(ctx, "RKF", sd, c)
+        ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
+        r = {"units_by_class": [int((ok & (BC == c)).sum()) for c in range(3)]}
+        for b_ in ("hostF", "RKpF"):
+            r[f"RKF_vs_{b_}"] = [ci(AE["RKF"], AE[b_], ok & (BC == c), ctx) for c in range(3)]
+            dh = draws(AE["RKF"], AE[b_], ok & (BC == 2), ctx) - draws(AE["RKF"], AE[b_], ok & (BC == 0), ctx)
+            r[f"RKF_vs_{b_}_high_minus_low"] = [r[f"RKF_vs_{b_}"][2][0] - r[f"RKF_vs_{b_}"][0][0], float(np.nanquantile(dh, .025)), float(np.nanquantile(dh, .975))]
+        res["dose"][f"s{sd}"] = r
+        sc = {"mae_h": {f"c{c:g}": mae(AE[f"RKF_c{c:g}"], ok, W) for c in SCALES} | {"c1": mae(AE["RKF"], ok, W)},
+              "vs_c1": {f"c{c:g}": ci(AE[f"RKF_c{c:g}"], AE["RKF"], ok, ctx) for c in SCALES}}
+        res["scale"][f"s{sd}"] = sc
+        print(f"seed {sd}: units by class {r['units_by_class']}")
+        for b_ in ("hostF", "RKpF"):
+            print(f"  RKF vs {b_} by class: " + "; ".join(fmt(v) for v in r[f"RKF_vs_{b_}"]) + f"; high - low {fmt(r[f'RKF_vs_{b_}_high_minus_low'])}")
+        print("  scale MAE h:", {k: round(v, 2) for k, v in sorted(sc["mae_h"].items())}, "| vs c=1:", {k: fmt(v) for k, v in sc["vs_c1"].items()})
+    res["dose_pass"] = all(res["dose"][f"s{sd}"]["RKF_vs_RKpF_high_minus_low"][1] > 0 for sd in ("1", "2"))
+    print("C3a pass (high - low vs RKpF > 0 on both seeds):", res["dose_pass"]); report(res, "c3")
+
+
+def c4() -> None:
+    ctx = setup(); To, SEL = pooled_obs(ctx); W = ctx["W4"]; keys = ctx["keys"]
+    res = {"by_regime": {}, "leave_one_family": {}, "without_top2": {}}
+    for sd in ("1", "2"):
+        T = {nm: ode(ctx, nm, sd) for nm in ("RKF", "RKpF")}
+        ok = SEL & ~np.isnan(T["RKF"]) & ~np.isnan(T["RKpF"]); a, b = np.abs(T["RKF"] - To), np.abs(T["RKpF"] - To)
+        res["by_regime"][f"s{sd}"] = {r: {"rows": int((ok & (ctx["R4"] == r)).sum()), "RKF_vs_RKpF": ci(a, b, ok & (ctx["R4"] == r), ctx)}
+                                       for r in REGIMES if (ok & (ctx["R4"] == r)).any()}
+        full = point(a, b, ok, W); fams = sorted(set(ctx["F4"][ok]))
+        lofo = {f: point(a, b, ok & (ctx["F4"] != f), W) for f in fams}
+        infl = sorted(fams, key=lambda f: lofo[f])[:2]            # removal lowers the gain most
+        rng = np.random.default_rng(BOOT_SEED); cm = np.zeros((B, len(keys)))
+        for r in REGIMES:
+            js = np.array([jj for jj, kk in enumerate(keys) if kk[0] == r and kk[1] not in infl])
+            if len(js):
+                cm[:, js] = rng.multinomial(len(js), np.full(len(js), 1 / len(js)), size=B)
+        sub = ok & ~np.isin(ctx["F4"], infl)
+        res["leave_one_family"][f"s{sd}"] = {"full": full, "min": min(lofo.values()), "max": max(lofo.values()), "families": len(fams)}
+        res["without_top2"][f"s{sd}"] = {"families_removed": infl, "rows_removed": int((ok & ~sub).sum()), "RKF_vs_RKpF": ci(a, b, sub, ctx, cm)}
+        print(f"seed {sd}: by regime " + "; ".join(f"{r} ({v['rows']}) {fmt(v['RKF_vs_RKpF'])}" for r, v in res["by_regime"][f"s{sd}"].items()))
+        print(f"  leave one family out: full {100 * full:+.1f}%, range {100 * min(lofo.values()):+.1f}…{100 * max(lofo.values()):+.1f}% over {len(fams)} families")
+        print(f"  without the two most influential families ({res['without_top2'][f's{sd}']['rows_removed']} rows): {fmt(res['without_top2'][f's{sd}']['RKF_vs_RKpF'])}")
+    res["pass"] = all(res["without_top2"][f"s{sd}"]["RKF_vs_RKpF"][1] > 0 for sd in ("1", "2"))
+    print("C4 pass (without top two families, lower bound > 0 on both seeds):", res["pass"]); report(res, "c4")
+
+
+if __name__ == "__main__":
+    {"c1": c1, "c2": c2, "c3": c3, "c4": c4}[sys.argv[1]]()
