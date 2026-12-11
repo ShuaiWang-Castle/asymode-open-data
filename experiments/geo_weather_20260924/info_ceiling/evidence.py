@@ -10,8 +10,9 @@ first 48 h, 90% restoration time (49 = not reached), pooled over the four origin
   c3c ring term on vs off at inference (c = 1 vs 0) by burden class (registered after C3a)
   c4b C4 on seeds 1-3 and on the absolute error averaged over seeds 1-3; seed 3's E2 (registered after C4)
   wsens main comparisons design-weighted and unweighted (descriptive)
+  uq   conformal intervals for the 90% restoration time: coverage and width (decision layer)
 
-usage: python evidence.py c1 [seed]|c2|c3|c3c|c4|c4b|wsens [e2 seeds]
+usage: python evidence.py c1 [seed]|c2|c3|c3c|c4|c4b|wsens [e2 seeds]|uq
 """
 from __future__ import annotations
 
@@ -404,5 +405,72 @@ def wsens(*seeds_e2) -> None:
     report(res, "wsens")
 
 
+def conformal(T, To, ok, fold4, sb, alpha):
+    """Cross-conformal by event fold, Mondrian by origin-stock size bin: rows of fold k get T +- q, q = the
+    ceil((m+1)(1-alpha))-th smallest absolute residual of the m rows of the other folds in the same size bin (all bins
+    pooled when m < 30); clipped to [1, 49]."""
+    r = np.abs(T - To); lo, hi = np.full(len(T), np.nan), np.full(len(T), np.nan)
+    for k in np.unique(fold4):
+        for b in np.unique(sb):
+            te = ok & (fold4 == k) & (sb == b)
+            if not te.any():
+                continue
+            cal = ok & (fold4 != k) & (sb == b)
+            if cal.sum() < 30:
+                cal = ok & (fold4 != k)
+            m = int(cal.sum()); j = int(np.ceil((m + 1) * (1 - alpha)))
+            q = np.inf if j > m else float(np.sort(r[cal])[j - 1])
+            lo[te], hi[te] = np.clip(T[te] - q, 1, 49), np.clip(T[te] + q, 1, 49)
+    return lo, hi
+
+
+def uq() -> None:
+    """UQ (registered before running): conformal intervals for the 90% restoration time (ETR); coverage and width."""
+    from geo_evidence import fold_of_unit
+    ctx = setup(); To, SEL = pooled_obs(ctx); W, n, w = ctx["W4"], ctx["n"], ctx["w"]; ctx_u = dict(ctx, W4=np.ones_like(W))
+    zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
+    T = {"EMP0": [], "EMPb": []}
+    for o in ctx["org"]:
+        bc = np.digitize(np.nan_to_num(zb["rings"][:, c0 + o["d"] - 1, 1].astype(float)), BCUTS)
+        T["EMP0"].append(tables(o["To"], o["y0"], o["sel"], None, w)); T["EMPb"].append(tables(o["To"], o["y0"], o["sel"], bc, w))
+    T = {k: np.concatenate(v) for k, v in T.items()}
+    for sd in ("1", "2"):
+        for nm in ("hostF", "RKF", "RKpF"):
+            T[f"{nm}_s{sd}"] = ode(ctx, nm, sd)
+    ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0)
+    fold4 = np.tile(fold_of_unit(n), 4); y04 = np.concatenate([o["y0"] for o in ctx["org"]])
+    sb = np.digitize(y04, [b[1] for b in SIZE_BINS[:-1]])
+    BC = np.concatenate([np.digitize(np.nan_to_num(zb["rings"][:, c0 + d - 1, 1].astype(float)), BCUTS) for d in ORIGINS])
+    res = {"rows": int(ok.sum()), "by_alpha": {}}
+    for alpha in (.2, .1):
+        out = {"coverage": {}, "coverage_weighted": {}, "width_h": {}, "width_h_weighted": {}, "coverage_by_regime": {}, "coverage_by_burden_class": {},
+               "width_reduction": {}, "width_reduction_unweighted": {}}; WD = {}
+        for k, v in T.items():
+            lo, hi = conformal(v, To, ok, fold4, sb, alpha); cov = ((To >= lo) & (To <= hi)).astype(float); WD[k] = hi - lo
+            out["coverage"][k] = float(cov[ok].mean()); out["coverage_weighted"][k] = float(np.average(cov[ok], weights=W[ok]))
+            out["width_h"][k] = float(WD[k][ok].mean()); out["width_h_weighted"][k] = float(np.average(WD[k][ok], weights=W[ok]))
+            out["coverage_by_regime"][k] = {r: float(cov[ok & (ctx["R4"] == r)].mean()) for r in REGIMES}
+            out["coverage_by_burden_class"][k] = {c: float(cov[ok & (BC == c)].mean()) for c in range(3)}
+        for sd in ("1", "2"):
+            for b in ("hostF", "RKpF", "EMPb", "EMP0"):
+                a_, b_ = f"RKF_s{sd}", (f"{b}_s{sd}" if b in ("hostF", "RKpF") else b)
+                out["width_reduction"][f"{a_}_vs_{b_}"] = ci(WD[a_], WD[b_], ok, ctx)
+                out["width_reduction_unweighted"][f"{a_}_vs_{b_}"] = ci(WD[a_], WD[b_], ok, ctx_u)
+        nom = 1 - alpha
+        out["calibrated_unweighted"] = {k: bool(abs(v - nom) <= .05) for k, v in out["coverage"].items()}
+        out["sharper_than_host_both_seeds"] = all(out["width_reduction"][f"RKF_s{sd}_vs_hostF_s{sd}"][1] > 0 for sd in ("1", "2"))
+        out["sharper_than_null_both_seeds"] = all(out["width_reduction"][f"RKF_s{sd}_vs_RKpF_s{sd}"][1] > 0 for sd in ("1", "2"))
+        res["by_alpha"][f"{alpha:g}"] = out
+        print(f"alpha {alpha:g} (nominal {100 * nom:.0f}%): coverage unweighted / weighted, width h unweighted / weighted")
+        for k in T:
+            print(f"  {k:9s} {100 * out['coverage'][k]:5.1f}% / {100 * out['coverage_weighted'][k]:5.1f}%   {out['width_h'][k]:5.1f} / {out['width_h_weighted'][k]:5.1f} h   "
+                  + " ".join(f"{r[:4]} {100 * c:.0f}%" for r, c in out["coverage_by_regime"][k].items()))
+        for k, v in out["width_reduction"].items():
+            print(f"  width reduction {k:20s} weighted {fmt(v)} | unweighted {fmt(out['width_reduction_unweighted'][k])}")
+        print("  calibrated (unweighted, +-5 points):", out["calibrated_unweighted"])
+        print("  sharper than host on both seeds:", out["sharper_than_host_both_seeds"], "| than permuted null:", out["sharper_than_null_both_seeds"])
+    report(res, "uq")
+
+
 if __name__ == "__main__":
-    {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4, "c4b": c4b, "wsens": wsens}[sys.argv[1]](*sys.argv[2:])
+    {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4, "c4b": c4b, "wsens": wsens, "uq": uq}[sys.argv[1]](*sys.argv[2:])
