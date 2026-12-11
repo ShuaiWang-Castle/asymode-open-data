@@ -585,7 +585,7 @@ def ro() -> None:
     for lab in ("half", "ninety"):
         q_ = res["pooled_first48"][lab]
         print(f"pooled {lab}: MAE", {k: round(v, 1) for k, v in q_["mae_h"].items()}, {k: f(v) for k, v in q_.items() if "_vs_" in k and not k.startswith("big_")})
-        print(f"   y0>=10%: MAE", {k: round(v, 1) for k, v in q_["big_mae_h"].items()}, {k: f(v) for k, v in q_.items() if k.startswith("big_")})
+        print(f"   y0>=10%: MAE", {k: round(v, 1) for k, v in q_["big_mae_h"].items()}, {k: f(v) for k, v in q_.items() if k.startswith("big_") and "_vs_" in k})
     for d, v in res["pooled_first48"]["per_origin"].items():
         print(f"+{d} ninety MAE", {k: round(x, 1) for k, x in v["ninety"]["mae_h"].items()}, "| RO vs RKF", f(v["ninety"]["RO_vs_RKF"]), "| RO vs EMPb", f(v["ninety"]["RO_vs_EMPb"]))
     print("RMSE +48", {k: {kk: f(vv) for kk, vv in v.items()} for k, v in res["rmse48"].items()})
