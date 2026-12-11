@@ -342,8 +342,19 @@ def c4b() -> None:
           "| RKF vs hostF", fmt(e2["RKF_vs_hostF"]), "| RKF vs RKpF", fmt(e2["RKF_vs_RKpF"]))
     mean = lambda nm: np.mean([AE[(nm, sd)] for sd in seeds], 0)  # noqa: E731
     arms = [(f"s{sd}", AE[("RKF", sd)], AE[("RKpF", sd)]) for sd in seeds] + [("mean_s123", mean("RKF"), mean("RKpF"))]
+    ctx_u = dict(ctx, W4=np.ones_like(W)); fams = sorted(set(ctx["F4"][ok]))
     for tag, a, b in arms:
         res[tag] = consistency(a, b, ok, ctx); show(tag, res[tag])
+        # descriptive only (added before seed 3 finished; verdict unchanged): weight concentration and family-level sign
+        rm = ok & np.isin(ctx["F4"], res[tag]["without_top2"]["families_removed"])
+        res[tag]["without_top2"]["weight_share_removed"] = float(W[rm].sum() / W[ok].sum())
+        res[tag]["unweighted"] = consistency(a, b, ok, ctx_u)
+        better = [f for f in fams if (W * a)[ok & (ctx["F4"] == f)].sum() < (W * b)[ok & (ctx["F4"] == f)].sum()]
+        res[tag]["families_rkf_better"] = {"n": len(better), "of": len(fams)}
+        uw = res[tag]["unweighted"]["without_top2"]
+        print(f"  [descriptive] removed families carry {100 * res[tag]['without_top2']['weight_share_removed']:.1f}% of the weight; "
+              f"unweighted full {100 * res[tag]['unweighted']['leave_one_family']['full']:+.1f}%, without top two {fmt(uw['RKF_vs_RKpF'])}; "
+              f"RKF better in {len(better)} of {len(fams)} families")
     lb = {tag: res[tag]["without_top2"]["RKF_vs_RKpF"][1] for tag, _, _ in arms}
     res["seeds_passing_without_top2"] = [sd for sd in seeds if lb[f"s{sd}"] > 0]
     res["verdict"] = ("E6 holds in expectation: the gain does not rest on a few storms; training noise can leave one seed insignificant"
