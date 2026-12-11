@@ -293,16 +293,17 @@ def clim0() -> None:
     (RES / "post_onset_clim0.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
-def n1() -> None:
-    """N1 (notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md): seed-1 hostF, RKF and burden-permuted RKF trained at
-    +48 h, transferred to +24/+48/+72/+96 h, first 48 h; 90% restoration time of the units out at the origin, pooled over
-    the four origins (rows of one county-event share its family cluster); N2 table EMPb alongside."""
+def n1(seed: str = "1") -> None:
+    """N1 (notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md): hostF, RKF and burden-permuted RKF of one seed (1 =
+    first replication, 2 = second) trained at +48 h, transferred to +24/+48/+72/+96 h, first 48 h; 90% restoration time of
+    the units out at the origin, pooled over the four origins (rows of one county-event share its family cluster); N2
+    table EMPb alongside."""
     import screen
     s = load_static(); w, reg, fam = s["w"].astype(float), s["regime"].astype(str), s["family"].astype(str)
     F0 = screen.load("v1D"); n = len(w); keys, g, counts = boot_setup(reg, fam)
     zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
-    arms = {"hostF": ("v1r48_hostf_s1", "W+Cin", False, "real"), "RKF": ("v1r48_rkf_s1", "W+Cin+RK", True, "real"),
-            "RKpF": ("v1r48_rkpf_s1", "W+Cin+RK", True, "perm")}
+    arms = {"hostF": (f"v1r48_hostf_s{seed}", "W+Cin", False, "real"), "RKF": (f"v1r48_rkf_s{seed}", "W+Cin+RK", True, "real"),
+            "RKpF": (f"v1r48_rkpf_s{seed}", "W+Cin+RK", True, "perm")}
     rows = {lab: {k_: [] for k_ in ("ae", "sel", "big")} for lab in ("half", "ninety")}
     per = {}
     ar = np.arange(n)
@@ -360,8 +361,40 @@ def n1() -> None:
               "| RKF vs RKpF", f(res["big_RKF_vs_RKpF"]), "| RKF vs EMPb", f(res["big_RKF_vs_EMPb"]), flush=True)
     r9 = out["pooled"]["ninety"]
     out["verdict"] = "replicated" if r9["RKF_vs_hostF"][1] > 0 and r9["RKF_vs_RKpF"][1] > 0 else "not replicated"
-    print("N1 verdict:", out["verdict"])
-    (RES / "post_onset_n1.json").write_text(json.dumps(out, indent=1) + "\n")
+    print(f"N1 verdict (seed {seed}):", out["verdict"])
+    (RES / ("post_onset_n1.json" if seed == "1" else f"post_onset_n1_s{seed}.json")).write_text(json.dumps(out, indent=1) + "\n")
+
+
+def n1_rmse48(seed: str = "1", out_path: str | None = None) -> dict:
+    """N1 side result, not in the verdict: 96-h RMSE at the +48 h training origin for the seed's hostF, RKF and burden-
+    permuted RKF (all units / units out at the origin / severe events, peak >= 10%), plus the seed's hostF and RKF against
+    seed 0 and the design-weighted per-observation RMSE of each, to see whether a weak host seed recurs."""
+    s = load_static(); F, Fs, hist = panel()
+    y, m, w = Fs["y"].astype(float), Fs["m"].astype(float), s["w"].astype(float)
+    reg, fam, peak, y0 = s["regime"].astype(str), s["family"].astype(str), s["peak"].astype(float), Fs["y0"].astype(float)
+    n = len(y); keys, g, counts = boot_setup(reg, fam)
+    P = {k: collect(f"v1r48_{lab}_s{seed}", n)[0] for k, lab in (("hostF", "hostf"), ("RKF", "rkf"), ("RKpF", "rkpf"))}
+    Q = {"hostF_s0": collect("v1r48_hostf_s0", n)[0], "RKF_s0": collect("v1r48_rkf_s0", n)[0]}
+    ok = lambda D: np.all([~np.isnan(v[:, :H]).any(1) for v in D.values()], 0) & (m.sum(1) > 0)  # noqa: E731
+    av, av5 = ok(P), ok({**P, **Q})
+    sse = lambda X: (m[:, :H] * (np.nan_to_num(X[:, :H]) - y[:, :H]) ** 2).sum(1)  # noqa: E731
+    subs = lambda a: (("all", a), ("out", a & (y0 >= .01)), ("S", a & (peak >= .10)))  # noqa: E731
+    res = {"units": int(av.sum())}
+    for a_, b_ in (("RKF", "hostF"), ("RKF", "RKpF"), ("RKpF", "hostF")):
+        res[f"{a_}_vs_{b_}"] = {k: ratio_ci(sse(P[a_]), sse(P[b_]), sub, w, keys, g, counts, sqrt=True) for k, sub in subs(av)}
+    A = {**P, **Q}
+    res["vs_seed0"] = {"units": int(av5.sum())}
+    for a_, b_ in (("hostF", "hostF_s0"), ("RKF", "RKF_s0"), ("RKF", "hostF_s0")):
+        res["vs_seed0"][f"{a_}_vs_{b_}"] = {k: ratio_ci(sse(A[a_]), sse(A[b_]), sub, w, keys, g, counts, sqrt=True) for k, sub in subs(av5)}
+    res["vs_seed0"]["rmse"] = {k: float(np.sqrt((w[av5] * sse(v)[av5]).sum() / (w[av5] * m[av5, :H].sum(1)).sum())) for k, v in A.items()}
+    f = lambda v: f"{100 * v[0]:+.1f}% [{100 * v[1]:+.1f}, {100 * v[2]:+.1f}]"  # noqa: E731
+    print(f"RMSE +48 seed {seed}: units", res["units"], {k: {kk: f(vv) for kk, vv in v.items()} for k, v in res.items() if "_vs_" in k})
+    print("   vs seed 0:", {k: {kk: f(vv) for kk, vv in v.items()} for k, v in res["vs_seed0"].items() if "_vs_" in k}, "| RMSE",
+          {k: round(v, 5) for k, v in res["vs_seed0"]["rmse"].items()}, flush=True)
+    dst = out_path or (RES / ("post_onset_n1_rmse48.json" if seed == "1" else f"post_onset_n1_rmse48_s{seed}.json"))
+    with open(dst, "w") as fh:
+        fh.write(json.dumps(res, indent=1) + "\n")
+    return res
 
 
 def emp_tables(To, y0, sel, bcls, reg, w):
@@ -666,6 +699,12 @@ def zhu48() -> None:
 if __name__ == "__main__":
     if sys.argv[1] == "rke2":
         RATIO_OF_MEANS = True
+    if sys.argv[1] == "n1" and len(sys.argv) > 2:
+        n1(sys.argv[2]); n1_rmse48(sys.argv[2])
+        sys.exit(0)
+    if sys.argv[1] == "n1rmse":
+        n1_rmse48(sys.argv[2], *sys.argv[3:4])
+        sys.exit(0)
     if sys.argv[1] == "cc":
         cc(*sys.argv[2:3], *([True] if sys.argv[3:4] == ["dyn"] else []))
         sys.exit(0)
