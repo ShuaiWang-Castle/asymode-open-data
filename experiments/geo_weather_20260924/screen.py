@@ -263,6 +263,39 @@ def attach_field(F: dict, d: int, mode: str) -> dict:
     return G
 
 
+COHORT_SEED = 20261222
+
+
+def attach_cohorts(F: dict, d: int, mode: str) -> dict:
+    """CK (notes/RESTORATION_KERNEL_TIME_SCOPE_20261212_ZH.md): the pre-origin net arrivals of each county-event over the 72
+    observed hours before the origin (the window of hist_features, so no hour after the origin enters). The observed path is
+    carried forward over reporting gaps (0 before the first report); its positive hourly increments, with the first hour's
+    level counted as an arrival in that hour, are the net arrivals pre_inc [N, 72] (oldest first). The model runs them
+    through its phases to split the stock at the origin (asym_host.stock_path_coxian).
+      real     real arrival times; stationary kernel (no context)
+      restart  all pre-origin arrivals put in the last hour: the clock restarts at the origin (the cohort clock's null)
+      restartz restart with the real context cz (the cohort clock's null when the kernel uses context)
+      realz    real arrival times; kernel rates from cz = (log1p(100 b) of the three rings, standardised log customers)
+      permz    real arrival times; rows of cz permuted over county-events (the non-stationary kernel's null)"""
+    import pandas as pd
+    assert "burden" in F, "attach_burden first"
+    y, obs = F["y_full"].astype(np.float64), F["obs_full"].astype(bool)
+    v = np.where(obs[:, d:d + 72], y[:, d:d + 72], np.nan)
+    v = pd.DataFrame(v.T).ffill().fillna(0.0).to_numpy().T
+    inc = np.clip(np.diff(np.c_[np.zeros(len(v)), v], axis=1), 0.0, None)
+    if mode in ("restart", "restartz"):
+        inc = np.c_[np.zeros((len(inc), inc.shape[1] - 1)), inc.sum(1)]
+    G = dict(F)
+    G["pre_inc"] = inc.astype(np.float32)
+    if mode in ("realz", "permz", "restartz"):
+        lc = np.log(np.asarray(F["cust"], np.float64))
+        z = np.c_[np.log1p(100.0 * np.asarray(F["burden"], np.float64)), (lc - lc.mean()) / lc.std()]
+        if mode == "permz":
+            z = z[np.random.default_rng(COHORT_SEED).permutation(len(z))]
+        G["cz"] = z.astype(np.float32)
+    return G
+
+
 def attach_kctx(F: dict, mode: str) -> dict:
     """NSCK (notes/NONSTATIONARY_KERNEL_SCOPE_20261212_ZH.md): standardised public context of the receiving county for the
     ring weights of the restoration kernel (log customers, log customer density, RUCC, co-op share, log1p utilities,
@@ -439,6 +472,7 @@ def main():
     ap.add_argument("--drate", default=None, choices=["real", "perm"], help="DR: depletion ratio and frailty features of the arm W+Cin+RK+DR (perm: joint null)")
     ap.add_argument("--field", default=None, choices=["real", "perm"], help="RRF: neighbours' restoration progress for the arm W+Cin+RK+FLD (perm: neighbour blocks permuted, null)")
     ap.add_argument("--kctx", default=None, choices=["real", "perm"], help="NSCK: county context of the ring weights for the arm W+Cin+RK+NS (perm: rows permuted, null)")
+    ap.add_argument("--cohort", default=None, choices=["real", "restart", "realz", "permz", "restartz"], help="CK: pre-origin cohorts for the arm W+Cin+RK+CK (restart: ages 0, null of the cohort clock; realz/permz: kernel context real / permuted)")
     ap.add_argument("--rfrail-input", action="store_true", help="RF control: log(y0/m0) and the burden rings as plain recovery inputs of the RK arm")
     ap.add_argument("--rfrail", default=None, choices=["real", "perm"], help="RF: frailty features (regional burden) of the residual-frailty arm W+Cin+RK+RF (perm: null)")
     ap.add_argument("--wshape", default=None, choices=["real", "perm", "realc", "permc"],
@@ -486,6 +520,11 @@ def main():
             and not a.wshape and not a.rfrail and not a.rfrail_input and not a.drate and not a.field and not (a.onset or a.onset_input), \
             "NSCK: the +NS arm with --kctx, real burden, single origin"
         F = attach_kctx(F, a.kctx)
+    if a.cohort or a.arm.endswith("+CK"):   # CK (notes/RESTORATION_KERNEL_TIME_SCOPE_20261212_ZH.md)
+        assert a.cohort and a.arm.endswith("+CK") and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input \
+            and not a.wshape and not a.rfrail and not a.rfrail_input and not a.drate and not a.field and not a.kctx and not (a.onset or a.onset_input), \
+            "CK: the +CK arm with --cohort, real burden, single origin"
+        F = attach_cohorts(F, a.origin_shift, a.cohort)
     if a.field or a.arm.endswith("+FLD"):   # RRF (notes/NONSTATIONARY_KERNEL_SCOPE_20261212_ZH.md)
         assert a.field and a.arm.endswith("+FLD") and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input \
             and not a.wshape and not a.rfrail and not a.rfrail_input and not a.drate and not (a.onset or a.onset_input), \
@@ -605,6 +644,15 @@ def main():
             with torch.no_grad():
                 wr = e.model.rest.ring_weights(torch.from_numpy(np.ascontiguousarray(Ff["kz"][held].astype(np.float32)))).numpy() * e.model.rest.B_SCALE
             extra.update(nsck_kappa_held_q={f"ring{j}": [float(np.quantile(wr[:, j], q)) for q in (.1, .5, .9)] for j in range(wr.shape[1])})
+        if e.model.cohort is not None:    # CK: learned phase rates (restoration relative to the host's, progression) on held units
+            ck = e.model.cohort
+            with torch.no_grad():
+                zc = torch.from_numpy(np.ascontiguousarray(Ff["cz"][held].astype(np.float32))) if "cz" in Ff else None
+                mu_, nu_ = (t_.numpy() for t_ in ck(zc))
+            extra.update(ck_a=ck.a.detach().tolist(), ck_c=ck.c.detach().tolist(),
+                         ck_mu_held_q=[[float(np.quantile(mu_[:, j], q)) for q in (.1, .5, .9)] for j in range(mu_.shape[1])],
+                         ck_nu_held_q=[[float(np.quantile(nu_[:, j], q)) for q in (.1, .5, .9)] for j in range(nu_.shape[1])])
+        extra["cohort"] = a.cohort
         extra["kctx"] = a.kctx
         extra["onset"] = a.onset
         extra["onset_input"] = a.onset_input

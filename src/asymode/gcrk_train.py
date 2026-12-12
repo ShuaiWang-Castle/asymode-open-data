@@ -43,7 +43,8 @@ REST_ARMS = {"W+Cin+RK": dict(local=True, spatial=True), "W+Cin+RKl": dict(local
              "W+Cin+RK+RF": dict(local=True, spatial=True),      # RF: restoration kernel + gamma-frailty slowing of the residual stock (F["fz"], F["m0"])
              "W+Cin+RK+DR": dict(local=True, spatial=True),      # DR: the residual's slowing fixed at its origin value (F["fz"], F["m0"], F["fr"])
              "W+Cin+RK+FLD": dict(local=True, spatial=True),     # RRF: restoration kernel + latent restoration field from the neighbours' progress (F["fD"] ...)
-             "W+Cin+RK+NS": dict(local=True, spatial=True)}      # NSCK: ring weights of the restoration kernel modulated by county context (F["kz"])
+             "W+Cin+RK+NS": dict(local=True, spatial=True),      # NSCK: ring weights of the restoration kernel modulated by county context (F["kz"])
+             "W+Cin+RK+CK": dict(local=True, spatial=True)}      # CK: age-structured restoration, deep Coxian kernel (F["pre_inc"], optional F["cz"])
 CR_MICROBATCH = 512  # I20: accumulate the same full-fit objective before one Adam update.
 
 
@@ -185,6 +186,10 @@ def make_batch(F: dict, idx: np.ndarray, st: dict, nodes: bool = False) -> dict:
         b["m0"] = torch.from_numpy(np.ascontiguousarray(F["m0"][idx].astype(np.float32)))
     if "fr" in F:                    # DR: depletion ratio y0 / m0 at the origin (permuted in DR's null)
         b["fr"] = torch.from_numpy(np.ascontiguousarray(F["fr"][idx].astype(np.float32)))
+    if "pre_inc" in F:               # CK: pre-origin net arrivals per hour (oldest first), and the kernel context (optional)
+        b["pre_inc"] = torch.from_numpy(np.ascontiguousarray(F["pre_inc"][idx].astype(np.float32)))
+    if "cz" in F:
+        b["cz"] = torch.from_numpy(np.ascontiguousarray(F["cz"][idx].astype(np.float32)))
     if "kz" in F:                    # NSCK: public county context of the receiving county (standardised), for the ring weights
         b["kz"] = torch.from_numpy(np.ascontiguousarray(F["kz"][idx].astype(np.float32)))
     if "fD" in F:                    # RRF: distances among the county and its neighbours, observed field, reliability, mask, county context
@@ -223,6 +228,8 @@ class Engine:
         assert arm.endswith("+DR") == ("fr" in F), "the depletion-rate arm needs F['fr'] and only it may have it"
         assert arm.endswith("+FLD") == ("fD" in F), "the restoration-field arm needs F['fD'] ... and only it may have them"
         assert arm.endswith("+NS") == ("kz" in F), "the non-stationary congestion kernel arm needs F['kz'] and only it may have it"
+        assert arm.endswith("+CK") == ("pre_inc" in F), "the cohort-kernel arm needs F['pre_inc'] and only it may have it"
+        assert ("cz" not in F) or arm.endswith("+CK"), "F['cz'] is the cohort kernel's context"
         self.arm, self.seed, self.step = arm, int(seed), 0
         self.microbatch_size = CR_MICROBATCH if arm == "CRK+Cin" else None
         self.training_trace = []
@@ -258,6 +265,8 @@ class Engine:
             self.model.attach_field(F["fzu"].shape[-1])
         if arm.endswith("+NS"):
             self.model.rest.attach_context(F["kz"].shape[-1])
+        if arm.endswith("+CK"):
+            self.model.attach_cohort(F["cz"].shape[-1] if "cz" in F else 0)
         if arm in HAZARD_ARMS:
             self.model.attach_hazard(F["phi"].shape[-1])
             self.model.haz_signed = arm == "W+Cin+Hs"
@@ -372,6 +381,8 @@ class Engine:
             self.model.rfrail.project_()
         if self.model.field is not None:
             self.model.field.project_()
+        if self.model.cohort is not None:
+            self.model.cohort.project_()
         if self.model.haz_beta is not None and not self.model.haz_signed:
             with torch.no_grad():
                 for p in self.model.hazard_params():

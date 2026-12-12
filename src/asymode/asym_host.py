@@ -203,6 +203,72 @@ def stock_path_frailty(u, r, y0, kl, kb, theta, m0, progressive=True, ratio=None
     return torch.stack(out, 1)
 
 
+def stock_path_coxian(u, r, y0, kl, kb, mu, nu, pre_inc):
+    """CK (notes/RESTORATION_KERNEL_TIME_SCOPE_20261212_ZH.md): age-structured restoration in operational time with an
+    M-phase Coxian cohort kernel. Out customers sit in phases 1..M; new outage enters phase 1. In hour s, with the capacity
+    path's restoration fraction rho_s = r_s / ((1 + kl r_s p_{s-1}) (1 + kb)), a customer in phase i is restored with
+    probability 1 - (1 - rho_s)^mu_i and otherwise moves on to phase i + 1 with probability 1 - (1 - rho_s)^nu_i (nothing
+    leaves phase M but restoration). The new outage of hour s, u_s (1 - p_{s-1}), enters phase 1 and is first restored in
+    hour s + 1 (as in the host). The phase split of y0 at the origin is that of the pre-origin arrivals pre_inc [B, H]
+    (oldest first) run through the same phases at the first hour's rate rho_0 (held over the prefix).
+    mu [B or 1, M] >= 0, nu [B or 1, M - 1] >= 0. mu = 1 in every phase gives stock_path_capacity exactly, whatever nu and
+    the split (every customer then loses rho_s each hour)."""
+    inv = 1.0 / (1.0 + kb)
+    tv = inv.dim() == 2
+    M = mu.shape[-1]
+
+    def step(x, lq):                       # lq = log(1 - rho) [B]; restoration, then progression among the survivors
+        s_ = x * torch.exp(mu * lq[:, None])
+        mv = s_[:, :-1] * (1.0 - torch.exp(nu * lq[:, None]))
+        return s_ - torch.cat([mv, torch.zeros_like(s_[:, :1])], 1) + torch.cat([torch.zeros_like(s_[:, :1]), mv], 1)
+
+    rho0 = (r[:, 0] * (inv[:, 0] if tv else inv) / (1.0 + kl * r[:, 0] * y0)).clamp(max=0.999)
+    lq0 = torch.log1p(-rho0)
+    e1 = torch.zeros(y0.shape[0], M, dtype=y0.dtype, device=y0.device); e1[:, 0] = 1.0
+    x = torch.zeros_like(e1)
+    for h in range(pre_inc.shape[1]):
+        x = step(x, lq0) + pre_inc[:, h:h + 1] * e1
+    tot = x.sum(1, keepdim=True)
+    x = y0[:, None] * torch.where(tot > 1e-12, x / tot.clamp(min=1e-12), e1)
+    p, out = y0, []
+    for s in range(u.shape[1]):
+        iv = inv[:, s] if tv else inv
+        rho = (r[:, s] * iv / (1.0 + kl * r[:, s] * p)).clamp(max=0.999)
+        a = u[:, s] * (1.0 - p)
+        x = step(x, torch.log1p(-rho)) + a[:, None] * e1
+        p = x.sum(1).clamp(0.0, 1.0)
+        out.append(p)
+    return torch.stack(out, 1)
+
+
+class CohortKernel(nn.Module):
+    """CK: deep Coxian survival kernel of an outage cohort in operational time (notes/RESTORATION_KERNEL_TIME_SCOPE_20261212_ZH.md),
+        mu_i(z) = exp(clip(a_i + v_i . z, -3, 3)) (restoration hazard of phase i relative to the host's),
+        nu_i(z) = exp(clip(c_i + w_i . z, -3, 3)) (progression from phase i to i + 1),   M = 3 phases.
+    a = 0 (mu = 1) and v = w = 0 at the start, so the arm equals its host exactly (paired initialisation); c = 0. d_z = 0:
+    stationary kernel (the same phases for every county). Phase-type kernels are dense among lifetime laws, so the
+    finite state keeps the cost at M times the host without restricting the shape (pause, then fast, then tail)."""
+
+    M = 3
+
+    def __init__(self, d_z: int):
+        super().__init__()
+        self.a = nn.Parameter(torch.zeros(self.M))
+        self.c = nn.Parameter(torch.zeros(self.M - 1))
+        self.v = nn.Parameter(torch.zeros(d_z, self.M)) if d_z > 0 else None
+        self.w = nn.Parameter(torch.zeros(d_z, self.M - 1)) if d_z > 0 else None
+
+    @torch.no_grad()
+    def project_(self) -> None:
+        self.a.clamp_(-3.0, 3.0); self.c.clamp_(-3.0, 3.0)
+
+    def forward(self, z):
+        ea, ec = self.a[None, :], self.c[None, :]
+        if self.v is not None and z is not None:
+            ea, ec = ea + z @ self.v, ec + z @ self.w
+        return torch.exp(ea.clamp(-3.0, 3.0)), torch.exp(ec.clamp(-3.0, 3.0))
+
+
 class ResidualFrailty(nn.Module):
     """RF: theta_i = F_SCALE (c + v . z_i) >= 0, z_i the regional burden at the origin (log1p(100 b), three rings, >= 0);
     c, v >= 0 (projected) start at zero, so theta = 0 and the arm equals its host at the start (paired initialisation)."""
@@ -484,6 +550,7 @@ class AsymODE(nn.Module):
         self.rfrail = None
         self.rfrail_progressive = True
         self.field = None
+        self.cohort = None
         with torch.no_grad():
             self.damage[-1].bias.fill_(u_bias_init)
             self.smoother.weight.zero_()
@@ -608,6 +675,16 @@ class AsymODE(nn.Module):
         self.rfrail_progressive = bool(progressive)
         return self.rfrail
 
+    def attach_cohort(self, d_z: int) -> "CohortKernel":
+        """CK: age-structured restoration with a deep Coxian survival kernel on top of the restoration kernel (mu = 1 at the
+        start, so the arm equals its host); d_z = 0 gives the stationary kernel."""
+        if self.cohort is not None:
+            raise RuntimeError("cohort kernel already attached")
+        assert self.rest is not None and self.gran is None and self.wshape is None and self.rfrail is None and self.field is None, \
+            "attach_restoration first; CK is not combined with GS / WS / RF / DR / RRF"
+        self.cohort = CohortKernel(d_z)
+        return self.cohort
+
     def attach_field(self, d_z: int) -> "RestorationField":
         """RRF: latent restoration field on the restoration logit, on top of the restoration kernel (beta = 0 at the start)."""
         if self.field is not None:
@@ -729,6 +806,9 @@ class AsymODE(nn.Module):
             elif self.rfrail is not None:
                 theta = self.rfrail(b["fz"])
                 p = stock_path_frailty(u, r, b["y0"], kl, kb, theta, b["m0"], progressive=self.rfrail_progressive, ratio=b.get("fr"))
+            elif self.cohort is not None:
+                mu, nu = self.cohort(b.get("cz"))
+                p = stock_path_coxian(u, r, b["y0"], kl, kb, mu, nu, b["pre_inc"])
             else:
                 p = stock_path_capacity(u, r, b["y0"], kl, kb)
         else:
