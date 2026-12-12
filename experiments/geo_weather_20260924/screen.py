@@ -118,6 +118,8 @@ ONSET_SEED = 20261212             # GRAN: the permuted-onset null's permutation 
 WSHAPE_SEED = 20261213            # WS: the permuted null's permutation of the shape features over county-events
 RFRAIL_SEED = 20261214            # RF: the permuted null's permutation of the frailty features over county-events
 DRATE_SEED = 20261215             # DR: the permuted null's joint permutation of (depletion ratio, burden features)
+FIELD_SEED = 20261217             # RRF: the null's permutation of the neighbour blocks over county-events
+FIELD_M = 32                      # RRF: nearest eligible neighbours per county-event
 
 
 def onset_block(F: dict, data: str, d: int, mode: str) -> np.ndarray:
@@ -179,6 +181,82 @@ def attach_rfrail(F: dict, d: int, mode: str) -> dict:
     if mode == "perm":
         z = z[np.random.default_rng(RFRAIL_SEED).permutation(len(z))]
     G = dict(G); del G["wz"]; G["fz"] = z.astype(np.float32)
+    return G
+
+
+_FIELD_CACHE: dict = {}
+
+
+def _field_obs(Z: dict, d: int):
+    """Per stored neighbour at origin shift d (columns <= 24 + d - 1 only): eligibility, raw observation log(rate + 0.005)
+    (rate = log-decline per hour since the neighbour's pre-origin peak, as field_signal.signals) and reliability w in (0, 1]."""
+    h = 24 + d - 1; f = Z["frac"][:, :h + 1]
+    m = f.max(1); tau = h - f.argmax(1); cur = f[:, h]
+    elig = (m >= 0.01) & (tau >= 3) & (m * Z["cust"] >= 500)
+    rate = np.clip(np.log((m + 1e-3) / (cur + 1e-3)) / np.maximum(tau, 1), 0, 0.5)
+    w = (1.0 - np.exp(-m * Z["cust"] / 2000.0)) * (1.0 - np.exp(-tau / 12.0))
+    return elig, np.log(rate + 0.005), w
+
+
+def _field_tables():
+    if "Z" not in _FIELD_CACHE:
+        import pandas as pd
+        Z = dict(np.load(ROOT / "data" / "interim" / "panel_v1" / "field_v1D.npz", allow_pickle=False))
+        ys = [y[e] for e, y, _ in (_field_obs(Z, d) for d in (24, 48, 72, 96))]           # fixed constants (covariates only)
+        mu, sd = float(np.mean(np.concatenate(ys))), float(np.std(np.concatenate(ys)))
+        st = pd.read_parquet(HERE / "data_v1" / "geography" / "county_statics_v1.parquet")
+        st["fips"] = st.fips.astype(str).str.zfill(5)
+        X = np.column_stack([st.log_cust, st.log_cust_density, st.rucc, st.coop_share, np.log1p(st.n_utilities), np.log1p(st.saidi)]).astype(np.float64)
+        X = (X - np.nanmean(X, 0)) / np.nanstd(X, 0); X = np.nan_to_num(X, nan=0.0)
+        ll = np.radians(st[["lat", "lon"]].to_numpy(np.float64))
+        _FIELD_CACHE.update(Z=Z, mu=mu, sd=sd, ctx={f_: X[k] for k, f_ in enumerate(st.fips)}, dz=X.shape[1],
+                            ll={f_: ll[k] for k, f_ in enumerate(st.fips)})
+    return _FIELD_CACHE
+
+
+def _gc_km(p):
+    """Great-circle distances (km) among the rows of p = [k, 2] (lat, lon in radians)."""
+    la, lo = p[:, 0], p[:, 1]
+    h = np.sin((la[:, None] - la[None, :]) / 2) ** 2 + np.cos(la[:, None]) * np.cos(la[None, :]) * np.sin((lo[:, None] - lo[None, :]) / 2) ** 2
+    return 2 * 6371.0 * np.arcsin(np.sqrt(np.clip(h, 0, 1)))
+
+
+def attach_field(F: dict, d: int, mode: str) -> dict:
+    """RRF (notes/NONSTATIONARY_KERNEL_SCOPE_20261212_ZH.md): for every county-event, the FIELD_M nearest eligible
+    neighbours within 300 km at origin shift d (columns before the origin only): the great-circle distances among the
+    county and these neighbours fD [M+1, M+1] (county centroids), standardised observation fy, reliability fw, mask fm,
+    and the inputs of the kernel's amplitude: the public county context of the county (fzu) and of each neighbour (fzn),
+    each joined with the regional state of the neighbourhood, log1p(100 b) of the county's three burden rings at the origin
+    (R2N-F2: the field's information grows with the regional burden).
+    perm: the neighbour blocks (fD, fy, fw, fm, neighbours' context) permuted over county-events (null: a field read from
+    someone else's neighbourhood); the county's own context, its regional state, the RK burden and the rest never permuted."""
+    T = _field_tables(); Z = T["Z"]
+    assert np.array_equal(Z["fips"], F["fips"]) and np.array_equal(Z["system"], F["system"])
+    elig, yraw, wrel = _field_obs(Z, d); off = Z["off"]; n = len(off) - 1; M = FIELD_M; dz = T["dz"]
+    fD = np.zeros((n, M + 1, M + 1), np.float32); fy = np.zeros((n, M), np.float32); fw = np.ones((n, M), np.float32)
+    fm = np.zeros((n, M), np.float32); zn = np.zeros((n, M, dz), np.float32); zu = np.zeros((n, dz), np.float32)
+    zero = np.zeros(dz); cf = Z["county_fips"]; dmax = 0.0
+    for i in range(n):
+        own = str(F["fips"][i]).zfill(5)
+        zu[i] = T["ctx"].get(own, zero)
+        a, b = off[i], off[i + 1]
+        k = a + np.where(elig[a:b])[0]
+        if len(k) == 0:
+            continue
+        k = k[np.argsort(Z["dist_km"][k], kind="stable")[:M]]; L = len(k); nbf = [str(c) for c in cf[Z["nb"][k]]]
+        D = _gc_km(np.stack([T["ll"][own]] + [T["ll"][c] for c in nbf]))
+        dmax = max(dmax, float(np.abs(D[0, 1:] - Z["dist_km"][k]).max()))
+        fD[i, :L + 1, :L + 1] = D
+        fy[i, :L] = (yraw[k] - T["mu"]) / T["sd"]; fw[i, :L] = wrel[k]; fm[i, :L] = 1.0
+        zn[i, :L] = np.stack([T["ctx"].get(c, zero) for c in nbf])
+    if mode == "perm":
+        pi = np.random.default_rng(FIELD_SEED).permutation(n)
+        fD, fy, fw, fm, zn = fD[pi], fy[pi], fw[pi], fm[pi], zn[pi]
+    _FIELD_CACHE["dist_check_km"] = dmax                 # largest centroid-distance disagreement with field_v1D (smoke check)
+    assert "burden" in F, "attach_burden first"
+    st = np.log1p(100.0 * np.asarray(F["burden"], np.float64)).astype(np.float32)          # [n, 3] regional state at the origin
+    zu = np.concatenate([zu, st], 1); zn = np.concatenate([zn, np.broadcast_to(st[:, None], (n, M, st.shape[1]))], 2)
+    G = dict(F); G.update(fD=fD, fy=fy, fw=fw, fm=fm, fzu=zu, fzn=np.ascontiguousarray(zn))
     return G
 
 
@@ -339,6 +417,7 @@ def main():
     ap.add_argument("--onset", default=None, choices=["real", "perm"], help="GRAN: arrival / restoration-step features for the granular-stock arm W+Cin+RK+GS (perm: null)")
     ap.add_argument("--onset-input", default=None, choices=["real", "perm"], help="GRAN control: the same features as plain recovery inputs (zero initial weights)")
     ap.add_argument("--drate", default=None, choices=["real", "perm"], help="DR: depletion ratio and frailty features of the arm W+Cin+RK+DR (perm: joint null)")
+    ap.add_argument("--field", default=None, choices=["real", "perm"], help="RRF: neighbours' restoration progress for the arm W+Cin+RK+FLD (perm: neighbour blocks permuted, null)")
     ap.add_argument("--rfrail-input", action="store_true", help="RF control: log(y0/m0) and the burden rings as plain recovery inputs of the RK arm")
     ap.add_argument("--rfrail", default=None, choices=["real", "perm"], help="RF: frailty features (regional burden) of the residual-frailty arm W+Cin+RK+RF (perm: null)")
     ap.add_argument("--wshape", default=None, choices=["real", "perm", "realc", "permc"],
@@ -381,6 +460,11 @@ def main():
         assert a.drate and a.arm.endswith("+DR") and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input \
             and not a.wshape and not a.rfrail and not a.rfrail_input, "DR: the +DR arm with --drate, real burden, single origin"
         F = attach_drate(F, a.origin_shift, a.drate)
+    if a.field or a.arm.endswith("+FLD"):   # RRF (notes/NONSTATIONARY_KERNEL_SCOPE_20261212_ZH.md)
+        assert a.field and a.arm.endswith("+FLD") and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input \
+            and not a.wshape and not a.rfrail and not a.rfrail_input and not a.drate and not (a.onset or a.onset_input), \
+            "RRF: the +FLD arm with --field, real burden, single origin"
+        F = attach_field(F, a.origin_shift, a.field)
     if a.rfrail_input:               # RF control (notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md, RF amendment 1)
         assert a.arm == "W+Cin+RK" and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input and not a.rfrail \
             and not a.wshape and not (a.onset or a.onset_input), "RF control: the RK arm with real burden, single origin"
@@ -486,6 +570,11 @@ def main():
         extra["rfrail"] = a.rfrail
         extra["rfrail_input"] = a.rfrail_input
         extra["drate"] = a.drate
+        if e.model.field is not None:
+            fl = e.model.field
+            extra.update(field_beta=float(fl.beta.detach()), field_ell_km=float(torch.exp(fl.log_ell.detach())), field_s=float(torch.exp(fl.log_s.detach())),
+                         field_mean_held_q=[float(np.quantile(res["field_mean"], q)) for q in (.1, .5, .9)] if "field_mean" in res else None)
+        extra["field"] = a.field
         extra["onset"] = a.onset
         extra["onset_input"] = a.onset_input
         extra["origin_shift"] = a.origin_shift

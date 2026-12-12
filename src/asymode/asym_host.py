@@ -222,6 +222,58 @@ class ResidualFrailty(nn.Module):
         return self.F_SCALE * (self.c + z @ self.v)
 
 
+class RestorationField(nn.Module):
+    """RRF (experiments/geo_weather_20260924/notes/NONSTATIONARY_KERNEL_SCOPE_20261212_ZH.md): a latent event-level
+    restoration-speed field eta ~ GP(0, K) over counties with the non-stationary deep kernel
+        K(i, j) = a(z_i) a(z_j) exp(-d_ij^2 / (2 ell^2)),   a(z) = softplus(MLP(z)) > 0,
+    z = public county context joined with the regional state of the neighbourhood (burden rings at the origin): the field's
+    amplitude varies with place (R2N F4) and its information with the regional load (R2N-F2), its range does not (N4/N5).
+    K is positive definite for every network (a diagonal rescaling of a Gaussian kernel). Each eligible neighbour j (its outage
+    peaked before the origin) observes its own field: y_j = eta_j + eps_j, eps_j ~ N(0, s^2 / w_j), w_j in (0, 1] its
+    reliability (outage size and time since its peak). The field at the county is the exact Gaussian posterior
+        mean_i = k_iN^T (K_NN + S)^{-1} y_N,   var_i = K_ii - k_iN^T (K_NN + S)^{-1} k_iN   (batched Cholesky),
+    and its restoration logit is shifted by beta * mean_i (constant over the horizon). beta is signed and starts at zero,
+    so the arm equals its RK host at step 0 (paired initialisation); the kernel is learnt through the forecasting loss."""
+
+    LOG_ELL_MIN, LOG_ELL_MAX = 2.302585, 6.396930          # 10 km .. 600 km
+    JITTER = 1e-6
+
+    def __init__(self, d_z: int, hidden: int = 8, ell_km: float = 100.0):
+        super().__init__()
+        self.amp = nn.Sequential(nn.Linear(d_z, hidden), nn.Tanh(), nn.Linear(hidden, 1))
+        with torch.no_grad():
+            self.amp[2].weight.zero_(); self.amp[2].bias.fill_(0.5413249)   # softplus^-1(1): a = 1 at the start (stationary)
+        self.log_ell = nn.Parameter(torch.tensor(float(torch.log(torch.tensor(ell_km)))))
+        self.log_s = nn.Parameter(torch.zeros(()))
+        self.beta = nn.Parameter(torch.zeros(()))
+
+    @torch.no_grad()
+    def project_(self) -> None:                               # beta is signed (no prior on the direction of the effect)
+        self.log_ell.clamp_(self.LOG_ELL_MIN, self.LOG_ELL_MAX); self.log_s.clamp_(-3.0, 3.0)
+
+    def amplitude(self, z: torch.Tensor) -> torch.Tensor:
+        return F.softplus(self.amp(z)).squeeze(-1) + 1e-3
+
+    def posterior(self, fD, fy, fw, fm, zu, zn):
+        """fD [B, M+1, M+1] distances in km (index 0 = the county itself); fy, fw, fm [B, M] standardised observation,
+        reliability, mask; zu [B, d_z], zn [B, M, d_z] county context. Masked neighbours drop out exactly."""
+        a = self.amplitude(torch.cat([zu[:, None], zn], 1)).double()                      # [B, M+1]
+        R = torch.exp(-0.5 * (fD.double() / torch.exp(self.log_ell.double())) ** 2)
+        K = a[:, :, None] * a[:, None, :] * R
+        m = fm.double()
+        noise = m * torch.exp(2.0 * self.log_s.double()) / fw.double().clamp(min=1e-3) + (1.0 - m) + self.JITTER
+        KNN = K[:, 1:, 1:] * (m[:, :, None] * m[:, None, :]) + torch.diag_embed(noise)
+        k = K[:, 0, 1:] * m
+        L = torch.linalg.cholesky(KNN)
+        mean = (k * torch.cholesky_solve((fy.double() * m)[..., None], L)[..., 0]).sum(-1)
+        var = (a[:, 0] ** 2 - (k * torch.cholesky_solve(k[..., None], L)[..., 0]).sum(-1)).clamp(min=1e-9)
+        return mean.float(), var.float()
+
+    def forward(self, fD, fy, fw, fm, zu, zn):
+        mean, var = self.posterior(fD, fy, fw, fm, zu, zn)
+        return self.beta * mean, mean, var
+
+
 class WeibullShape(nn.Module):
     """WS: k_i = exp(clip(a + w . z_i, -2.5, 2.5)), z_i the regional burden at the origin (log1p(100 b), three rings;
     the shape network of SHP's WEI_G). a and w start at zero, so k = 1 and the arm equals its host at the start
@@ -410,6 +462,7 @@ class AsymODE(nn.Module):
         self.wshape = None
         self.rfrail = None
         self.rfrail_progressive = True
+        self.field = None
         with torch.no_grad():
             self.damage[-1].bias.fill_(u_bias_init)
             self.smoother.weight.zero_()
@@ -534,6 +587,15 @@ class AsymODE(nn.Module):
         self.rfrail_progressive = bool(progressive)
         return self.rfrail
 
+    def attach_field(self, d_z: int) -> "RestorationField":
+        """RRF: latent restoration field on the restoration logit, on top of the restoration kernel (beta = 0 at the start)."""
+        if self.field is not None:
+            raise RuntimeError("restoration field already attached")
+        assert self.rest is not None and self.gran is None and self.wshape is None and self.rfrail is None, \
+            "attach_restoration first; RRF is not combined with GS / WS / RF / DR"
+        self.field = RestorationField(d_z)
+        return self.field
+
     def attach_granular(self, d_z: int) -> GranularStock:
         """Granular out-stock on top of the restoration kernel (GRAN); rho = 1 at the start, so the arm equals its base."""
         if self.gran is not None:
@@ -608,7 +670,12 @@ class AsymODE(nn.Module):
             raw = raw + self.level(b[self.level_source])
         forget = torch.sigmoid(self.smoother(xu[:, ORIGIN:])).squeeze(-1)
         logit = rate_inertia(raw.contiguous(), forget.contiguous())
-        r = R_CAP * torch.sigmoid(self.recovery(b["xr"][:, ORIGIN:])).squeeze(-1)
+        rl = self.recovery(b["xr"][:, ORIGIN:]).squeeze(-1)
+        field_mean = None
+        if self.field is not None and self.rest is not None and self.rest.open:
+            off, field_mean, _ = self.field(b["fD"], b["fy"], b["fw"], b["fm"], b["fzu"], b["fzn"])
+            rl = rl + off[:, None]
+        r = R_CAP * torch.sigmoid(rl)
         gate = torch.sigmoid(self.occurrence(b["xo"][:, ORIGIN:])).squeeze(-1)
         bkg = BKG_CAP * torch.sigmoid(self.background(xu[:, ORIGIN:])).squeeze(-1)
         cond = U_CAP * torch.sigmoid(logit)
@@ -655,6 +722,8 @@ class AsymODE(nn.Module):
             out["kshape"] = kshape
         if self.rfrail is not None and self.rest is not None and self.rest.open:
             out["theta_frail"] = theta
+        if field_mean is not None:
+            out["field_mean"] = field_mean
         if self.haz_beta is not None:
             out["hazard"] = lam
         if self.level is not None:

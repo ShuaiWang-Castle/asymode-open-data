@@ -41,7 +41,8 @@ REST_ARMS = {"W+Cin+RK": dict(local=True, spatial=True), "W+Cin+RKl": dict(local
              "W+Cin+RK+GS": dict(local=True, spatial=True),      # GRAN: restoration kernel + granular out-stock (F["onset"])
              "W+Cin+RK+WS": dict(local=True, spatial=True),      # WS: restoration kernel + region-shaped Weibull hazard (F["wz"], F["m0"])
              "W+Cin+RK+RF": dict(local=True, spatial=True),      # RF: restoration kernel + gamma-frailty slowing of the residual stock (F["fz"], F["m0"])
-             "W+Cin+RK+DR": dict(local=True, spatial=True)}      # DR: the residual's slowing fixed at its origin value (F["fz"], F["m0"], F["fr"])
+             "W+Cin+RK+DR": dict(local=True, spatial=True),      # DR: the residual's slowing fixed at its origin value (F["fz"], F["m0"], F["fr"])
+             "W+Cin+RK+FLD": dict(local=True, spatial=True)}     # RRF: restoration kernel + latent restoration field from the neighbours' progress (F["fd"] ...)
 CR_MICROBATCH = 512  # I20: accumulate the same full-fit objective before one Adam update.
 
 
@@ -183,6 +184,9 @@ def make_batch(F: dict, idx: np.ndarray, st: dict, nodes: bool = False) -> dict:
         b["m0"] = torch.from_numpy(np.ascontiguousarray(F["m0"][idx].astype(np.float32)))
     if "fr" in F:                    # DR: depletion ratio y0 / m0 at the origin (permuted in DR's null)
         b["fr"] = torch.from_numpy(np.ascontiguousarray(F["fr"][idx].astype(np.float32)))
+    if "fD" in F:                    # RRF: distances among the county and its neighbours, observed field, reliability, mask, county context
+        for k in ("fD", "fy", "fw", "fm", "fzu", "fzn"):
+            b[k] = torch.from_numpy(np.ascontiguousarray(F[k][idx].astype(np.float32)))
     if "burden" in F:                # regional outage fractions before the origin, physical units (no standardisation)
         b["burden"] = torch.from_numpy(np.ascontiguousarray(F["burden"][idx].astype(np.float32)))
     if "space" in F:                 # neighbour table of the spatio-temporal GCRK, remapped to the batch's rows
@@ -214,6 +218,7 @@ class Engine:
         assert arm.endswith("+WS") == ("wz" in F), "the Weibull-shape arm needs F['wz'] / F['m0'] and only it may have them"
         assert (arm.endswith("+RF") or arm.endswith("+DR")) == ("fz" in F), "the residual-frailty arms need F['fz'] / F['m0'] and only they may have them"
         assert arm.endswith("+DR") == ("fr" in F), "the depletion-rate arm needs F['fr'] and only it may have it"
+        assert arm.endswith("+FLD") == ("fD" in F), "the restoration-field arm needs F['fD'] ... and only it may have them"
         self.arm, self.seed, self.step = arm, int(seed), 0
         self.microbatch_size = CR_MICROBATCH if arm == "CRK+Cin" else None
         self.training_trace = []
@@ -245,6 +250,8 @@ class Engine:
             self.model.attach_weibull(F["wz"].shape[-1])
         if arm.endswith("+RF") or arm.endswith("+DR"):
             self.model.attach_frailty(F["fz"].shape[-1], progressive=arm.endswith("+RF"))
+        if arm.endswith("+FLD"):
+            self.model.attach_field(F["fzu"].shape[-1])
         if arm in HAZARD_ARMS:
             self.model.attach_hazard(F["phi"].shape[-1])
             self.model.haz_signed = arm == "W+Cin+Hs"
@@ -357,6 +364,8 @@ class Engine:
             self.model.gran.project_()
         if self.model.rfrail is not None:
             self.model.rfrail.project_()
+        if self.model.field is not None:
+            self.model.field.project_()
         if self.model.haz_beta is not None and not self.model.haz_signed:
             with torch.no_grad():
                 for p in self.model.hazard_params():
@@ -460,6 +469,8 @@ def export(e: Engine, F: dict, idx) -> dict:
         res["kshape"] = out["kshape"].numpy()
     if "theta_frail" in out:             # RF: frailty variance of the residual stock
         res["theta_frail"] = out["theta_frail"].numpy()
+    if "field_mean" in out:              # RRF: posterior mean of the restoration field at the origin
+        res["field_mean"] = out["field_mean"].numpy()
     if e.model.kernel is not None:
         off = e.model(b, exit_open=False)
         res.update(P_closed=off["P"].numpy(), raw_logit_closed=off["raw_logit"].numpy())
