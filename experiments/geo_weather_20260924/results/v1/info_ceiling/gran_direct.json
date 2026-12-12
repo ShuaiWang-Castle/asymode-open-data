@@ -1,0 +1,230 @@
+{
+ "design": "notes/GRANULAR_RESTORATION_SCOPE_20261212_ZH.md (GRAN, I1)",
+ "rows": 1621,
+ "chosen": {
+  "GBM_onset": {
+   "fold1": {
+    "inputs": "S+B+H+W+O",
+    "num_leaves": 16,
+    "min_data_in_leaf": 30,
+    "rounds": 400,
+    "inner_mae_w": 7.056381036210211
+   },
+   "fold2": {
+    "inputs": "S+B+H+O",
+    "num_leaves": 4,
+    "min_data_in_leaf": 60,
+    "rounds": 400,
+    "inner_mae_w": 7.482853647855087
+   },
+   "fold3": {
+    "inputs": "S+B+H+O",
+    "num_leaves": 16,
+    "min_data_in_leaf": 30,
+    "rounds": 400,
+    "inner_mae_w": 7.033730370241171
+   },
+   "fold4": {
+    "inputs": "S+B+H+O",
+    "num_leaves": 16,
+    "min_data_in_leaf": 30,
+    "rounds": 400,
+    "inner_mae_w": 7.05205772139166
+   },
+   "fold5": {
+    "inputs": "S+B+H+O",
+    "num_leaves": 8,
+    "min_data_in_leaf": 30,
+    "rounds": 400,
+    "inner_mae_w": 7.567149632694858
+   }
+  },
+  "GBM_onsetp": {
+   "fold1": {
+    "inputs": "S+B+H+Op",
+    "num_leaves": 16,
+    "min_data_in_leaf": 30,
+    "rounds": 100,
+    "inner_mae_w": 7.0523945053113435
+   },
+   "fold2": {
+    "inputs": "S+B+H+Op",
+    "num_leaves": 8,
+    "min_data_in_leaf": 60,
+    "rounds": 200,
+    "inner_mae_w": 7.3961260780352225
+   },
+   "fold3": {
+    "inputs": "S+B+H+Op",
+    "num_leaves": 8,
+    "min_data_in_leaf": 60,
+    "rounds": 200,
+    "inner_mae_w": 6.997387614104981
+   },
+   "fold4": {
+    "inputs": "S+B+H+Op",
+    "num_leaves": 16,
+    "min_data_in_leaf": 30,
+    "rounds": 200,
+    "inner_mae_w": 6.837332828785837
+   },
+   "fold5": {
+    "inputs": "S+B+H+Op",
+    "num_leaves": 8,
+    "min_data_in_leaf": 30,
+    "rounds": 400,
+    "inner_mae_w": 7.390673717460449
+   }
+  },
+  "AFT_onset": {
+   "fold1": {
+    "inputs": "S+B+H+O",
+    "dist": "loglogistic",
+    "lambda": 1.0,
+    "inner_mae_w": 7.317552945855489,
+    "converged_final": true
+   },
+   "fold2": {
+    "inputs": "S+B+H+O",
+    "dist": "loglogistic",
+    "lambda": 1.0,
+    "inner_mae_w": 7.757967320665054,
+    "converged_final": true
+   },
+   "fold3": {
+    "inputs": "S+B+H+O",
+    "dist": "loglogistic",
+    "lambda": 0.01,
+    "inner_mae_w": 7.040603429468654,
+    "converged_final": true
+   },
+   "fold4": {
+    "inputs": "S+B+O",
+    "dist": "loglogistic",
+    "lambda": 10.0,
+    "inner_mae_w": 7.161135810134562,
+    "converged_final": true
+   },
+   "fold5": {
+    "inputs": "S+B+H+O",
+    "dist": "loglogistic",
+    "lambda": 1.0,
+    "inner_mae_w": 7.8653211798959415,
+    "converged_final": true
+   }
+  },
+  "AFT_onsetp": {
+   "fold1": {
+    "inputs": "S+B+H+Op",
+    "dist": "loglogistic",
+    "lambda": 0.01,
+    "inner_mae_w": 7.160085688827251,
+    "converged_final": true
+   },
+   "fold2": {
+    "inputs": "S+B+H+Op",
+    "dist": "loglogistic",
+    "lambda": 10.0,
+    "inner_mae_w": 6.777663479030836,
+    "converged_final": true
+   },
+   "fold3": {
+    "inputs": "S+B+H+Op",
+    "dist": "loglogistic",
+    "lambda": 1.0,
+    "inner_mae_w": 6.420150101492511,
+    "converged_final": true
+   },
+   "fold4": {
+    "inputs": "S+B+H+Op",
+    "dist": "loglogistic",
+    "lambda": 10.0,
+    "inner_mae_w": 6.772819024898345,
+    "converged_final": true
+   },
+   "fold5": {
+    "inputs": "S+B+H+Op",
+    "dist": "lognormal",
+    "lambda": 1.0,
+    "inner_mae_w": 7.319546490427288,
+    "converged_final": true
+   }
+  }
+ },
+ "mae_h": {
+  "GBM_onset": {
+   "w": 7.604890808315458,
+   "u": 9.972239358420728
+  },
+  "GBM_onsetp": {
+   "w": 7.237880273844201,
+   "u": 10.149907464528068
+  },
+  "AFT_onset": {
+   "w": 6.988795997330918,
+   "u": 9.852560148056755
+  },
+  "AFT_onsetp": {
+   "w": 6.687458043954024,
+   "u": 10.149907464528068
+  },
+  "GBM_burden": {
+   "w": 7.050803456081168,
+   "u": 10.269586674892041
+  },
+  "AFT_burden": {
+   "w": 6.9817559355322025,
+   "u": 9.853793954349166
+  }
+ },
+ "GBM_onset_vs_permuted": {
+  "weighted": [
+   -0.050706908733698874,
+   -0.10834423685581443,
+   0.011613082826912502
+  ],
+  "unweighted": [
+   0.017504406491217428,
+   -0.016435304006724577,
+   0.04704482709770978
+  ]
+ },
+ "GBM_onset_vs_burden": {
+  "weighted": [
+   -0.07858499470105107,
+   -0.16573084142312086,
+   0.009452153260519774
+  ],
+  "unweighted": [
+   0.028954165915780594,
+   -0.036858320634806915,
+   0.08504719557040566
+  ]
+ },
+ "I1_GBM": false,
+ "AFT_onset_vs_permuted": {
+  "weighted": [
+   -0.04506016357729914,
+   -0.1116067444237796,
+   0.005803470220639473
+  ],
+  "unweighted": [
+   0.029295569197106963,
+   -0.013704745034447168,
+   0.06375508250976918
+  ]
+ },
+ "AFT_onset_vs_burden": {
+  "weighted": [
+   -0.0010083511746501461,
+   -0.04393632862950174,
+   0.048836641891194556
+  ],
+  "unweighted": [
+   0.00012521129405873577,
+   -0.033780582457279114,
+   0.032259847748822415
+  ]
+ },
+ "I1_AFT": false
+}
