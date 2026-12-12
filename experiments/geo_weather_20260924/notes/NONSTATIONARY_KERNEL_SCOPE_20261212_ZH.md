@@ -352,3 +352,22 @@
 - `gcrk_train.py`：臂 `W+Cin+RK+FLD`。
 - `screen.py --field real|perm`。
 - `info_ceiling/field_kernel.py smoke|screen` → `results/v1/info_ceiling/field_kernel_screen.json`。
+
+### RRF 修正 1（2026-12-12 12:00，训练开始前）：与 02:22 的 FLD 检验的关系
+
+**02:22 的 FLD 检验**（`notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md`，`field_reading.py`）：
+- 设置：LightGBM，样本 I，起报点 = 触发后 12 小时。
+- 结果：看过本县自己前 12 小时的恢复后，邻县已实现的恢复只再提供 +0.3–0.6%。
+- 当时的决定：不做在线区域场组件，也不做 N1 检验（理由是检出能力不够）。
+
+**这次重开的依据**：
+- R2N-F（11:34 登记，结果出来前固定）直接在 N1 上检验，输入里已经有本县历史 H。I1 成立：+3.1% [+0.3, +6.6]。
+- R2N-F 的登记写明 I1 成立即"潜在场组件有依据"。
+- 两项结果不矛盾：
+  - 样本 I 以小事件为主，触发后 12 小时目标的均值只有 0.05。
+  - 场的信息集中在重负担事件（R2N-F2：负担 ≥5% 时 +7.6%）。
+  - N1 的单元多来自大事件。
+
+**解读时的要求**：RF1、02:22 的 FLD、R2N-F/F2 三项必须同时报告，不能只报支持的那一项。
+
+**命名**：臂名 `W+Cin+RK+FLD` 和标签 `v1r48_fldm_*`、`v1r48_fldpm_*` 指本组件 RRF，与 02:22 的 FLD 信息检验不是同一件事。
