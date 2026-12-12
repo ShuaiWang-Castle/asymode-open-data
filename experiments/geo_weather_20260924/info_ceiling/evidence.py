@@ -935,6 +935,25 @@ def mo(seed: str = "0") -> None:
     print("trajectory +48 h RMSE", {k: round(v, 5) for k, v in tr["rmse"].items()}, "MAE", {k: round(v, 5) for k, v in tr["mae"].items()})
     report(res, "mo" if seed == "0" else f"mo_s{seed}")
 
+def meddirect() -> None:
+    """Descriptive (MED follow-up, after the registered readings): RKM on seeds 0-2 and on the seed mean (absolute errors
+    averaged over seeds first) against the tuned direct models given the same information (LightGBM-L1 and AFT with
+    the burden sets; cached predictions, same rows) -> evidence_med_direct.json."""
+    ctx = setup(); To, SEL = pooled_obs(ctx); W = ctx["W4"]; ctx_u = dict(ctx, W4=np.ones_like(W)); U = np.ones_like(W)
+    T = {f"RKM_s{s_}": ode(ctx, "RKM", s_) for s_ in "012"}
+    for m in ("GBM_burden", "AFT_burden"):
+        T[m] = np.load(CACHE / f"base_{m}.npy")
+    ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
+    AE["RKM_mean"] = np.mean([AE[f"RKM_s{s_}"] for s_ in "012"], 0)
+    res = {"design": "descriptive, MED follow-up (notes/MEDIAN_TRAJECTORY_SCOPE_20261211_ZH.md)", "rows": int(ok.sum()),
+           "mae_h": {k: {"w": mae(v, ok, W), "u": mae(v, ok, U)} for k, v in AE.items()}}
+    for b in ("GBM_burden", "AFT_burden"):
+        for a_ in ("RKM_mean", "RKM_s0", "RKM_s1", "RKM_s2"):
+            res[f"{a_}_vs_{b}"] = {"weighted": ci(AE[a_], AE[b], ok, ctx), "unweighted": ci(AE[a_], AE[b], ok, ctx_u)}
+            print(f"{a_} vs {b}: w {fmt(res[f'{a_}_vs_{b}']['weighted'])} u {fmt(res[f'{a_}_vs_{b}']['unweighted'])}")
+    (RES / "evidence_med_direct.json").write_text(json.dumps(res, indent=1) + "\n")
+
+
 if __name__ == "__main__":
     {"c1": c1, "c2": c2, "c3": c3, "c3c": c3c, "c4": c4, "c4b": c4b, "wsens": wsens, "uq": uq, "tropdiag": tropdiag, "stab": stab, "seeddesc": seeddesc, "rel": rel,
-     "med": med, "medfull": medfull, "mo": mo}[sys.argv[1]](*sys.argv[2:])
+     "med": med, "medfull": medfull, "mo": mo, "meddirect": meddirect}[sys.argv[1]](*sys.argv[2:])
