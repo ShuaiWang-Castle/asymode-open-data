@@ -181,6 +181,20 @@ def attach_rfrail(F: dict, d: int, mode: str) -> dict:
     return G
 
 
+def attach_rfrail_input(F: dict, d: int) -> dict:
+    """RF control (notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md, RF amendment 1): RF's information as plain recovery
+    inputs of the RK arm, constant over the rollout, zero initial weights: log(y0 / m0) of the stock at the origin
+    (m0 as attach_wshape; 1 where the unit had no outage in the 72 h; clipped to [0.01, 1]) and z = log1p(100 b) of the
+    three rings. No frailty structure: the rate cannot fall as the residual is worked down."""
+    G = attach_wshape(F, d, "real")
+    y0, m0 = np.asarray(G["y0"], np.float64), np.asarray(G["m0"], np.float64)
+    with np.errstate(all="ignore"):
+        ratio = np.where(m0 > 0, y0 / np.maximum(m0, y0), 1.0)
+    X = np.c_[np.log(np.clip(ratio, 0.01, 1.0)), np.asarray(G["wz"], np.float64)].astype(np.float32)
+    F = dict(F); F["xr"] = np.concatenate([F["xr"], np.repeat(X[:, None, :], F["xr"].shape[1], 1)], -1); F["xr_extra"] = X.shape[-1]
+    return F
+
+
 def burden_path(F: dict, data: str, d: int, dev: np.ndarray) -> np.ndarray:
     """RKD (notes/SPATIAL_DISSOCIATION_SCOPE_20261210_ZH.md): b_k(t) = b_k(origin - 1) x D_k(t) for rollout hour t, where
     D_k(t) = sum w b_k(origin - 1 + t) / sum w b_k(origin - 1) over the TRAINING units of the same regime and origin-burden
@@ -307,6 +321,7 @@ def main():
     ap.add_argument("--hist", default=None, choices=["real", "perm"], help="pre-frame outage history for arm W+Cin+VH (perm: county-permuted null)")
     ap.add_argument("--onset", default=None, choices=["real", "perm"], help="GRAN: arrival / restoration-step features for the granular-stock arm W+Cin+RK+GS (perm: null)")
     ap.add_argument("--onset-input", default=None, choices=["real", "perm"], help="GRAN control: the same features as plain recovery inputs (zero initial weights)")
+    ap.add_argument("--rfrail-input", action="store_true", help="RF control: log(y0/m0) and the burden rings as plain recovery inputs of the RK arm")
     ap.add_argument("--rfrail", default=None, choices=["real", "perm"], help="RF: frailty features (regional burden) of the residual-frailty arm W+Cin+RK+RF (perm: null)")
     ap.add_argument("--wshape", default=None, choices=["real", "perm", "realc", "permc"],
                     help="WS: shape features (regional burden) of the Weibull-shape arm W+Cin+RK+WS (perm: null); WS2: realc / permc add the county size")
@@ -344,6 +359,10 @@ def main():
         assert a.rfrail and a.arm.endswith("+RF") and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input and not a.wshape, \
             "RF: the +RF arm with --rfrail, real burden, single origin"
         F = attach_rfrail(F, a.origin_shift, a.rfrail)
+    if a.rfrail_input:               # RF control (notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md, RF amendment 1)
+        assert a.arm == "W+Cin+RK" and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input and not a.rfrail \
+            and not a.wshape and not (a.onset or a.onset_input), "RF control: the RK arm with real burden, single origin"
+        F = attach_rfrail_input(F, a.origin_shift)
     if a.phi:
         F = attach_phi(F, PANEL[a.data] + a.phi, a.keep)
     if a.hist:                       # notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md, VH1
@@ -443,6 +462,7 @@ def main():
             extra.update(rfrail_c=float(rf.c.detach()), rfrail_v=rf.v.detach().tolist(),
                          rfrail_theta_median_held=float(np.median(res["theta_frail"])) if "theta_frail" in res else None)
         extra["rfrail"] = a.rfrail
+        extra["rfrail_input"] = a.rfrail_input
         extra["onset"] = a.onset
         extra["onset_input"] = a.onset_input
         extra["origin_shift"] = a.origin_shift
