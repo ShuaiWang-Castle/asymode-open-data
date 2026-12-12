@@ -117,6 +117,7 @@ def attach_burden(F: dict, data: str, d: int, mode: str) -> dict:
 ONSET_SEED = 20261212             # GRAN: the permuted-onset null's permutation over county-events
 WSHAPE_SEED = 20261213            # WS: the permuted null's permutation of the shape features over county-events
 RFRAIL_SEED = 20261214            # RF: the permuted null's permutation of the frailty features over county-events
+DRATE_SEED = 20261215             # DR: the permuted null's joint permutation of (depletion ratio, burden features)
 
 
 def onset_block(F: dict, data: str, d: int, mode: str) -> np.ndarray:
@@ -178,6 +179,22 @@ def attach_rfrail(F: dict, d: int, mode: str) -> dict:
     if mode == "perm":
         z = z[np.random.default_rng(RFRAIL_SEED).permutation(len(z))]
     G = dict(G); del G["wz"]; G["fz"] = z.astype(np.float32)
+    return G
+
+
+def attach_drate(F: dict, d: int, mode: str) -> dict:
+    """DR (notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md): RF's features (z = log1p(100 b) of the three rings, m0 the
+    72-h observed maximum before the origin) plus the depletion ratio fr = y0 / max(m0, y0) at the origin (1 where the
+    unit had no outage in the 72 h). perm: the rows of (fr, z) permuted jointly over county-events (null: a slowing
+    factor with the same distribution, unrelated to the unit); the RK burden, y0 and m0 are never permuted."""
+    G = attach_rfrail(F, d, "real")
+    y0, m0 = np.asarray(G["y0"], np.float64), np.asarray(G["m0"], np.float64)
+    with np.errstate(all="ignore"):
+        fr = np.where(m0 > 0, y0 / np.maximum(m0, y0), 1.0)
+    fr = np.clip(np.nan_to_num(fr, nan=1.0), 1e-6, 1.0); z = np.asarray(G["fz"], np.float64)
+    if mode == "perm":
+        pi = np.random.default_rng(DRATE_SEED).permutation(len(fr)); fr, z = fr[pi], z[pi]
+    G = dict(G); G["fr"] = fr.astype(np.float32); G["fz"] = z.astype(np.float32)
     return G
 
 
@@ -321,6 +338,7 @@ def main():
     ap.add_argument("--hist", default=None, choices=["real", "perm"], help="pre-frame outage history for arm W+Cin+VH (perm: county-permuted null)")
     ap.add_argument("--onset", default=None, choices=["real", "perm"], help="GRAN: arrival / restoration-step features for the granular-stock arm W+Cin+RK+GS (perm: null)")
     ap.add_argument("--onset-input", default=None, choices=["real", "perm"], help="GRAN control: the same features as plain recovery inputs (zero initial weights)")
+    ap.add_argument("--drate", default=None, choices=["real", "perm"], help="DR: depletion ratio and frailty features of the arm W+Cin+RK+DR (perm: joint null)")
     ap.add_argument("--rfrail-input", action="store_true", help="RF control: log(y0/m0) and the burden rings as plain recovery inputs of the RK arm")
     ap.add_argument("--rfrail", default=None, choices=["real", "perm"], help="RF: frailty features (regional burden) of the residual-frailty arm W+Cin+RK+RF (perm: null)")
     ap.add_argument("--wshape", default=None, choices=["real", "perm", "realc", "permc"],
@@ -359,6 +377,10 @@ def main():
         assert a.rfrail and a.arm.endswith("+RF") and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input and not a.wshape, \
             "RF: the +RF arm with --rfrail, real burden, single origin"
         F = attach_rfrail(F, a.origin_shift, a.rfrail)
+    if a.drate or a.arm.endswith("+DR"):    # DR (notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md)
+        assert a.drate and a.arm.endswith("+DR") and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input \
+            and not a.wshape and not a.rfrail and not a.rfrail_input, "DR: the +DR arm with --drate, real burden, single origin"
+        F = attach_drate(F, a.origin_shift, a.drate)
     if a.rfrail_input:               # RF control (notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md, RF amendment 1)
         assert a.arm == "W+Cin+RK" and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input and not a.rfrail \
             and not a.wshape and not (a.onset or a.onset_input), "RF control: the RK arm with real burden, single origin"
@@ -463,6 +485,7 @@ def main():
                          rfrail_theta_median_held=float(np.median(res["theta_frail"])) if "theta_frail" in res else None)
         extra["rfrail"] = a.rfrail
         extra["rfrail_input"] = a.rfrail_input
+        extra["drate"] = a.drate
         extra["onset"] = a.onset
         extra["onset_input"] = a.onset_input
         extra["origin_shift"] = a.origin_shift

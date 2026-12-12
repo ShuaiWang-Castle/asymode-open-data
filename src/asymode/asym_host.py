@@ -171,7 +171,7 @@ def stock_path_weibull(u, r, y0, kl, kb, k, m0):
     return torch.stack(out, 1)
 
 
-def stock_path_frailty(u, r, y0, kl, kb, theta, m0):
+def stock_path_frailty(u, r, y0, kl, kb, theta, m0, progressive=True, ratio=None):
     """Residual frailty (RF, notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md): the outage present at the origin (residual q)
     and the outage that arrives after it (new n) are restored at the capacity path's rate x_s = r_s / ((1 + kl r_s p)(1 + kb)),
     the residual slowed by a gamma-frailty factor g. Under gamma frailty with variance theta, the population hazard of
@@ -179,9 +179,14 @@ def stock_path_frailty(u, r, y0, kl, kb, theta, m0):
     (1 + theta e)^(-1/theta); a residual at y0 / m0 of its 72-h maximum m0 therefore starts at g = (y0 / m0)^theta and, as
     e grows by x_s per hour, g_s = g_{s-1} / (1 + theta x_s g_{s-1}). In hour s (p = q + n):
         q_s = q - x_s g q,   n_s = n - x_s n + u_s (1 - p).
-    theta = 0 gives g = 1 and the capacity path exactly (q + n follows its recursion)."""
+    theta = 0 gives g = 1 and the capacity path exactly (q + n follows its recursion).
+    progressive = False (DR, notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md): g stays at its origin value
+    (y0 / m0)^theta over the rollout, so a stock at its peak (y0 = m0) follows the capacity path exactly. ratio: the
+    depletion ratio given directly (DR's permuted null); default y0 / max(m0, y0)."""
     q, n, out = y0, torch.zeros_like(y0), []
-    ratio = (y0 / torch.maximum(m0, y0).clamp(min=1e-6)).clamp(min=1e-6, max=1.0)
+    if ratio is None:
+        ratio = y0 / torch.maximum(m0, y0).clamp(min=1e-6)
+    ratio = ratio.clamp(min=1e-6, max=1.0)
     g = torch.exp(theta * torch.log(ratio))
     inv = 1.0 / (1.0 + kb)
     tv = inv.dim() == 2
@@ -192,7 +197,8 @@ def stock_path_frailty(u, r, y0, kl, kb, theta, m0):
         a = u[:, s] * (1.0 - p)
         q = (q - x * g * q).clamp(min=0.0)
         n = (n - x * n + a).clamp(min=0.0)
-        g = g / (1.0 + theta * x * g)
+        if progressive:
+            g = g / (1.0 + theta * x * g)
         out.append((q + n).clamp(0.0, 1.0))
     return torch.stack(out, 1)
 
@@ -403,6 +409,7 @@ class AsymODE(nn.Module):
         self.gran = None
         self.wshape = None
         self.rfrail = None
+        self.rfrail_progressive = True
         with torch.no_grad():
             self.damage[-1].bias.fill_(u_bias_init)
             self.smoother.weight.zero_()
@@ -517,12 +524,14 @@ class AsymODE(nn.Module):
         self.wshape = WeibullShape(d_z)
         return self.wshape
 
-    def attach_frailty(self, d_z: int) -> "ResidualFrailty":
-        """RF: gamma-frailty slowing of the residual stock on top of the restoration kernel (theta = 0 at the start)."""
+    def attach_frailty(self, d_z: int, progressive: bool = True) -> "ResidualFrailty":
+        """RF: gamma-frailty slowing of the residual stock on top of the restoration kernel (theta = 0 at the start).
+        progressive = False is DR: the residual's factor stays at its origin value (y0 / m0)^theta."""
         if self.rfrail is not None:
             raise RuntimeError("residual frailty already attached")
         assert self.rest is not None and self.gran is None and self.wshape is None, "attach_restoration first; RF, WS and GS are alternatives"
         self.rfrail = ResidualFrailty(d_z)
+        self.rfrail_progressive = bool(progressive)
         return self.rfrail
 
     def attach_granular(self, d_z: int) -> GranularStock:
@@ -631,7 +640,7 @@ class AsymODE(nn.Module):
                 p = stock_path_weibull(u, r, b["y0"], kl, kb, kshape, b["m0"])
             elif self.rfrail is not None:
                 theta = self.rfrail(b["fz"])
-                p = stock_path_frailty(u, r, b["y0"], kl, kb, theta, b["m0"])
+                p = stock_path_frailty(u, r, b["y0"], kl, kb, theta, b["m0"], progressive=self.rfrail_progressive, ratio=b.get("fr"))
             else:
                 p = stock_path_capacity(u, r, b["y0"], kl, kb)
         else:

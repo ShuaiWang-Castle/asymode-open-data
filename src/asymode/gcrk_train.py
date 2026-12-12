@@ -39,8 +39,9 @@ REST_ARMS = {"W+Cin+RK": dict(local=True, spatial=True), "W+Cin+RKl": dict(local
              "W+Cin+RKs": dict(local=False, spatial=True),        # restoration kernel (RESTORATION_KERNEL_DESIGN), same warm-up
              "W+Cin+RKu": dict(local=True, spatial=True, side="damage"),   # control: the burden as an added damage hazard
              "W+Cin+RK+GS": dict(local=True, spatial=True),      # GRAN: restoration kernel + granular out-stock (F["onset"])
-             "W+Cin+RK+WS": dict(local=True, spatial=True),
-             "W+Cin+RK+RF": dict(local=True, spatial=True)}      # RF: restoration kernel + gamma-frailty slowing of the residual stock (F["fz"], F["m0"])      # WS: restoration kernel + region-shaped Weibull hazard (F["wz"], F["m0"])
+             "W+Cin+RK+WS": dict(local=True, spatial=True),      # WS: restoration kernel + region-shaped Weibull hazard (F["wz"], F["m0"])
+             "W+Cin+RK+RF": dict(local=True, spatial=True),      # RF: restoration kernel + gamma-frailty slowing of the residual stock (F["fz"], F["m0"])
+             "W+Cin+RK+DR": dict(local=True, spatial=True)}      # DR: the residual's slowing fixed at its origin value (F["fz"], F["m0"], F["fr"])
 CR_MICROBATCH = 512  # I20: accumulate the same full-fit objective before one Adam update.
 
 
@@ -180,6 +181,8 @@ def make_batch(F: dict, idx: np.ndarray, st: dict, nodes: bool = False) -> dict:
     if "fz" in F:                    # RF: frailty features (regional burden at the origin, log1p(100 b)) and the 72-h maximum
         b["fz"] = torch.from_numpy(np.ascontiguousarray(F["fz"][idx].astype(np.float32)))
         b["m0"] = torch.from_numpy(np.ascontiguousarray(F["m0"][idx].astype(np.float32)))
+    if "fr" in F:                    # DR: depletion ratio y0 / m0 at the origin (permuted in DR's null)
+        b["fr"] = torch.from_numpy(np.ascontiguousarray(F["fr"][idx].astype(np.float32)))
     if "burden" in F:                # regional outage fractions before the origin, physical units (no standardisation)
         b["burden"] = torch.from_numpy(np.ascontiguousarray(F["burden"][idx].astype(np.float32)))
     if "space" in F:                 # neighbour table of the spatio-temporal GCRK, remapped to the batch's rows
@@ -209,7 +212,8 @@ class Engine:
         assert (arm == "W+Cin+VH") == ("hist" in F), "the history vulnerability arm needs F['hist'] and only it may have it"
         assert arm.endswith("+GS") == ("onset" in F), "the granular-stock arm needs F['onset'] and only it may have it"
         assert arm.endswith("+WS") == ("wz" in F), "the Weibull-shape arm needs F['wz'] / F['m0'] and only it may have them"
-        assert arm.endswith("+RF") == ("fz" in F), "the residual-frailty arm needs F['fz'] / F['m0'] and only it may have them"
+        assert (arm.endswith("+RF") or arm.endswith("+DR")) == ("fz" in F), "the residual-frailty arms need F['fz'] / F['m0'] and only they may have them"
+        assert arm.endswith("+DR") == ("fr" in F), "the depletion-rate arm needs F['fr'] and only it may have it"
         self.arm, self.seed, self.step = arm, int(seed), 0
         self.microbatch_size = CR_MICROBATCH if arm == "CRK+Cin" else None
         self.training_trace = []
@@ -239,8 +243,8 @@ class Engine:
             self.model.attach_granular(F["onset"].shape[-1])
         if arm.endswith("+WS"):
             self.model.attach_weibull(F["wz"].shape[-1])
-        if arm.endswith("+RF"):
-            self.model.attach_frailty(F["fz"].shape[-1])
+        if arm.endswith("+RF") or arm.endswith("+DR"):
+            self.model.attach_frailty(F["fz"].shape[-1], progressive=arm.endswith("+RF"))
         if arm in HAZARD_ARMS:
             self.model.attach_hazard(F["phi"].shape[-1])
             self.model.haz_signed = arm == "W+Cin+Hs"
