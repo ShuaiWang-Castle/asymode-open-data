@@ -1,0 +1,30 @@
+{
+ "design": "notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md (SIM2d)",
+ "rows": 65923,
+ "storms": 12035,
+ "sim_worlds": {
+  "G": 0.5539527691588755,
+  "C": -0.025712413427076086,
+  "M": 0.27547290113171297
+ },
+ "no_controls": {
+  "absorbed_share": 0.3179397333262358,
+  "ci": [
+   0.28279020175672076,
+   0.3598314329777744
+  ],
+  "burden_coef_alone": 0.5192870447056847,
+  "burden_coef_with_J1": 0.35418506019219015,
+  "reading": "closer to the granularity world than the half-half world"
+ },
+ "with_P": {
+  "absorbed_share": 0.31840935717031227,
+  "ci": [
+   0.28125105199490064,
+   0.36317422861534027
+  ],
+  "burden_coef_alone": 0.4226009158453661,
+  "burden_coef_with_J1": 0.28804082989145785,
+  "reading": "closer to the granularity world than the half-half world"
+ }
+}
