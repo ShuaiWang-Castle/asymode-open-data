@@ -19,7 +19,8 @@ Full-batch Adam, 1500 steps, lr 3e-3, L1 over observed lags; deep kernels start 
   python cohort_kernel.py smoke              shapes, 20 steps, 300 storms, both origins (no readings)
   python cohort_kernel.py run <origin> K..   fit kernels -> evidence_cache/hzk66_o<origin>_<kind>.npz
   python cohort_kernel.py gbm12              LightGBM per lag at origin 12 (separate process: never with torch)
-  python cohort_kernel.py analyse            -> results/v1/info_ceiling/cohort_kernel.json
+  python cohort_kernel.py analyse [origin]   -> results/v1/info_ceiling/cohort_kernel.json (one origin: cohort_kernel_o<origin>.json)
+Folds are cached in evidence_cache/hzk66_folds, so a stopped run resumes with the same fits.
 """
 from __future__ import annotations
 
@@ -35,6 +36,7 @@ from restoration_curves import (CACHE_DIR, G, GEOM, HID, K, LAGS, LR, OUT_GBM, O
                                 folds, gbm_lags, prep, setup)
 
 KINDS = {0: ("EXPc", "DSKs", "DSKn", "DSKn_o"), 12: ("EXPc", "DSKs", "DSKn", "DSKn_o", "MLP")}
+ORIGINS_ANALYSE = (0, 12)
 TOPK, PRE, O12, REM_MIN = {0: 8, 12: 16}, 96, 12, 0.10                  # cohorts kept per row, by origin
 LAGS12 = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 60]
 G12 = ["g0_d12", "g1_d12", "g2_d12"]
@@ -43,6 +45,7 @@ OWN12 = ["own_rem_d12", "own_mean_d12"]
 MS = (0.5, 1.0, 2.0, 4.0)
 SERIES = CACHE_DIR / "restoration_series.npz"
 OUT = lambda o, kind, smoke=False: CACHE_DIR / f"hzk66_o{o}_{kind}{'_smoke' if smoke else ''}.npz"  # noqa: E731
+FOLD = lambda o, kind, f, smoke=False: CACHE_DIR / "hzk66_folds" / f"o{o}_{kind}_f{f}{'_smoke' if smoke else ''}.npz"  # noqa: E731
 
 
 def cohorts(series, origin):
@@ -138,7 +141,12 @@ def run(origin, kinds, smoke=False):
     for kind in kinds:
         pred = np.full(Y.shape, np.nan); shp = None; losses = []
         for f, (tr, te) in enumerate(folds(g)):
-            pr, sh, loss = fit(kind, prep(X, tr), age, wa, Y, M, lags, tr, te, SEED + f, 20 if smoke else STEPS)
+            ff = FOLD(origin, kind, f, smoke)                    # per-fold cache: a restarted run resumes (same seed, same fit)
+            if ff.exists():
+                z = np.load(ff); pr, loss = z["pred"], float(z["loss"]); sh = z["shape"] if z["shape"].size else None
+            else:
+                pr, sh, loss = fit(kind, prep(X, tr), age, wa, Y, M, lags, tr, te, SEED + f, 20 if smoke else STEPS)
+                np.savez(ff, pred=pr, shape=(sh if sh is not None else np.zeros(0)), loss=np.array(loss))
             pred[te] = pr; losses.append(loss)
             if sh is not None:
                 shp = np.full((len(D), sh.shape[1]), np.nan) if shp is None else shp; shp[te] = sh
@@ -152,7 +160,12 @@ def gbm12(smoke=False):
     D, g, Y, M, X, lags, age, wa, kept, _ = data(O12, smoke)
     pred = np.full(Y.shape, np.nan)
     for f, (tr, te) in enumerate(folds(g)):
-        pred[te] = gbm_lags(np.nan_to_num(X.astype(float), nan=-9.0), Y, M, tr, te, rounds=20 if smoke else 400)
+        ff = FOLD(O12, "GBM", f, smoke)
+        if ff.exists():
+            pred[te] = np.load(ff)["pred"]
+        else:
+            pred[te] = gbm_lags(np.nan_to_num(X.astype(float), nan=-9.0), Y, M, tr, te, rounds=20 if smoke else 400)
+            np.savez(ff, pred=pred[te])
         print(f"GBM o12 fold {f + 1} done", flush=True)
     np.savez(OUT(O12, "GBM", smoke), pred=pred)
 
@@ -170,7 +183,7 @@ def times(pred, lags, thr):
 def analyse():
     res = {"design": "notes/RESTORATION_KERNEL_TIME_SCOPE_20261212_ZH.md (HZK66)"}
     fmt = lambda v: f"{100 * v[0]:+.2f}% [{100 * v[1]:+.2f}, {100 * v[2]:+.2f}]"  # noqa: E731
-    for origin in (0, O12):
+    for origin in ORIGINS_ANALYSE:
         D, g, Y, M, X, lags, age, wa, kept, _ = data(origin, False)
         pred = {k: np.load(OUT(origin, k))["pred"] for k in KINDS[origin]}
         if origin == 0:
@@ -205,9 +218,12 @@ def analyse():
         print("  Q1", r["Q1_pass"], "| Q2", r["Q2_pass"], "| Q3", r["Q3_reading"])
         print("  DSKn weights by burden class", r["DSKn_weights_median_by_burden_class"], "| DSKs", r["DSKs_weights"])
         print("  T90 errors (h, complete rows)", {k: round(v, 2) for k, v in r["T90_abs_err_h_complete_rows"].items()})
-    res["decision_N1"] = bool(res["origin_0"]["Q1_pass"] and res[f"origin_{O12}"]["Q1_pass"] and res[f"origin_{O12}"]["Q2_pass"])
-    print("register the age-structured AsymODE on N1:", res["decision_N1"])
-    (RES / "cohort_kernel.json").write_text(json.dumps(res, indent=1) + "\n")
+    if f"origin_{O12}" in res:                              # the registered decision: Q2 at +12 h; kernel form by Q1 at +12 h
+        r12 = res[f"origin_{O12}"]
+        res["decision_N1"] = {"register_CKN1": bool(r12["Q2_pass"]), "kernel_context": "realz" if r12["Q1_pass"] else "real"}
+        print("decision:", res["decision_N1"])
+    name = "cohort_kernel.json" if len(ORIGINS_ANALYSE) == 2 else f"cohort_kernel_o{ORIGINS_ANALYSE[0]}.json"
+    (RES / name).write_text(json.dumps(res, indent=1) + "\n")
 
 
 if __name__ == "__main__":
@@ -220,4 +236,5 @@ if __name__ == "__main__":
     elif cmd == "gbm12":
         gbm12(smoke=len(_ARGS) > 1 and _ARGS[1] == "smoke")
     else:
+        ORIGINS_ANALYSE = tuple(int(o) for o in _ARGS[1:]) or (0, O12)
         analyse()
