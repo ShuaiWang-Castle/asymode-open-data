@@ -114,6 +114,36 @@ def attach_burden(F: dict, data: str, d: int, mode: str) -> dict:
     return F
 
 
+ONSET_SEED = 20261212             # GRAN: the permuted-onset null's permutation over county-events
+
+
+def onset_block(F: dict, data: str, d: int, mode: str) -> np.ndarray:
+    """GRAN (notes/GRANULAR_RESTORATION_SCOPE_20261212_ZH.md): outage-arrival and restoration-step features of every
+    county-event at origin shift d (info_ceiling/onset_panel.py, 15-min data in the 72 h before the origin), fixed
+    transforms (counts and hours log1p / 2), missing (no outage in the window) = 0. perm: rows permuted (null)."""
+    z = np.load(ROOT / "data" / "interim" / "panel_v1" / f"onset_{data}.npz")
+    assert np.array_equal(z["fips"], F["fips"]) and np.array_equal(z["system"], F["system"])
+    names = list(z["names"].astype(str)); X = z["X"][:, list(z["origins"]).index(d)].astype(np.float64)
+    for c in ("Ninc5", "rise_h", "Ndec5", "tpk_h"):
+        X[:, names.index(c)] = np.log1p(np.clip(X[:, names.index(c)], 0, None)) / 2.0
+    X = np.nan_to_num(X, nan=0.0)
+    if mode == "perm":
+        X = X[np.random.default_rng(ONSET_SEED).permutation(len(X))]
+    return X.astype(np.float32)
+
+
+def attach_onset(F: dict, data: str, d: int, mode: str) -> dict:
+    F = dict(F); F["onset"] = onset_block(F, data, d, mode)
+    return F
+
+
+def attach_onset_input(F: dict, data: str, d: int, mode: str) -> dict:
+    """GRAN control: the same features as plain recovery inputs (constant over the rollout, zero initial weights)."""
+    X = onset_block(F, data, d, mode)
+    F = dict(F); F["xr"] = np.concatenate([F["xr"], np.repeat(X[:, None, :], F["xr"].shape[1], 1)], -1); F["xr_extra"] = X.shape[-1]
+    return F
+
+
 def burden_path(F: dict, data: str, d: int, dev: np.ndarray) -> np.ndarray:
     """RKD (notes/SPATIAL_DISSOCIATION_SCOPE_20261210_ZH.md): b_k(t) = b_k(origin - 1) x D_k(t) for rollout hour t, where
     D_k(t) = sum w b_k(origin - 1 + t) / sum w b_k(origin - 1) over the TRAINING units of the same regime and origin-burden
@@ -238,6 +268,8 @@ def main():
     ap.add_argument("--burden-input", default=None, choices=["real", "perm"], help="control: the burden as three plain recovery inputs (zero initial weights), no kernel")
     ap.add_argument("--lr-recovery", type=float, default=None, help="control: learning rate of the recovery network (default: the host's 3e-4)")
     ap.add_argument("--hist", default=None, choices=["real", "perm"], help="pre-frame outage history for arm W+Cin+VH (perm: county-permuted null)")
+    ap.add_argument("--onset", default=None, choices=["real", "perm"], help="GRAN: arrival / restoration-step features for the granular-stock arm W+Cin+RK+GS (perm: null)")
+    ap.add_argument("--onset-input", default=None, choices=["real", "perm"], help="GRAN control: the same features as plain recovery inputs (zero initial weights)")
     ap.add_argument("--burden-dyn", action="store_true", help="RKD: with --burden real, the burden evolves along the training units' class curve")
     ap.add_argument("--loss", default="mse", choices=["mse", "l1"], help="training loss; l1 = MED, the conditional median trajectory (notes/MEDIAN_TRAJECTORY_SCOPE_20261211_ZH.md)")
     ap.add_argument("--stack-origins", default=None, help="MO: comma-separated extra origins whose out county-events (stock >= 1%%, observed in the first 48 h) are appended as training rows, e.g. 24,72,96 (with --origin-shift)")
@@ -260,6 +292,10 @@ def main():
         Fb = attach_burden(F, a.data, a.origin_shift, a.burden_input)
         extra = np.log1p(100.0 * Fb["burden"])[:, None, :].repeat(F["xr"].shape[1], 1).astype(np.float32)
         F = dict(F); F["xr"] = np.concatenate([F["xr"], extra], -1); F["xr_extra"] = extra.shape[-1]
+    if a.onset or a.onset_input:     # GRAN (notes/GRANULAR_RESTORATION_SCOPE_20261212_ZH.md)
+        assert not ro and not a.stack_origins and not a.burden_input and not (a.onset and a.onset_input), "GRAN: single origin, one onset mode"
+        assert bool(a.onset) == a.arm.endswith("+GS"), "--onset goes with the granular-stock arm only"
+        F = attach_onset(F, a.data, a.origin_shift, a.onset) if a.onset else attach_onset_input(F, a.data, a.origin_shift, a.onset_input)
     if a.phi:
         F = attach_phi(F, PANEL[a.data] + a.phi, a.keep)
     if a.hist:                       # notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md, VH1
@@ -344,6 +380,13 @@ def main():
         if e.model.rest is not None:
             rk = e.model.rest
             extra = dict(rest_kappa_l=float(rk.L_SCALE * rk.theta_l.detach()), rest_kappa_b=(rk.B_SCALE * rk.theta_b.detach()).tolist(), burden=a.burden)
+        if e.model.gran is not None:
+            gs = e.model.gran
+            rc, rf = gs.rates()
+            extra.update(gran_rho_c=float(rc.detach()), gran_rho_f=float(rf.detach()), gran_a=float(gs.a.detach()), gran_w=gs.w.detach().tolist(),
+                         gran_phi_mean_held=float(np.mean(res["phi"])) if "phi" in res else None)
+        extra["onset"] = a.onset
+        extra["onset_input"] = a.onset_input
         extra["origin_shift"] = a.origin_shift
         extra["burden_dyn"] = bool(a.burden_dyn)
         extra["random_origin"] = ro

@@ -121,6 +121,57 @@ def stock_path_capacity(u, r, y0, kl, kb):
     return torch.stack(out, 1)
 
 
+def stock_path_granular(u, r, y0, kl, kb, phi, rho_c, rho_f):
+    """Granular out-stock (GRAN, notes/GRANULAR_RESTORATION_SCOPE_20261212_ZH.md): the stock is a coarse part c (few large
+    failures) restored at rho_c >= 1 times the host's rate and a fine part f (many small failures) restored at rho_f <= 1
+    times it,
+        g_s = 1 / ((1 + kl r_s p_{s-1}) (1 + kb)),   a_s = u_s (1 - p_{s-1}),
+        c_s = clip(c_{s-1} + (1 - phi) a_s - min(rho_c r_s g_s, 1) c_{s-1}),   f_s = clip(f_{s-1} + phi a_s - rho_f r_s g_s f_{s-1}),
+        p_s = clip(c_s + f_s, 0, 1),   c_{-1} = (1 - phi) y0,   f_{-1} = phi y0.
+    phi [B]; rho_c, rho_f scalars. rho_c = rho_f = 1 gives stock_path_capacity for any phi (checked in the smoke)."""
+    c, f, out = (1.0 - phi) * y0, phi * y0, []
+    inv = 1.0 / (1.0 + kb)
+    tv = inv.dim() == 2
+    for s in range(u.shape[1]):
+        iv = inv[:, s] if tv else inv
+        p = c + f
+        g = r[:, s] * iv / (1.0 + kl * r[:, s] * p)
+        a = u[:, s] * (1.0 - p)
+        c = (c + (1.0 - phi) * a - (rho_c * g).clamp(max=1.0) * c).clamp(0.0, 1.0)
+        f = (f + phi * a - rho_f * g * f).clamp(0.0, 1.0)
+        out.append((c + f).clamp(0.0, 1.0))
+    return torch.stack(out, 1)
+
+
+class GranularStock(nn.Module):
+    """Granular out-stock (GRAN): phi = sigmoid(a + w . z) is the share of the out customers behind fine-grained failures,
+    z the unit's outage-arrival and restoration-step features at the origin (15-min data before it, fixed transforms).
+    The coarse part is restored at rho_c = exp(K_SCALE theta_c) >= 1 times the host's rate, the fine part at
+    rho_f = exp(-K_SCALE theta_f) <= 1 times it (theta >= 0, projected). Both thetas are zero at the start, so the arm
+    equals its host for any phi (paired initialisation); either direction can open first, so phi is not stuck when the
+    host's restoration is on average too slow or too fast."""
+
+    K_SCALE = 3.0
+
+    def __init__(self, d_z: int):
+        super().__init__()
+        self.w = nn.Parameter(torch.zeros(d_z))
+        self.a = nn.Parameter(torch.zeros(()))
+        self.theta_c = nn.Parameter(torch.zeros(()))
+        self.theta_f = nn.Parameter(torch.zeros(()))
+
+    @torch.no_grad()
+    def project_(self) -> None:
+        self.theta_c.clamp_(min=0.0); self.theta_f.clamp_(min=0.0)
+
+    def rates(self):
+        return torch.exp(self.K_SCALE * self.theta_c), torch.exp(-self.K_SCALE * self.theta_f)
+
+    def forward(self, z: torch.Tensor):
+        rho_c, rho_f = self.rates()
+        return torch.sigmoid(self.a + z @ self.w), rho_c, rho_f
+
+
 # ------------------------------------------------------------------------ networks
 def mlp(d_in: int, hidden: int) -> nn.Sequential:
     return nn.Sequential(nn.Linear(d_in, hidden), nn.ReLU(), nn.Linear(hidden, hidden),
@@ -262,6 +313,7 @@ class AsymODE(nn.Module):
         self.haz_signed = False           # True: signed coefficients, a logit shift of the damage rate
         self.dose = None
         self.rest = None
+        self.gran = None
         with torch.no_grad():
             self.damage[-1].bias.fill_(u_bias_init)
             self.smoother.weight.zero_()
@@ -368,6 +420,14 @@ class AsymODE(nn.Module):
         self.rest = RestorationKernel(n_rings, local, spatial, side)
         return self.rest
 
+    def attach_granular(self, d_z: int) -> GranularStock:
+        """Granular out-stock on top of the restoration kernel (GRAN); rho = 1 at the start, so the arm equals its base."""
+        if self.gran is not None:
+            raise RuntimeError("granular stock already attached")
+        assert self.rest is not None, "attach_restoration first: the granular stock opens with the restoration kernel"
+        self.gran = GranularStock(d_z)
+        return self.gran
+
     def expand_recovery_inputs(self, k: int):
         """Append k recovery inputs with zero weights in the first recovery layer (paired initialisation)."""
         old = self.recovery[0]
@@ -458,13 +518,19 @@ class AsymODE(nn.Module):
             if self.rest.side == "damage" and self.rest.spatial:
                 cap = U_CAP + BKG_CAP
                 u = u - (cap - u) * torch.expm1(-self.rest.damage_hazard(b["burden"], u.shape[1]))
-            p = stock_path_capacity(u, r, b["y0"], kl, kb)
+            if self.gran is not None:
+                phi, rho_c, rho_f = self.gran(b["onset"])
+                p = stock_path_granular(u, r, b["y0"], kl, kb, phi, rho_c, rho_f)
+            else:
+                p = stock_path_capacity(u, r, b["y0"], kl, kb)
         else:
             p = stock_path(u.contiguous(), r.contiguous(), b["y0"].contiguous())
         out = dict(P=p, u=u, r=r, gate=gate, background=bkg, conditional=cond,
                    raw_logit=raw, logit=logit, forget=forget)
         if dose_z is not None:
             out["dose_z"] = dose_z
+        if self.gran is not None and self.rest is not None and self.rest.open:
+            out["phi"] = phi
         if self.haz_beta is not None:
             out["hazard"] = lam
         if self.level is not None:
