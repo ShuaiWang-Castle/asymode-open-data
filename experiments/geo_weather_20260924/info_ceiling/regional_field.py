@@ -170,5 +170,34 @@ def main(smoke: bool = False) -> None:
     (RES / "regional_field.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
+def posthoc() -> None:
+    """Post hoc descriptives (not registered): the registered statistic pools pairs, so large storms weigh ~n^2. Here: Pearson
+    correlation over same-storm pairs, a storm-equal-weight version, and the pooled field without the 5 storms with most pairs."""
+    D = pd.read_parquet(ROWS); D = D[D.a24.notna()].reset_index(drop=True); X = build(D)
+    y = D.a24.to_numpy(); g = D.storm.to_numpy(); ci, cbin = X["ci"], X["cbin"]
+    ok = X["diffc"]; si, sj, ss = X["si"][ok], X["sj"][ok], X["ss"][ok]; k = cbin[ci[si], ci[sj]]
+    out = {}
+    for nm, cols in (("e_P", P), ("e_PR", P + G)):
+        e = y - oof(D[cols].to_numpy(), y, g); z = (e - e.mean()) / e.std()
+        diff = correlogram(z, D, X)["all"]["diff"]; res = {}
+        for b, ks in list(zip(NAMES, [[0], [1], [2], [3], [4]])) + [("50-150", [1, 2])]:
+            m = np.isin(k, ks); a, c, st = z[si[m]], z[sj[m]], ss[m]
+            pear = float(np.corrcoef(np.r_[a, c], np.r_[c, a])[0, 1])
+            u, inv, cnt = np.unique(st, return_inverse=True, return_counts=True)
+            per = np.bincount(inv, weights=a * c) / cnt
+            dref = float(np.average(diff[ks], weights=[(k == q).sum() for q in ks]))
+            top = u[np.argsort(cnt)[-5:]]; rest = ~np.isin(st, top)
+            res[b] = dict(pearson=pear, storm_equal_weight_field=float(per.mean() - dref), storms=int(len(u)),
+                          median_pairs_per_storm=float(np.median(cnt)), top5_share_of_pairs=float(np.sort(cnt)[-5:].sum() / cnt.sum()),
+                          field_without_top5=float((a * c)[rest].mean() - dref))
+        out[nm] = res
+        print(nm, " | ".join(f"{b} r={v['pearson']:+.3f} eq={v['storm_equal_weight_field']:+.3f} (storms {v['storms']}, top5 {100 * v['top5_share_of_pairs']:.0f}% of pairs) w/o top5 {v['field_without_top5']:+.3f}"
+                             for b, v in res.items()), flush=True)
+    (RES / "regional_field_posthoc.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
 if __name__ == "__main__":
-    main(smoke=_ARGS[:1] == ["smoke"])
+    if _ARGS[:1] == ["posthoc"]:
+        posthoc()
+    else:
+        main(smoke=_ARGS[:1] == ["smoke"])

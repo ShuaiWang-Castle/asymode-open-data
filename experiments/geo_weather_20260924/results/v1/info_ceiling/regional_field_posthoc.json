@@ -1,0 +1,102 @@
+{
+ "e_P": {
+  "0-50": {
+   "pearson": 0.4663132395318037,
+   "storm_equal_weight_field": 0.47412972944638154,
+   "storms": 1348,
+   "median_pairs_per_storm": 1.0,
+   "top5_share_of_pairs": 0.2105632949727438,
+   "field_without_top5": 1.049626925611247
+  },
+  "50-100": {
+   "pearson": 0.38016345966443327,
+   "storm_equal_weight_field": 0.3402121652865386,
+   "storms": 2018,
+   "median_pairs_per_storm": 2.0,
+   "top5_share_of_pairs": 0.219170091244689,
+   "field_without_top5": 0.9165788880914164
+  },
+  "100-150": {
+   "pearson": 0.31373292495185456,
+   "storm_equal_weight_field": 0.22591770066198846,
+   "storms": 2012,
+   "median_pairs_per_storm": 2.0,
+   "top5_share_of_pairs": 0.23147323086062227,
+   "field_without_top5": 0.7611740800359033
+  },
+  "150-300": {
+   "pearson": 0.22765795744999182,
+   "storm_equal_weight_field": 0.12730622827711852,
+   "storms": 3444,
+   "median_pairs_per_storm": 2.0,
+   "top5_share_of_pairs": 0.24920067679706231,
+   "field_without_top5": 0.5194475280404206
+  },
+  "300-600": {
+   "pearson": 0.1165626047186711,
+   "storm_equal_weight_field": 0.11687028832230946,
+   "storms": 1747,
+   "median_pairs_per_storm": 5.0,
+   "top5_share_of_pairs": 0.2877925295650692,
+   "field_without_top5": 0.27511757490204947
+  },
+  "50-150": {
+   "pearson": 0.3419375860419876,
+   "storm_equal_weight_field": 0.2634213125051735,
+   "storms": 2800,
+   "median_pairs_per_storm": 2.0,
+   "top5_share_of_pairs": 0.22636186066700426,
+   "field_without_top5": 0.8263749472896732
+  }
+ },
+ "e_PR": {
+  "0-50": {
+   "pearson": 0.33548745836706967,
+   "storm_equal_weight_field": 0.4791251831735182,
+   "storms": 1348,
+   "median_pairs_per_storm": 1.0,
+   "top5_share_of_pairs": 0.2105632949727438,
+   "field_without_top5": 0.5896175692752668
+  },
+  "50-100": {
+   "pearson": 0.2299002621035107,
+   "storm_equal_weight_field": 0.299028101520845,
+   "storms": 2018,
+   "median_pairs_per_storm": 2.0,
+   "top5_share_of_pairs": 0.219170091244689,
+   "field_without_top5": 0.40078496473234215
+  },
+  "100-150": {
+   "pearson": 0.17118817213359103,
+   "storm_equal_weight_field": 0.13308290452330135,
+   "storms": 2012,
+   "median_pairs_per_storm": 2.0,
+   "top5_share_of_pairs": 0.23147323086062227,
+   "field_without_top5": 0.289694676266759
+  },
+  "150-300": {
+   "pearson": 0.11440567429649252,
+   "storm_equal_weight_field": 0.01768391133513475,
+   "storms": 3444,
+   "median_pairs_per_storm": 2.0,
+   "top5_share_of_pairs": 0.24920067679706231,
+   "field_without_top5": 0.18202785758390538
+  },
+  "300-600": {
+   "pearson": 0.04396657671931818,
+   "storm_equal_weight_field": 0.02957630324468194,
+   "storms": 1747,
+   "median_pairs_per_storm": 5.0,
+   "top5_share_of_pairs": 0.2877925295650692,
+   "field_without_top5": 0.0780941791812449
+  },
+  "50-150": {
+   "pearson": 0.19623105801679877,
+   "storm_equal_weight_field": 0.18769628489346984,
+   "storms": 2800,
+   "median_pairs_per_storm": 2.0,
+   "top5_share_of_pairs": 0.22636186066700426,
+   "field_without_top5": 0.336318342667574
+  }
+ }
+}
