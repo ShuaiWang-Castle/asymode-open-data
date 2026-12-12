@@ -1,0 +1,40 @@
+{
+ "design": "notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md (DEC0)",
+ "rows": 66166,
+ "q10": {
+  "found": 0.9984886497596953,
+  "median_dt_h": 1.0,
+  "share_before_peak": 0.08757908757908758,
+  "share_0_to_2h_after": 0.7988072533527079,
+  "share_after_6h": 0.017179789907062634,
+  "early_median_reached": 0.6782651484892823,
+  "early_share_reached_ge_80pct": 0.3453162806774974,
+  "share_within_2h": 0.8113250385977658,
+  "dt_quantiles_h": {
+   "0.05": -11.0,
+   "0.25": 1.0,
+   "0.5": 1.0,
+   "0.75": 2.0,
+   "0.95": 4.0
+  },
+  "proxy_ok": false
+ },
+ "q25": {
+  "found": 0.9959646948583865,
+  "median_dt_h": 1.0,
+  "share_before_peak": 0.07458383283509613,
+  "share_0_to_2h_after": 0.7289791954354391,
+  "share_after_6h": 0.037921668007101776,
+  "early_median_reached": 0.6473566943487948,
+  "early_share_reached_ge_80pct": 0.3064089521871821,
+  "share_within_2h": 0.7366424376697673,
+  "dt_quantiles_h": {
+   "0.05": -10.0,
+   "0.25": 1.0,
+   "0.5": 1.0,
+   "0.75": 2.0,
+   "0.95": 6.0
+  },
+  "proxy_ok": false
+ }
+}
