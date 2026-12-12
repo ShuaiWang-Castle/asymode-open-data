@@ -420,6 +420,18 @@ class RestorationKernel(nn.Module):
         self.theta_l = nn.Parameter(torch.zeros(()))
         self.theta_b = nn.Parameter(torch.zeros(n_rings))
         self.open = False
+        self.mod = None
+
+    def attach_context(self, d_z: int, hidden: int = 8) -> nn.Module:
+        """NSCK (notes/NONSTATIONARY_KERNEL_SCOPE_20261212_ZH.md): non-stationary congestion kernel. The ring weights become
+        functions of the receiving county's public context z (R2C: the ring profile changes with county density),
+            kappa_k(z) = B_SCALE theta_k exp(m_k(z)),   m = MLP(z) (d_z -> hidden -> n_rings), output layer zero at the start,
+        so kappa_k(z) = kappa_k (the stationary RK kernel) at step 0 and whenever m = 0; kappa_k(z) >= 0 always."""
+        assert self.mod is None and self.spatial and self.side == "restoration"
+        self.mod = nn.Sequential(nn.Linear(d_z, hidden), nn.Tanh(), nn.Linear(hidden, self.n_rings))
+        with torch.no_grad():
+            self.mod[2].weight.zero_(); self.mod[2].bias.zero_()
+        return self.mod
 
     @torch.no_grad()
     def project_(self) -> None:
@@ -429,10 +441,19 @@ class RestorationKernel(nn.Module):
         if not self.spatial:
             self.theta_b.zero_()
 
-    def forward(self, burden: torch.Tensor | None):
+    def ring_weights(self, kz: torch.Tensor | None):
+        """[B, n_rings] (NSCK, context-modulated) or [n_rings] (stationary) ring weights kappa_k / B_SCALE."""
+        if self.mod is None or kz is None:
+            return self.theta_b
+        return self.theta_b * torch.exp(self.mod(kz).clamp(-3.0, 3.0))
+
+    def forward(self, burden: torch.Tensor | None, kz: torch.Tensor | None = None):
         kl = self.L_SCALE * self.theta_l
         on = self.spatial and burden is not None and self.side == "restoration"
-        kb = self.B_SCALE * (burden @ self.theta_b) if on else torch.zeros(())
+        if not on:
+            return kl, torch.zeros(())
+        w = self.ring_weights(kz)
+        kb = self.B_SCALE * ((burden * w).sum(-1) if w.dim() == 2 else burden @ w)
         return kl, kb
 
     def damage_hazard(self, burden: torch.Tensor, hours: int) -> torch.Tensor:
@@ -695,7 +716,7 @@ class AsymODE(nn.Module):
             u = u - (cap - u) * torch.expm1(-lam_u)
             r = r * torch.exp(-lam_r)
         if self.rest is not None and self.rest.open:
-            kl, kb = self.rest(b.get("burden"))
+            kl, kb = self.rest(b.get("burden"), b.get("kz"))
             if self.rest.side == "damage" and self.rest.spatial:
                 cap = U_CAP + BKG_CAP
                 u = u - (cap - u) * torch.expm1(-self.rest.damage_hazard(b["burden"], u.shape[1]))

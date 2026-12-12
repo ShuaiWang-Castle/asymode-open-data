@@ -120,6 +120,7 @@ RFRAIL_SEED = 20261214            # RF: the permuted null's permutation of the f
 DRATE_SEED = 20261215             # DR: the permuted null's joint permutation of (depletion ratio, burden features)
 FIELD_SEED = 20261217             # RRF: the null's permutation of the neighbour blocks over county-events
 FIELD_M = 32                      # RRF: nearest eligible neighbours per county-event
+KCTX_SEED = 20261220              # NSCK: the null's permutation of the kernel context over county-events
 
 
 def onset_block(F: dict, data: str, d: int, mode: str) -> np.ndarray:
@@ -259,6 +260,23 @@ def attach_field(F: dict, d: int, mode: str) -> dict:
     st = np.log1p(100.0 * np.asarray(F["burden"], np.float64)).astype(np.float32)          # [n, 3] regional state at the origin
     zu = np.concatenate([zu, st], 1); zn = np.concatenate([zn, np.broadcast_to(st[:, None], (n, M, st.shape[1]))], 2)
     G = dict(F); G.update(fD=fD, fy=fy, fw=fw, fm=fm, fzu=zu, fzn=np.ascontiguousarray(zn))
+    return G
+
+
+def attach_kctx(F: dict, mode: str) -> dict:
+    """NSCK (notes/NONSTATIONARY_KERNEL_SCOPE_20261212_ZH.md): standardised public context of the receiving county for the
+    ring weights of the restoration kernel (log customers, log customer density, RUCC, co-op share, log1p utilities,
+    log1p SAIDI; county statics, no outcome). perm: the rows permuted over county-events (null: a ring profile unrelated to
+    the county); the RK burden and everything else are never permuted."""
+    import pandas as pd
+    st = pd.read_parquet(HERE / "data_v1" / "geography" / "county_statics_v1.parquet"); st["fips"] = st.fips.astype(str).str.zfill(5)
+    X = np.column_stack([st.log_cust, st.log_cust_density, st.rucc, st.coop_share, np.log1p(st.n_utilities), np.log1p(st.saidi)]).astype(np.float64)
+    X = (X - np.nanmean(X, 0)) / np.nanstd(X, 0); X = np.nan_to_num(X, nan=0.0)
+    ctx = {f_: X[k] for k, f_ in enumerate(st.fips)}; zero = np.zeros(X.shape[1])
+    kz = np.stack([ctx.get(str(f_).zfill(5), zero) for f_ in F["fips"]]).astype(np.float32)
+    if mode == "perm":
+        kz = kz[np.random.default_rng(KCTX_SEED).permutation(len(kz))]
+    G = dict(F); G["kz"] = kz
     return G
 
 
@@ -420,6 +438,7 @@ def main():
     ap.add_argument("--onset-input", default=None, choices=["real", "perm"], help="GRAN control: the same features as plain recovery inputs (zero initial weights)")
     ap.add_argument("--drate", default=None, choices=["real", "perm"], help="DR: depletion ratio and frailty features of the arm W+Cin+RK+DR (perm: joint null)")
     ap.add_argument("--field", default=None, choices=["real", "perm"], help="RRF: neighbours' restoration progress for the arm W+Cin+RK+FLD (perm: neighbour blocks permuted, null)")
+    ap.add_argument("--kctx", default=None, choices=["real", "perm"], help="NSCK: county context of the ring weights for the arm W+Cin+RK+NS (perm: rows permuted, null)")
     ap.add_argument("--rfrail-input", action="store_true", help="RF control: log(y0/m0) and the burden rings as plain recovery inputs of the RK arm")
     ap.add_argument("--rfrail", default=None, choices=["real", "perm"], help="RF: frailty features (regional burden) of the residual-frailty arm W+Cin+RK+RF (perm: null)")
     ap.add_argument("--wshape", default=None, choices=["real", "perm", "realc", "permc"],
@@ -462,6 +481,11 @@ def main():
         assert a.drate and a.arm.endswith("+DR") and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input \
             and not a.wshape and not a.rfrail and not a.rfrail_input, "DR: the +DR arm with --drate, real burden, single origin"
         F = attach_drate(F, a.origin_shift, a.drate)
+    if a.kctx or a.arm.endswith("+NS"):     # NSCK (notes/NONSTATIONARY_KERNEL_SCOPE_20261212_ZH.md)
+        assert a.kctx and a.arm.endswith("+NS") and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input \
+            and not a.wshape and not a.rfrail and not a.rfrail_input and not a.drate and not a.field and not (a.onset or a.onset_input), \
+            "NSCK: the +NS arm with --kctx, real burden, single origin"
+        F = attach_kctx(F, a.kctx)
     if a.field or a.arm.endswith("+FLD"):   # RRF (notes/NONSTATIONARY_KERNEL_SCOPE_20261212_ZH.md)
         assert a.field and a.arm.endswith("+FLD") and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input \
             and not a.wshape and not a.rfrail and not a.rfrail_input and not a.drate and not (a.onset or a.onset_input), \
@@ -577,6 +601,11 @@ def main():
             extra.update(field_beta=float(fl.beta.detach()), field_ell_km=float(torch.exp(fl.log_ell.detach())), field_s=float(torch.exp(fl.log_s.detach())),
                          field_mean_held_q=[float(np.quantile(res["field_mean"], q)) for q in (.1, .5, .9)] if "field_mean" in res else None)
         extra["field"] = a.field
+        if e.model.rest is not None and e.model.rest.mod is not None:
+            with torch.no_grad():
+                wr = e.model.rest.ring_weights(torch.from_numpy(np.ascontiguousarray(Ff["kz"][held].astype(np.float32)))).numpy() * e.model.rest.B_SCALE
+            extra.update(nsck_kappa_held_q={f"ring{j}": [float(np.quantile(wr[:, j], q)) for q in (.1, .5, .9)] for j in range(wr.shape[1])})
+        extra["kctx"] = a.kctx
         extra["onset"] = a.onset
         extra["onset_input"] = a.onset_input
         extra["origin_shift"] = a.origin_shift

@@ -135,6 +135,11 @@ def screen_eval() -> None:
            "mae_h": {k: {"w": mae(AE[k], ok, W), "u": mae(AE[k], ok, U)} for k in AE},
            "F1_FLDM_vs_RKM": both("FLDM", "RKM"), "vs_host": {a: both(a, "hostM") for a in ("FLDM", "RKM")}}
     f1 = res["F1_FLDM_vs_RKM"]["weighted"]; res["F1_pass"] = bool(f1[0] >= .05 and f1[1] > 0)
+    zb0 = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c00 = int(zb0["col_origin"])
+    heavy = ok & np.concatenate([np.nan_to_num(zb0["rings"][:, c00 + d - 1, 1].astype(float)) >= .05 for d in ORIGINS])
+    res["rows_heavy"] = int(heavy.sum())
+    res["F1b_FLDM_vs_RKM_heavy"] = {"weighted": ci(AE["FLDM"], AE["RKM"], heavy, ctx), "unweighted": ci(AE["FLDM"], AE["RKM"], heavy, ctx_u)}
+    f1b = res["F1b_FLDM_vs_RKM_heavy"]["weighted"]; res["F1b_pass"] = bool(f1b[0] >= .05 and f1b[1] > 0)
     if have_null:
         res["F2_FLDM_vs_FLDpM"] = both("FLDM", "FLDpM"); res["FLDpM_vs_RKM"] = both("FLDpM", "RKM")
         res["F2_pass"] = bool(res["F2_FLDM_vs_FLDpM"]["weighted"][1] > 0)
@@ -165,6 +170,7 @@ def screen_eval() -> None:
     for k, v in res["mae_h"].items():
         print(f"  {k:11s} MAE w {v['w']:5.2f} u {v['u']:5.2f}")
     print(f"  F1 FLDM vs RKM: w {fmt(f1)} u {fmt(res['F1_FLDM_vs_RKM']['unweighted'])} | pass {res['F1_pass']}")
+    print(f"  F1b heavy ({res['rows_heavy']} rows): w {fmt(f1b)} u {fmt(res['F1b_FLDM_vs_RKM_heavy']['unweighted'])} | pass {res['F1b_pass']}")
     if have_null:
         print(f"  F2 FLDM vs FLDpM: w {fmt(res['F2_FLDM_vs_FLDpM']['weighted'])} | pass {res['F2_pass']}")
     for b, v in res["F3"].items():
