@@ -2,6 +2,7 @@
 by the region" on EAGLE-I 2018-2025, sample I (CF-R episodes, peaks outside the panel-D windows). No model training
 beyond the registered LightGBM; no weather.
   python regional_restoration_r2.py   -> results/v1/info_ceiling/regional_restoration_r2.json
+  python regional_restoration_r2.py rows  -> the county-episode table with ids and locations (ROWS, not in git; for R2F)
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ from scipy.ndimage import maximum_filter1d
 _ARGS = sys.argv[1:]
 sys.argv = sys.argv[:1]                # congestion_replication parses sys.argv when imported
 from congestion_replication import HOR, PEAK_W, county_table, haversine, load_span, panel_windows  # noqa: E402
-from congestion_structure import clusters  # noqa: E402
+from congestion_structure import STEPS, clusters  # noqa: E402
 from probe import RES  # noqa: E402
 
 RINGS = [(0.0, 50.0), (50.0, 150.0), (150.0, 300.0)]
@@ -26,9 +27,11 @@ BCLS = [0.0, .005, .02, .05, np.inf]           # 0-150 km burden classes < 0.5, 
 PARAMS = dict(objective="regression", num_leaves=31, min_data_in_leaf=50, learning_rate=0.05, feature_fraction=0.9,
               bagging_seed=0, feature_fraction_seed=0, seed=0, deterministic=True, num_threads=2, verbose=-1)
 ROUNDS, SEED, B = 400, 20261211, 2000
+ROWS = STEPS.parent / "regional_restoration_rows.parquet"                 # not in git
+T_REF = pd.Timestamp("2018-01-01")
 
 
-def main(years: list, smoke: bool = False) -> None:
+def main(years: list, smoke: bool = False, save_rows: bool = False) -> None:
     fips, la, lo, cust = county_table(); C = len(fips); col = {f: j for j, f in enumerate(fips)}
     D = haversine(la, lo, la, lo)
     Ks = [sparse.csr_matrix(((D > a) & (D <= b)).astype(np.float64)) for a, b in RINGS]
@@ -98,11 +101,15 @@ def main(years: list, smoke: bool = False) -> None:
             k = hix[P]; ts = pt[e]
             rows.append(dict(storm=cl_off + int(cl[n_]), year=Y, a24=a24, r24=r24, logpeak=float(np.log(fp)), logcust=float(np.log(cust[c])),
                              hour=int(ts.hour), msin=float(np.sin(2 * np.pi * ts.month / 12)), mcos=float(np.cos(2 * np.pi * ts.month / 12)),
-                             peak=float(fp), b150=float(r150[c, k]),
+                             peak=float(fp), b150=float(r150[c, k]), county=str(fips[c]), lat=float(np.degrees(la[c])),
+                             lon=float(np.degrees(lo[c])), tpk=float((ts - T_REF) / pd.Timedelta(hours=1)),
                              **{f"g{i}": float(np.log1p(100 * rb[i][c, k])) for i in range(len(RINGS))}))
         cl_off += int(cl.max()) + 1 if len(iI) else 0
         print(Y, f"sample I episodes {len(iI)}, rows so far {len(rows)}", flush=True)
         del f, counts, posday, sub
+    if save_rows:                                                        # input table for R2F; no model, no result
+        Dd = pd.DataFrame(rows); Dd.to_parquet(ROWS); print("saved", Dd.shape, "->", ROWS.name)
+        return
     if smoke:                                                            # build check only: no model, no result
         Dd = pd.DataFrame(rows)
         print("smoke:", Dd.shape, "| a24 non-missing", int(Dd.a24.notna().sum()), "| r24 non-missing", int(Dd.r24.notna().sum()),
@@ -163,7 +170,9 @@ def analyse(Dd: pd.DataFrame) -> None:
 
 
 if __name__ == "__main__":
-    if _ARGS[:1] == ["smoke"]:
+    if _ARGS[:1] == ["rows"]:
+        main([int(a) for a in _ARGS[1:]] or list(range(2018, 2026)), save_rows=True)
+    elif _ARGS[:1] == ["smoke"]:
         main([int(a) for a in _ARGS[1:]], smoke=True)
     else:
         main([int(a) for a in _ARGS] or list(range(2018, 2026)))
