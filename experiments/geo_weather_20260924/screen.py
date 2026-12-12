@@ -214,16 +214,18 @@ def _field_tables():
     return _FIELD_CACHE
 
 
-def _gc_km(p):
-    """Great-circle distances (km) among the rows of p = [k, 2] (lat, lon in radians)."""
+def _chord_km(p):
+    """Chordal distances (km) among the rows of p = [k, 2] (lat, lon in radians): Euclidean distance between the points
+    on the sphere in R^3. A Gaussian of the chordal distance is positive definite on the sphere (restriction of an R^3
+    kernel); a Gaussian of the great-circle distance is not in general (Gneiting 2013). Within 300 km they differ < 0.1 km."""
     la, lo = p[:, 0], p[:, 1]
-    h = np.sin((la[:, None] - la[None, :]) / 2) ** 2 + np.cos(la[:, None]) * np.cos(la[None, :]) * np.sin((lo[:, None] - lo[None, :]) / 2) ** 2
-    return 2 * 6371.0 * np.arcsin(np.sqrt(np.clip(h, 0, 1)))
+    xyz = 6371.0 * np.stack([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)], 1)
+    return np.sqrt(np.clip(((xyz[:, None, :] - xyz[None, :, :]) ** 2).sum(-1), 0, None))
 
 
 def attach_field(F: dict, d: int, mode: str) -> dict:
     """RRF (notes/NONSTATIONARY_KERNEL_SCOPE_20261212_ZH.md): for every county-event, the FIELD_M nearest eligible
-    neighbours within 300 km at origin shift d (columns before the origin only): the great-circle distances among the
+    neighbours within 300 km at origin shift d (columns before the origin only): the chordal distances among the
     county and these neighbours fD [M+1, M+1] (county centroids), standardised observation fy, reliability fw, mask fm,
     and the inputs of the kernel's amplitude: the public county context of the county (fzu) and of each neighbour (fzn),
     each joined with the regional state of the neighbourhood, log1p(100 b) of the county's three burden rings at the origin
@@ -244,7 +246,7 @@ def attach_field(F: dict, d: int, mode: str) -> dict:
         if len(k) == 0:
             continue
         k = k[np.argsort(Z["dist_km"][k], kind="stable")[:M]]; L = len(k); nbf = [str(c) for c in cf[Z["nb"][k]]]
-        D = _gc_km(np.stack([T["ll"][own]] + [T["ll"][c] for c in nbf]))
+        D = _chord_km(np.stack([T["ll"][own]] + [T["ll"][c] for c in nbf]))
         dmax = max(dmax, float(np.abs(D[0, 1:] - Z["dist_km"][k]).max()))
         fD[i, :L + 1, :L + 1] = D
         fy[i, :L] = (yraw[k] - T["mu"]) / T["sd"]; fw[i, :L] = wrel[k]; fm[i, :L] = 1.0

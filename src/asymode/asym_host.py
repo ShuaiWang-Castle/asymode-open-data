@@ -225,7 +225,7 @@ class ResidualFrailty(nn.Module):
 class RestorationField(nn.Module):
     """RRF (experiments/geo_weather_20260924/notes/NONSTATIONARY_KERNEL_SCOPE_20261212_ZH.md): a latent event-level
     restoration-speed field eta ~ GP(0, K) over counties with the non-stationary deep kernel
-        K(i, j) = a(z_i) a(z_j) exp(-d_ij^2 / (2 ell^2)),   a(z) = softplus(MLP(z)) > 0,
+        K(i, j) = a(z_i) a(z_j) exp(-d_ij^2 / (2 ell^2)),   a(z) = softplus(MLP(z)) > 0,   d = chordal distance,
     z = public county context joined with the regional state of the neighbourhood (burden rings at the origin): the field's
     amplitude varies with place (R2N F4) and its information with the regional load (R2N-F2), its range does not (N4/N5).
     K is positive definite for every network (a diagonal rescaling of a Gaussian kernel). Each eligible neighbour j (its outage
