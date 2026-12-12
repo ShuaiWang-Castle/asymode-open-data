@@ -213,6 +213,9 @@ def info() -> None:
         print("  origin", nm, v["rows"], "| AF vs A", fmt(v["AF_vs_A"]), "| AFU vs AF", fmt(v["AFU_vs_AF"]))
     print("I1", res["I1"], "I2", res["I2"], "I3", res["I3"], "-> organisational signal at the origin:", res["organisational_signal"])
     (RES / "field_signal_info.json").write_text(json.dumps(res, indent=1) + "\n")
+    from evidence import CACHE
+    for arm in ("A", "AF"):                                  # RRF F3: the direct model given the same field information
+        np.save(CACHE / f"base_GBM_field_{arm}.npy", np.where(ok, pred[arm], np.nan))
 
 
 if __name__ == "__main__":
