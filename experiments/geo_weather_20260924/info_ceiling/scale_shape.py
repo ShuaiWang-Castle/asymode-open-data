@@ -1,6 +1,6 @@
 """Descriptive summary for the scale-shape figure (notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md; visualises R2M and
 SHP, no new test): sample I restoration curves (remaining fraction at 12 lags after the peak) by quintile of the own peak
-share and of the 50-150 km regional burden, in hours and in units of each curve's own T50.
+share, of the county's customers and of the 50-150 km regional burden, in hours and in units of each curve's own T50.
 
     python scale_shape.py     -> results/v1/info_ceiling/scale_shape.json
 """
@@ -39,7 +39,7 @@ def main() -> None:
     norm = interp(Y, TAU[None, :] * t50[:, None]); hours = interp(Y, np.repeat(HOURS[None, :], len(Y), 0))
     res = {"rows": int(len(Y)), "storms": int(len(np.unique(g))), "tau": TAU.tolist(), "hours": HOURS.tolist(), "drivers": {}}
     _, gi = np.unique(g, return_inverse=True); rng = np.random.default_rng(20261212)
-    for key, col in (("own_peak", "logpeak"), ("burden_50_150", "g1_d0")):
+    for key, col in (("own_peak", "logpeak"), ("customers", "logcust"), ("burden_50_150", "g1_d0")):
         x = D[col].to_numpy(float); q = pd.qcut(pd.Series(x).rank(method="first"), 5, labels=False).to_numpy()
         cls = []
         for c in range(5):
