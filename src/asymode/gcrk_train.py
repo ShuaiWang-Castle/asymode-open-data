@@ -39,7 +39,8 @@ REST_ARMS = {"W+Cin+RK": dict(local=True, spatial=True), "W+Cin+RKl": dict(local
              "W+Cin+RKs": dict(local=False, spatial=True),        # restoration kernel (RESTORATION_KERNEL_DESIGN), same warm-up
              "W+Cin+RKu": dict(local=True, spatial=True, side="damage"),   # control: the burden as an added damage hazard
              "W+Cin+RK+GS": dict(local=True, spatial=True),      # GRAN: restoration kernel + granular out-stock (F["onset"])
-             "W+Cin+RK+WS": dict(local=True, spatial=True)}      # WS: restoration kernel + region-shaped Weibull hazard (F["wz"], F["m0"])
+             "W+Cin+RK+WS": dict(local=True, spatial=True),
+             "W+Cin+RK+RF": dict(local=True, spatial=True)}      # RF: restoration kernel + gamma-frailty slowing of the residual stock (F["fz"], F["m0"])      # WS: restoration kernel + region-shaped Weibull hazard (F["wz"], F["m0"])
 CR_MICROBATCH = 512  # I20: accumulate the same full-fit objective before one Adam update.
 
 
@@ -176,6 +177,9 @@ def make_batch(F: dict, idx: np.ndarray, st: dict, nodes: bool = False) -> dict:
     if "wz" in F:                    # WS: shape features (regional burden at the origin, log1p(100 b)) and the 72-h maximum
         b["wz"] = torch.from_numpy(np.ascontiguousarray(F["wz"][idx].astype(np.float32)))
         b["m0"] = torch.from_numpy(np.ascontiguousarray(F["m0"][idx].astype(np.float32)))
+    if "fz" in F:                    # RF: frailty features (regional burden at the origin, log1p(100 b)) and the 72-h maximum
+        b["fz"] = torch.from_numpy(np.ascontiguousarray(F["fz"][idx].astype(np.float32)))
+        b["m0"] = torch.from_numpy(np.ascontiguousarray(F["m0"][idx].astype(np.float32)))
     if "burden" in F:                # regional outage fractions before the origin, physical units (no standardisation)
         b["burden"] = torch.from_numpy(np.ascontiguousarray(F["burden"][idx].astype(np.float32)))
     if "space" in F:                 # neighbour table of the spatio-temporal GCRK, remapped to the batch's rows
@@ -205,6 +209,7 @@ class Engine:
         assert (arm == "W+Cin+VH") == ("hist" in F), "the history vulnerability arm needs F['hist'] and only it may have it"
         assert arm.endswith("+GS") == ("onset" in F), "the granular-stock arm needs F['onset'] and only it may have it"
         assert arm.endswith("+WS") == ("wz" in F), "the Weibull-shape arm needs F['wz'] / F['m0'] and only it may have them"
+        assert arm.endswith("+RF") == ("fz" in F), "the residual-frailty arm needs F['fz'] / F['m0'] and only it may have them"
         self.arm, self.seed, self.step = arm, int(seed), 0
         self.microbatch_size = CR_MICROBATCH if arm == "CRK+Cin" else None
         self.training_trace = []
@@ -234,6 +239,8 @@ class Engine:
             self.model.attach_granular(F["onset"].shape[-1])
         if arm.endswith("+WS"):
             self.model.attach_weibull(F["wz"].shape[-1])
+        if arm.endswith("+RF"):
+            self.model.attach_frailty(F["fz"].shape[-1])
         if arm in HAZARD_ARMS:
             self.model.attach_hazard(F["phi"].shape[-1])
             self.model.haz_signed = arm == "W+Cin+Hs"
@@ -344,6 +351,8 @@ class Engine:
             self.model.rest.project_()
         if self.model.gran is not None:
             self.model.gran.project_()
+        if self.model.rfrail is not None:
+            self.model.rfrail.project_()
         if self.model.haz_beta is not None and not self.model.haz_signed:
             with torch.no_grad():
                 for p in self.model.hazard_params():
@@ -445,6 +454,8 @@ def export(e: Engine, F: dict, idx) -> dict:
         res["phi"] = out["phi"].numpy()
     if "kshape" in out:                  # WS: Weibull shape of the restoration hazard
         res["kshape"] = out["kshape"].numpy()
+    if "theta_frail" in out:             # RF: frailty variance of the residual stock
+        res["theta_frail"] = out["theta_frail"].numpy()
     if e.model.kernel is not None:
         off = e.model(b, exit_open=False)
         res.update(P_closed=off["P"].numpy(), raw_logit_closed=off["raw_logit"].numpy())

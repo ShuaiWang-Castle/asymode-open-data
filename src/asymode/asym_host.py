@@ -171,6 +171,51 @@ def stock_path_weibull(u, r, y0, kl, kb, k, m0):
     return torch.stack(out, 1)
 
 
+def stock_path_frailty(u, r, y0, kl, kb, theta, m0):
+    """Residual frailty (RF, notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md): the outage present at the origin (residual q)
+    and the outage that arrives after it (new n) are restored at the capacity path's rate x_s = r_s / ((1 + kl r_s p)(1 + kb)),
+    the residual slowed by a gamma-frailty factor g. Under gamma frailty with variance theta, the population hazard of
+    customers that have been exposed to cumulative baseline hazard e is h0 / (1 + theta e) and the surviving fraction is
+    (1 + theta e)^(-1/theta); a residual at y0 / m0 of its 72-h maximum m0 therefore starts at g = (y0 / m0)^theta and, as
+    e grows by x_s per hour, g_s = g_{s-1} / (1 + theta x_s g_{s-1}). In hour s (p = q + n):
+        q_s = q - x_s g q,   n_s = n - x_s n + u_s (1 - p).
+    theta = 0 gives g = 1 and the capacity path exactly (q + n follows its recursion)."""
+    q, n, out = y0, torch.zeros_like(y0), []
+    ratio = (y0 / torch.maximum(m0, y0).clamp(min=1e-6)).clamp(min=1e-6, max=1.0)
+    g = torch.exp(theta * torch.log(ratio))
+    inv = 1.0 / (1.0 + kb)
+    tv = inv.dim() == 2
+    for s in range(u.shape[1]):
+        iv = inv[:, s] if tv else inv
+        p = q + n
+        x = r[:, s] * iv / (1.0 + kl * r[:, s] * p)
+        a = u[:, s] * (1.0 - p)
+        q = (q - x * g * q).clamp(min=0.0)
+        n = (n - x * n + a).clamp(min=0.0)
+        g = g / (1.0 + theta * x * g)
+        out.append((q + n).clamp(0.0, 1.0))
+    return torch.stack(out, 1)
+
+
+class ResidualFrailty(nn.Module):
+    """RF: theta_i = F_SCALE (c + v . z_i) >= 0, z_i the regional burden at the origin (log1p(100 b), three rings, >= 0);
+    c, v >= 0 (projected) start at zero, so theta = 0 and the arm equals its host at the start (paired initialisation)."""
+
+    F_SCALE = 2.0
+
+    def __init__(self, d_z: int):
+        super().__init__()
+        self.v = nn.Parameter(torch.zeros(d_z))
+        self.c = nn.Parameter(torch.zeros(()))
+
+    @torch.no_grad()
+    def project_(self) -> None:
+        self.c.clamp_(min=0.0); self.v.clamp_(min=0.0)
+
+    def forward(self, z: torch.Tensor):
+        return self.F_SCALE * (self.c + z @ self.v)
+
+
 class WeibullShape(nn.Module):
     """WS: k_i = exp(clip(a + w . z_i, -2.5, 2.5)), z_i the regional burden at the origin (log1p(100 b), three rings;
     the shape network of SHP's WEI_G). a and w start at zero, so k = 1 and the arm equals its host at the start
@@ -357,6 +402,7 @@ class AsymODE(nn.Module):
         self.rest = None
         self.gran = None
         self.wshape = None
+        self.rfrail = None
         with torch.no_grad():
             self.damage[-1].bias.fill_(u_bias_init)
             self.smoother.weight.zero_()
@@ -471,6 +517,14 @@ class AsymODE(nn.Module):
         self.wshape = WeibullShape(d_z)
         return self.wshape
 
+    def attach_frailty(self, d_z: int) -> "ResidualFrailty":
+        """RF: gamma-frailty slowing of the residual stock on top of the restoration kernel (theta = 0 at the start)."""
+        if self.rfrail is not None:
+            raise RuntimeError("residual frailty already attached")
+        assert self.rest is not None and self.gran is None and self.wshape is None, "attach_restoration first; RF, WS and GS are alternatives"
+        self.rfrail = ResidualFrailty(d_z)
+        return self.rfrail
+
     def attach_granular(self, d_z: int) -> GranularStock:
         """Granular out-stock on top of the restoration kernel (GRAN); rho = 1 at the start, so the arm equals its base."""
         if self.gran is not None:
@@ -575,6 +629,9 @@ class AsymODE(nn.Module):
             elif self.wshape is not None:
                 kshape = self.wshape(b["wz"])
                 p = stock_path_weibull(u, r, b["y0"], kl, kb, kshape, b["m0"])
+            elif self.rfrail is not None:
+                theta = self.rfrail(b["fz"])
+                p = stock_path_frailty(u, r, b["y0"], kl, kb, theta, b["m0"])
             else:
                 p = stock_path_capacity(u, r, b["y0"], kl, kb)
         else:
@@ -587,6 +644,8 @@ class AsymODE(nn.Module):
             out["phi"] = phi
         if self.wshape is not None and self.rest is not None and self.rest.open:
             out["kshape"] = kshape
+        if self.rfrail is not None and self.rest is not None and self.rest.open:
+            out["theta_frail"] = theta
         if self.haz_beta is not None:
             out["hazard"] = lam
         if self.level is not None:

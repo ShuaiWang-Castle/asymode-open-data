@@ -116,6 +116,7 @@ def attach_burden(F: dict, data: str, d: int, mode: str) -> dict:
 
 ONSET_SEED = 20261212             # GRAN: the permuted-onset null's permutation over county-events
 WSHAPE_SEED = 20261213            # WS: the permuted null's permutation of the shape features over county-events
+RFRAIL_SEED = 20261214            # RF: the permuted null's permutation of the frailty features over county-events
 
 
 def onset_block(F: dict, data: str, d: int, mode: str) -> np.ndarray:
@@ -165,6 +166,19 @@ def attach_wshape(F: dict, d: int, mode: str) -> dict:
         z = z[np.random.default_rng(WSHAPE_SEED).permutation(len(z))]
     F = dict(F); F["wz"] = z.astype(np.float32); F["m0"] = m0.astype(np.float32)
     return F
+
+
+def attach_rfrail(F: dict, d: int, mode: str) -> dict:
+    """RF (notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md): frailty features z = log1p(100 b) of the regional burden in the
+    three rings in the hour before the origin (F["burden"], attached first) and the unit's maximum stock m0 in the 72
+    observed hours before the origin (as attach_wshape). perm: the rows of z permuted over county-events (null); the RK
+    burden and m0 are never permuted."""
+    G = attach_wshape(F, d, "real")
+    z = np.asarray(G["wz"], np.float64)
+    if mode == "perm":
+        z = z[np.random.default_rng(RFRAIL_SEED).permutation(len(z))]
+    G = dict(G); del G["wz"]; G["fz"] = z.astype(np.float32)
+    return G
 
 
 def burden_path(F: dict, data: str, d: int, dev: np.ndarray) -> np.ndarray:
@@ -293,6 +307,7 @@ def main():
     ap.add_argument("--hist", default=None, choices=["real", "perm"], help="pre-frame outage history for arm W+Cin+VH (perm: county-permuted null)")
     ap.add_argument("--onset", default=None, choices=["real", "perm"], help="GRAN: arrival / restoration-step features for the granular-stock arm W+Cin+RK+GS (perm: null)")
     ap.add_argument("--onset-input", default=None, choices=["real", "perm"], help="GRAN control: the same features as plain recovery inputs (zero initial weights)")
+    ap.add_argument("--rfrail", default=None, choices=["real", "perm"], help="RF: frailty features (regional burden) of the residual-frailty arm W+Cin+RK+RF (perm: null)")
     ap.add_argument("--wshape", default=None, choices=["real", "perm", "realc", "permc"],
                     help="WS: shape features (regional burden) of the Weibull-shape arm W+Cin+RK+WS (perm: null); WS2: realc / permc add the county size")
     ap.add_argument("--burden-dyn", action="store_true", help="RKD: with --burden real, the burden evolves along the training units' class curve")
@@ -325,6 +340,10 @@ def main():
         assert a.wshape and a.arm.endswith("+WS") and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input, \
             "WS: the +WS arm with --wshape, real burden, single origin"
         F = attach_wshape(F, a.origin_shift, a.wshape)
+    if a.rfrail or a.arm.endswith("+RF"):   # RF (notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md)
+        assert a.rfrail and a.arm.endswith("+RF") and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input and not a.wshape, \
+            "RF: the +RF arm with --rfrail, real burden, single origin"
+        F = attach_rfrail(F, a.origin_shift, a.rfrail)
     if a.phi:
         F = attach_phi(F, PANEL[a.data] + a.phi, a.keep)
     if a.hist:                       # notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md, VH1
@@ -419,6 +438,11 @@ def main():
             extra.update(wshape_a=float(ws.a.detach()), wshape_w=ws.w.detach().tolist(),
                          wshape_k_median_held=float(np.median(res["kshape"])) if "kshape" in res else None)
         extra["wshape"] = a.wshape
+        if e.model.rfrail is not None:
+            rf = e.model.rfrail
+            extra.update(rfrail_c=float(rf.c.detach()), rfrail_v=rf.v.detach().tolist(),
+                         rfrail_theta_median_held=float(np.median(res["theta_frail"])) if "theta_frail" in res else None)
+        extra["rfrail"] = a.rfrail
         extra["onset"] = a.onset
         extra["onset_input"] = a.onset_input
         extra["origin_shift"] = a.origin_shift
