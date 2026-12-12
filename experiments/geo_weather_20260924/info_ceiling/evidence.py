@@ -780,8 +780,12 @@ def medfull() -> None:
     for sd in ("0",) + MED_SEEDS:
         for a in ("hostM", "RKM", "RKpM"):
             T[f"{a}_s{sd}"] = ode(ctx, a, sd)
+    # BinFM is last in the queue and enters only E3b (descriptive); E2 / E4 / E6 can be read before it is done
+    have_binfm = all((RUNS / f"v1r48_binfm_s{sd}" / f"fold{k:02d}" / "DONE.json").exists() for sd in MED_SEEDS for k in range(1, 6))
     for sd in MED_SEEDS:
-        T[f"BinFM_s{sd}"] = binfm(ctx, sd); T[f"RKMoff_s{sd}"] = ode(ctx, "RKM", sd, 0.0)
+        if have_binfm:
+            T[f"BinFM_s{sd}"] = binfm(ctx, sd)
+        T[f"RKMoff_s{sd}"] = ode(ctx, "RKM", sd, 0.0)
     for sd in ("0",) + MED_SEEDS:                    # the MSE arms on the same seeds (R2 on the seed mean, descriptive)
         for a in ("hostF", "RKF"):
             T[f"{a}_s{sd}"] = ode(ctx, a, sd)
@@ -791,8 +795,11 @@ def medfull() -> None:
     res = {"rows": int(ok.sum()), "seeds": list(MED_SEEDS), "mae_h": {k: {"w": mae(v, ok, W), "u": mae(v, ok, U)} for k, v in AE.items()}}
     e2 = {f"s{sd}": {"RKM_vs_hostM": both(f"RKM_s{sd}", f"hostM_s{sd}"), "RKM_vs_RKpM": both(f"RKM_s{sd}", f"RKpM_s{sd}")} for sd in MED_SEEDS}
     res["E2"] = e2; res["E2_pass"] = all(e2[f"s{sd}"][c]["weighted"][1] > 0 for sd in MED_SEEDS for c in ("RKM_vs_hostM", "RKM_vs_RKpM"))
-    e3 = {f"s{sd}": {"RKM_vs_BinFM": both(f"RKM_s{sd}", f"BinFM_s{sd}"), "BinFM_vs_hostM": both(f"BinFM_s{sd}", f"hostM_s{sd}")} for sd in MED_SEEDS}
-    res["E3b"] = e3; res["E3b_pass"] = all(e3[f"s{sd}"]["RKM_vs_BinFM"]["weighted"][1] > 0 for sd in MED_SEEDS)
+    if have_binfm:
+        e3 = {f"s{sd}": {"RKM_vs_BinFM": both(f"RKM_s{sd}", f"BinFM_s{sd}"), "BinFM_vs_hostM": both(f"BinFM_s{sd}", f"hostM_s{sd}")} for sd in MED_SEEDS}
+        res["E3b"] = e3; res["E3b_pass"] = all(e3[f"s{sd}"]["RKM_vs_BinFM"]["weighted"][1] > 0 for sd in MED_SEEDS)
+    else:
+        e3 = None; res["E3b"] = None; res["E3b_pass"] = None
     e4 = {}
     for sd in MED_SEEDS:
         a, b = AE[f"RKM_s{sd}"], AE[f"RKMoff_s{sd}"]
@@ -810,7 +817,8 @@ def medfull() -> None:
     res["E6"] = e6; res["E6_base"] = e6b
     res["E6_pass"] = all(e[f"s{sd}"]["without_top2"]["RKF_vs_RKpF"][1] > 0 for e in (e6, e6b) for sd in MED_SEEDS)
     res["established"] = bool(res["E2_pass"] and res["E4_pass"] and res["E6_pass"])
-    res["value_reading"] = "the kernel's form brings accuracy" if res["E3b_pass"] else "same information: interpretable and counterfactual"
+    res["value_reading"] = ("pending BinFM" if res["E3b_pass"] is None else
+                            "the kernel's form brings accuracy" if res["E3b_pass"] else "same information: interpretable and counterfactual")
     # model sufficiency: RKM vs the burden table, per seed (0-2) and on the seed mean (0-2)
     S3 = ("0",) + MED_SEEDS
     M = {a: np.mean([AE[f"{a}_s{sd}"] for sd in S3], 0) for a in ("hostM", "RKM", "RKpM", "hostF", "RKF")}
@@ -847,7 +855,8 @@ def medfull() -> None:
     for sd in MED_SEEDS:
         print(f"seed {sd}: E2 vs hostM w {fmt(e2[f's{sd}']['RKM_vs_hostM']['weighted'])} u {fmt(e2[f's{sd}']['RKM_vs_hostM']['unweighted'])}; "
               f"vs RKpM w {fmt(e2[f's{sd}']['RKM_vs_RKpM']['weighted'])} u {fmt(e2[f's{sd}']['RKM_vs_RKpM']['unweighted'])}")
-        print(f"   E3b vs BinFM w {fmt(e3[f's{sd}']['RKM_vs_BinFM']['weighted'])}; BinFM vs hostM w {fmt(e3[f's{sd}']['BinFM_vs_hostM']['weighted'])}")
+        if e3 is not None:
+            print(f"   E3b vs BinFM w {fmt(e3[f's{sd}']['RKM_vs_BinFM']['weighted'])}; BinFM vs hostM w {fmt(e3[f's{sd}']['BinFM_vs_hostM']['weighted'])}")
         print("   E4 on vs off by class: " + "; ".join(fmt(v) for v in e4[f"s{sd}"]["on_vs_off"]))
         show(f"   E6 seed {sd} (vs RKpM)", e6[f"s{sd}"]); show(f"   E6 seed {sd} (vs hostM)", e6b[f"s{sd}"])
     show("   E6 seed mean (vs RKpM)", e6["mean"]); show("   E6 seed mean (vs hostM)", e6b["mean"])
@@ -856,7 +865,7 @@ def medfull() -> None:
     print("within-fold seed SD h:", sp)
     print("E2", res["E2_pass"], "E3b", res["E3b_pass"], "E4", res["E4_pass"], "E6", res["E6_pass"], "-> established:", res["established"], "|", res["value_reading"],
           "| R1 replicated:", res["R1_replicated"])
-    report(res, "medfull")
+    report(res, "medfull" if have_binfm else "medfull_noBinFM")
 
 
 def mo(seed: str = "0") -> None:
