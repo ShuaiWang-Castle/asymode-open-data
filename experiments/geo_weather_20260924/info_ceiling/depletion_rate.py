@@ -5,6 +5,7 @@ theta_i = 2 (c + v . z_i) from the burden rings; theta = 0 is RK. Null DRpM: the
 
     python depletion_rate.py smoke    shapes; theta = 0 and stocks at the peak equal RK; static factor; pairing; gradients
     python depletion_rate.py screen   D1-D3 + descriptives on the seed-0 designs DRM / DRpM (after training)
+    python depletion_rate.py full     seeds 1-2 follow-up (E2 / E4 with theta = 0 / E6, E3 vs RFinM), only if D1 and D2 pass
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ DR = {"DRM": ("v1r48_drm_s{}", "real"), "DRpM": ("v1r48_drpm_s{}", "perm")}
 ARM = "W+Cin+RK+DR"
 
 
-def rollout_dr(F0, label, d, n, mode, want_theta=False, v_zero=False):
+def rollout_dr(F0, label, d, n, mode, want_theta=False, v_zero=False, off=False):
     """Held-out rollout at origin d of a DR model trained at +48 h (real RK burden; DR features at origin d)."""
     import screen
     import torch
@@ -33,19 +34,21 @@ def rollout_dr(F0, label, d, n, mode, want_theta=False, v_zero=False):
         ck = torch.load(ROOT / "runs" / "geo_weather_20260924" / label / f"fold{k:02d}" / "final.pt", weights_only=False)
         e = G.Engine(Fe, dev[:64], None, 0, ARM); e.model.load_state_dict(ck["model_state"]); e.stats = ck["stats"]
         e.model.rest.open = True
-        if v_zero:                                  # E4 analogue: the regional part of theta off at inference
+        if v_zero or off:                           # v_zero: regional part of theta off; off: theta = 0 (E4, component off)
             with torch.no_grad():
                 e.model.rfrail.v.zero_()
+                if off:
+                    e.model.rfrail.c.zero_()
         r = G.export(e, Fe, held); P[held] = r["P"].astype(float)
         if "theta_frail" in r:
             th[held] = r["theta_frail"].astype(float)
     return (P, th) if want_theta else P
 
 
-def dr_t90(ctx, name, seed, v_zero=False):
+def dr_t90(ctx, name, seed, v_zero=False, off=False):
     lab, mode = DR[name]; lab = lab.format(seed); F0, n = ctx["F0"], ctx["n"]
-    tag = lab + ("_v0" if v_zero else "")
-    return np.concatenate([t90(ctx, tag, j, lambda d: rollout_dr(F0, lab, d, n, mode, v_zero=v_zero)) for j in range(4)])
+    tag = lab + ("_off" if off else ("_v0" if v_zero else ""))
+    return np.concatenate([t90(ctx, tag, j, lambda d: rollout_dr(F0, lab, d, n, mode, v_zero=v_zero, off=off)) for j in range(4)])
 
 
 # ---------------------------------------------------------------- smoke
@@ -148,5 +151,69 @@ def screen_eval() -> None:
     (RES / "depletion_rate_screen.json").write_text(json.dumps(res, indent=1) + "\n")
 
 
+
+# ---------------------------------------------------------------- follow-up (only if D1 and D2 pass; registered with DR)
+def drfull(*seeds: str) -> None:
+    """Seeds 1-2 of DR (registered 03faa15): E2 (each new seed, DRM vs RKM and vs DRpM), E4 (theta = 0 at inference: the
+    stocks mostly restored at the origin, y0 / m0 < 0.5, must lose on both seeds), E6 (without the two most influential
+    families, vs DRpM and vs RKM); E3 vs the plain-input control RFinM (reported separately). `seeds` defaults to 1 2."""
+    from evidence import consistency, show
+    from frailty import rfin_t90
+    SEEDS = tuple(seeds) or ("1", "2"); X, Xp = "DRM", "DRpM"
+    ctx = setup(); To, SEL = pooled_obs(ctx); W = ctx["W4"]; ctx_u = dict(ctx, W4=np.ones_like(W)); U = np.ones_like(W)
+    dc = np.digitize(depletion(ctx), [.5, .9])
+    T = {}
+    S3 = sorted(set(("0",) + SEEDS))
+    for sd in S3:
+        T[f"RKM_s{sd}"] = ode(ctx, "RKM", sd); T[f"hostM_s{sd}"] = ode(ctx, "hostM", sd)
+        T[f"{X}_s{sd}"] = dr_t90(ctx, X, int(sd)); T[f"{Xp}_s{sd}"] = dr_t90(ctx, Xp, int(sd)); T[f"RFinM_s{sd}"] = rfin_t90(ctx, int(sd))
+    for sd in SEEDS:
+        T[f"{X}off_s{sd}"] = dr_t90(ctx, X, int(sd), off=True)
+    for m in ("GBM_burden", "AFT_burden"):
+        T[m] = np.load(CACHE / f"base_{m}.npy")
+    ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
+    both = lambda a, b: {"weighted": ci(AE[a], AE[b], ok, ctx), "unweighted": ci(AE[a], AE[b], ok, ctx_u)}  # noqa: E731
+    res = {"design": f"notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md (DR follow-up, seeds {list(SEEDS)})", "rows": int(ok.sum()),
+           "mae_h": {k: {"w": mae(v, ok, W), "u": mae(v, ok, U)} for k, v in AE.items()}}
+    e2 = {f"s{sd}": {f"{X}_vs_RKM": both(f"{X}_s{sd}", f"RKM_s{sd}"), f"{X}_vs_{Xp}": both(f"{X}_s{sd}", f"{Xp}_s{sd}"),
+                     f"{X}_vs_hostM": both(f"{X}_s{sd}", f"hostM_s{sd}")} for sd in SEEDS}
+    res["E2"] = e2; res["E2_pass"] = all(e2[f"s{sd}"][c]["weighted"][1] > 0 for sd in SEEDS for c in (f"{X}_vs_RKM", f"{X}_vs_{Xp}"))
+    e4 = {}
+    for sd in SEEDS:
+        a, b = AE[f"{X}_s{sd}"], AE[f"{X}off_s{sd}"]
+        e4[f"s{sd}"] = {"units_by_depletion_class": [int((ok & (dc == c)).sum()) for c in range(3)],
+                        "mae_on_h": [mae(a, ok & (dc == c), W) for c in range(3)], "mae_off_h": [mae(b, ok & (dc == c), W) for c in range(3)],
+                        "on_vs_off": [ci(a, b, ok & (dc == c), ctx) for c in range(3)]}
+    res["E4"] = e4; res["E4_pass"] = all(e4[f"s{sd}"]["on_vs_off"][0][1] > 0 for sd in SEEDS)
+    e6 = {f"s{sd}": consistency(AE[f"{X}_s{sd}"], AE[f"{Xp}_s{sd}"], ok, ctx) for sd in SEEDS}
+    e6b = {f"s{sd}": consistency(AE[f"{X}_s{sd}"], AE[f"RKM_s{sd}"], ok, ctx) for sd in SEEDS}
+    res["E6"] = e6; res["E6_base"] = e6b
+    res["E6_pass"] = all(e[f"s{sd}"]["without_top2"]["RKF_vs_RKpF"][1] > 0 for e in (e6, e6b) for sd in SEEDS)
+    res["established"] = bool(res["E2_pass"] and res["E4_pass"] and res["E6_pass"])
+    res["E3"] = {f"s{sd}": {f"{X}_vs_RFinM": both(f"{X}_s{sd}", f"RFinM_s{sd}"), "RFinM_vs_RKM": both(f"RFinM_s{sd}", f"RKM_s{sd}")} for sd in S3}
+    res["E3_structure"] = all(res["E3"][f"s{sd}"][f"{X}_vs_RFinM"]["weighted"][1] > 0 for sd in SEEDS)
+    for a_ in (X, Xp, "RKM", "hostM", "RFinM"):
+        AE[f"{a_}_mean"] = np.mean([AE[f"{a_}_s{sd}"] for sd in S3], 0)
+    res["seed_mean"] = {"seeds": S3, "mae_h": {a_: {"w": mae(AE[f"{a_}_mean"], ok, W), "u": mae(AE[f"{a_}_mean"], ok, U)} for a_ in (X, Xp, "RKM", "hostM", "RFinM")},
+                        f"{X}_vs_RKM": both(f"{X}_mean", "RKM_mean"), f"{X}_vs_hostM": both(f"{X}_mean", "hostM_mean"), f"{X}_vs_RFinM": both(f"{X}_mean", "RFinM_mean"),
+                        **{f"{X}_vs_{b}": both(f"{X}_mean", b) for b in ("GBM_burden", "AFT_burden")},
+                        "by_depletion": {nm: {f"{X}_vs_{b}": ci(AE[f"{X}_mean"], AE[b], ok & (dc == c), ctx) for b in ("RKM_mean", "GBM_burden", "AFT_burden")}
+                                         for c, nm in enumerate(("y0/m0 < 0.5", "0.5-0.9", ">= 0.9"))}}
+    dn = {sd: [json.loads((ROOT / "runs" / "geo_weather_20260924" / DR[X][0].format(sd) / f"fold{k:02d}" / "DONE.json").read_text()) for k in range(1, 6)] for sd in SEEDS}
+    res["theta"] = {f"s{sd}": {"c_by_fold": [d_["rfrail_c"] for d_ in v], "v_by_fold": [d_["rfrail_v"] for d_ in v],
+                               "theta_median_held_by_fold": [d_["rfrail_theta_median_held"] for d_ in v]} for sd, v in dn.items()}
+    print("rows", res["rows"]); print("MAE h (w/u):", {k: f"{v['w']:.2f}/{v['u']:.2f}" for k, v in res["mae_h"].items()})
+    for sd in SEEDS:
+        print(f"seed {sd}: E2 " + "; ".join(f"{c} w {fmt(v['weighted'])} u {fmt(v['unweighted'])}" for c, v in e2[f"s{sd}"].items()))
+        print("   E4 on vs theta = 0 by depletion class: " + "; ".join(fmt(v) for v in e4[f"s{sd}"]["on_vs_off"]))
+        show(f"   E6 seed {sd} (vs {Xp})", e6[f"s{sd}"]); show(f"   E6 seed {sd} (vs RKM)", e6b[f"s{sd}"])
+    for sd in S3:
+        print(f"E3 seed {sd}: " + "; ".join(f"{c} w {fmt(v['weighted'])}" for c, v in res["E3"][f"s{sd}"].items()))
+    print("seed mean:", json.dumps({k: v for k, v in res["seed_mean"].items() if k != "seeds"})[:1200])
+    print("E2", res["E2_pass"], "E4", res["E4_pass"], "E6", res["E6_pass"], "-> established:", res["established"], "| E3 structure beyond the information:", res["E3_structure"])
+    tag = "" if SEEDS == ("1", "2") else "_codepath_s" + "".join(SEEDS)
+    (RES / f"depletion_rate_full{tag}.json").write_text(json.dumps(res, indent=1) + "\n")
+
+
 if __name__ == "__main__":
-    {"smoke": smoke, "screen": screen_eval}[sys.argv[1]]()
+    {"smoke": smoke, "screen": screen_eval, "full": drfull}[sys.argv[1]](*sys.argv[2:])
