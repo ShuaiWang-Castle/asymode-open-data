@@ -5,6 +5,8 @@ demeaning), coefficients per within-storm SD, storm-cluster bootstrap.
     python shape_within_storm.py          -> results/v1/info_ceiling/shape_within_storm.json
     python shape_within_storm.py robust   SHPW-R: the same test on a per-curve least-squares Weibull shape (all 12 lags)
                                           -> results/v1/info_ceiling/shape_within_storm_robust.json
+    python shape_within_storm.py gran     SHPG: does the arrival shape J1 predict the shape and absorb the burden / size effects
+                                          -> results/v1/info_ceiling/shape_within_storm_gran.json
 """
 from __future__ import annotations
 
@@ -16,7 +18,7 @@ import json  # noqa: E402
 
 import numpy as np  # noqa: E402
 
-from restoration_curves import LAGS, RES, U, curve_times, load  # noqa: E402
+from restoration_curves import LAGS, RES, S, U, curve_times, load  # noqa: E402
 
 X_COLS = ["g1_d0", "g0_d0", "g2_d0", "logpeak", "logcust"]
 B, SEED, MIN_EP = 1000, 20261212, 5
@@ -108,6 +110,45 @@ def robust() -> None:
     (RES / "shape_within_storm_robust.json").write_text(json.dumps(res, indent=1) + "\n")
 
 
+def gran() -> None:
+    D, Y, t50, t90 = sample()
+    S_EP = [c for c in S if c != "J1_cty"]                      # this episode's arrival block (not the county's mean)
+    keep = np.isfinite(D[S_EP].to_numpy(float)).all(1)
+    D, Y, t50, t90 = D[keep].reset_index(drop=True), Y[keep], t50[keep], t90[keep]
+    cnt = D.groupby("storm").storm.transform("size").to_numpy() >= 2  # a storm needs two rows for within-storm variation
+    D, Y, t50, t90 = D[cnt].reset_index(drop=True), Y[cnt], t50[cnt], t90[cnt]
+    g = D.storm.to_numpy(); X1 = D[X_COLS].to_numpy(float)
+    k, _ = weibull_ls(Y)
+    i0, i1, isz = X_COLS.index("g0_d0"), X_COLS.index("g1_d0"), X_COLS.index("logcust")
+    res = {"design": "notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md (SHPG)", "rows": int(len(D)), "storms": int(len(np.unique(g))),
+           "arrival_block": S_EP}
+    for yname, y in (("log_k", np.log(k)), ("log_T90_over_T50", np.log(t90 / t50))):
+        e1, d1 = fe_ols(y, X1, g)
+        out = {"model1": summarize(e1, d1)}
+        for tag, cols in (("J1", ["J1"]), ("block", S_EP)):
+            X2 = np.c_[X1, D[cols].to_numpy(float)]
+            e2, d2 = fe_ols(y, X2, g)
+            bg1, bg2 = e1[i0] + e1[i1], e2[i0] + e2[i1]; dg1, dg2 = d1[:, i0] + d1[:, i1], d2[:, i0] + d2[:, i1]
+            ab_g = 1 - bg2 / bg1; ab_g_d = 1 - dg2 / dg1
+            ab_s = 1 - e2[isz] / e1[isz]; ab_s_d = 1 - d2[:, isz] / d1[:, isz]
+            o = {"coef": {c: [float(e2[i]), float(np.quantile(d2[:, i], .025)), float(np.quantile(d2[:, i], .975))] for i, c in enumerate(X_COLS + cols)},
+                 "absorb_burden": [float(ab_g), float(np.quantile(ab_g_d, .025)), float(np.quantile(ab_g_d, .975))],
+                 "absorb_size": [float(ab_s), float(np.quantile(ab_s_d, .025)), float(np.quantile(ab_s_d, .975))]}
+            out[tag] = o
+        res[yname] = out
+    r = res["log_k"]
+    sgn = 1.0                                                     # log k: J1 > 0 means more of the outage in one jump -> larger k
+    res["Ga_pass"] = bool(r["J1"]["coef"]["J1"][1] * sgn > 0); res["Gb_pass"] = bool(r["J1"]["absorb_burden"][1] > 0)
+    print("rows", res["rows"], "storms", res["storms"])
+    for yname in ("log_k", "log_T90_over_T50"):
+        o = res[yname]
+        print(yname, "| J1 coef", [round(v, 3) for v in o["J1"]["coef"]["J1"]], "| absorb burden", [round(v, 3) for v in o["J1"]["absorb_burden"]],
+              "size", [round(v, 3) for v in o["J1"]["absorb_size"]], "|| block: absorb burden", [round(v, 3) for v in o["block"]["absorb_burden"]],
+              "size", [round(v, 3) for v in o["block"]["absorb_size"]])
+    print("G-a:", res["Ga_pass"], "| G-b:", res["Gb_pass"])
+    (RES / "shape_within_storm_gran.json").write_text(json.dumps(res, indent=1) + "\n")
+
+
 def main() -> None:
     D, _, t50, t90 = sample()
     g = D.storm.to_numpy(); X = D[X_COLS].to_numpy(float)
@@ -142,4 +183,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    robust() if _ARGS[:1] == ["robust"] else main()
+    {"robust": robust, "gran": gran}.get(_ARGS[0] if _ARGS else "", main)()
