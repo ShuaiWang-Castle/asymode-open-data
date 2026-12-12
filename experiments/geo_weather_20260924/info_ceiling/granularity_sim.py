@@ -9,6 +9,9 @@ largest failure first (or in random order). The utility's outage map is refreshe
         C  the burden lowers the repair rate, the number of failures does not depend on it        (congestion)
         M  both, half of the log-T50 effect each
   python granularity_sim.py   -> results/v1/info_ceiling/granularity_sim.json
+  SIM2d the same absorption metric on sample I (log T50 on the burden log1p(100 b150), then adding J1 and J1^2; with and
+        without the own-size/calendar controls P), storm-cluster bootstrap; compared with the three synthetic worlds
+  python granularity_sim.py data   -> results/v1/info_ceiling/granularity_sim_data.json
 """
 from __future__ import annotations
 
@@ -94,5 +97,40 @@ def main() -> None:
     (RES / "granularity_sim.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
+def data_analogue(B=2000) -> None:
+    import sys
+    import pandas as pd
+    from probe import ROOT
+    geom = ROOT / "runs" / "geo_weather_20260924" / "info_ceiling_20260930" / "evidence_cache" / "regional_geometry_rows.parquet"
+    D = pd.read_parquet(geom)
+    D = D[D.logT50.notna() & D.J1.notna()].reset_index(drop=True)
+    b = np.log1p(100 * D.b150.to_numpy(float)); J = D.J1.to_numpy(float); L = D.logT50.to_numpy(float)
+    P = D[["logpeak", "logcust", "hour", "msin", "mcos", "year"]].to_numpy(float)
+    _, gi = np.unique(D.storm.to_numpy(), return_inverse=True); NG = gi.max() + 1
+    sim = json.loads((RES / "granularity_sim.json").read_text())["SIM2"]
+    out = {"design": "notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md (SIM2d)", "rows": int(len(D)), "storms": int(NG),
+           "sim_worlds": {k: v["absorbed_share"] for k, v in sim.items()}}
+    rng = np.random.default_rng(SEED + 7)
+    W = [np.bincount(rng.integers(0, NG, NG), minlength=NG).astype(float) for _ in range(B)]
+    for name, ctrl in (("no_controls", np.empty((len(D), 0))), ("with_P", P)):
+        X1 = np.c_[np.ones(len(D)), b, ctrl]; X2 = np.c_[X1, J, J ** 2]
+        def grams(X):
+            G = np.zeros((NG, X.shape[1], X.shape[1])); h = np.zeros((NG, X.shape[1]))
+            np.add.at(G, gi, X[:, :, None] * X[:, None, :]); np.add.at(h, gi, X * L[:, None])
+            return G, h
+        G1, h1 = grams(X1); G2, h2 = grams(X2)
+        coef = lambda G, h, w: np.linalg.solve(np.einsum("g,gij->ij", w, G), w @ h)[1]  # noqa: E731
+        one = np.ones(NG); c1, c2 = coef(G1, h1, one), coef(G2, h2, one)
+        bs = [1 - coef(G2, h2, w) / coef(G1, h1, w) for w in W]
+        out[name] = {"absorbed_share": float(1 - c2 / c1), "ci": [float(np.quantile(bs, .025)), float(np.quantile(bs, .975))],
+                     "burden_coef_alone": float(c1), "burden_coef_with_J1": float(c2)}
+        lo, hi = out[name]["ci"]; m = out["sim_worlds"]["M"]
+        out[name]["reading"] = "closer to the granularity world than the half-half world" if lo > m else (
+            "not granularity-dominant" if hi < m else "between")
+    print(json.dumps(out, indent=1)); sys.stdout.flush()
+    (RES / "granularity_sim_data.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+    data_analogue() if sys.argv[1:2] == ["data"] else main()
