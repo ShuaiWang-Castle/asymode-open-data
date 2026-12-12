@@ -238,7 +238,7 @@ def analyse(D: pd.DataFrame) -> None:
                  "within_r2_burden": float(r2(idx_nb)), "within_r2_burden_edge": float(r2(idx_all)), "T50_hours_per_km": slope,
                  "front_like": bool(np.quantile(bs, .025) > 0)}
     # M5 onset jump share vs restoration step structure, within county (ranks residualised on log peak, log customers, county)
-    ok = D.J1.notna() & D.big50.notna() & D.tail.notna()
+    ok = D.J1.notna() & D.big50.notna() & D["tail"].notna()
     S = D[ok]; Z = S[["logpeak", "logcust"]].to_numpy(); cty = S.county.to_numpy()
     def res(v):
         r = pd.Series(pd.Series(v).rank().to_numpy()); r = (r - r.groupby(cty).transform("mean")).to_numpy()
@@ -246,7 +246,7 @@ def analyse(D: pd.DataFrame) -> None:
         return r - Zc @ np.linalg.lstsq(Zc, r, rcond=None)[0]
     rj = res(S.J1.to_numpy())
     out["M5"] = {"rows": int(len(S)), "J1_vs_big50": float(np.corrcoef(rj, res(S.big50.to_numpy()))[0, 1]),
-                 "J1_vs_tail": float(np.corrcoef(rj, res(S.tail.to_numpy()))[0, 1]),
+                 "J1_vs_tail": float(np.corrcoef(rj, res(S["tail"].to_numpy()))[0, 1]),
                  "J1_vs_logT50": float(np.corrcoef(rj, res(S.logT50.to_numpy()))[0, 1])}
     (RES / "regional_geometry.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps({k: v for k, v in out.items() if k != "M3"}, indent=1))
@@ -259,5 +259,7 @@ if __name__ == "__main__":
         D = build([int(a) for a in _ARGS[1:]] or [2018], smoke=True)
         print("smoke:", D.shape, "| C0>0", int(D.C0.notna().sum()), "| N50 observed", int(D.N50.notna().sum()), "| J1", int(D.J1.notna().sum()),
               "| d_edge", int(D.d_edge.notna().sum()), "| upd24 >= 0.5:", int((D.upd24 >= .5).sum()))
+    elif _ARGS[:1] == ["analyse"]:                                      # re-run the analysis on the saved descriptor table
+        analyse(pd.read_parquet(GEOM))
     else:
         analyse(build(list(range(2018, 2026))))
