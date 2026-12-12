@@ -138,7 +138,7 @@ def screen_eval() -> None:
     from scipy.stats import spearmanr
     b48 = np.nan_to_num(zb["rings"][:, c0 + 48 - 1, 1].astype(float)); c48 = np.digitize(b48, [.005, .05])
     dn = {nm: [json.loads((ROOT / "runs" / "geo_weather_20260924" / WS[nm][0].format(0) / f"fold{k:02d}" / "DONE.json").read_text()) for k in range(1, 6)]
-          for nm in WS}
+          for nm in ("WSM", "WSpM")}                   # (WS2's runs are read by screen2_eval)
     res["shape"] = {nm: {"a_by_fold": [d_["wshape_a"] for d_ in v], "w_by_fold": [d_["wshape_w"] for d_ in v],
                          "kappa_l_by_fold": [d_["rest_kappa_l"] for d_ in v], "kappa_b_by_fold": [d_["rest_kappa_b"] for d_ in v],
                          "k_median_held_by_fold": [d_["wshape_k_median_held"] for d_ in v]}
