@@ -994,7 +994,7 @@ R2G 的到来形状结果会不会由这些伪影造成？
   - 把 J1 换成整个到来块（J1、J3、Ninc5、rise_h、rise_cens、start_frac）时的两个吸收比例；
   - y 换成 log(T90/T50) 时的同一组数。
 
-### SHPG 结果（登记提交 04:38，上面标题写的 04:42 是估计值；结果 04:41；`info_ceiling/shape_within_storm.py gran` → `results/v1/info_ceiling/shape_within_storm_gran.json`）
+### SHPG 结果（登记提交 04:38，上面标题写的 04:42 是估计值；结果提交 04:39；`info_ceiling/shape_within_storm.py gran` → `results/v1/info_ceiling/shape_within_storm_gran.json`）
 
 49,040 条曲线（J1 有定义，所在风暴至少 2 行），1,268 个风暴聚类。
 
