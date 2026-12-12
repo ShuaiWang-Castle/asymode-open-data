@@ -6,6 +6,7 @@ different storms at the same county distance), split by pair class:
 A paired storm bootstrap gives the class difference.
   python regional_field_org.py smoke   (matching rate and pair counts only, no correlation)
   python regional_field_org.py         -> results/v1/info_ceiling/regional_field_org.json
+  python regional_field_org.py eventscale -> results/v1/info_ceiling/regional_field_eventscale.json (amendment 1, N5)
 """
 from __future__ import annotations
 
@@ -220,5 +221,50 @@ def main(smoke: bool = False) -> None:
     (RES / "regional_field_org.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
+SIZES = (("2-30", 2, 30), ("31-100", 31, 100), ("101-300", 101, 300), ("301+", 301, 10 ** 9))
+
+
+def eventscale() -> None:
+    """R2N amendment 1 (N5): does the range of the field grow with the size of the event? Same correlogram, same residuals;
+    same-storm pairs split by the storm's number of county-episodes. Range statistic per class: q = field(100-150) / field(0-50)
+    (e_P), so the per-class residual variance cancels. Storm bootstrap within class; the different-storm reference is the
+    pooled one of R2F (static similarity does not depend on the storm's size)."""
+    from regional_field import NAMES, correlogram
+    D = pd.read_parquet(ROWS); D = D[D.a24.notna()].reset_index(drop=True); X = build(D)
+    y = D.a24.to_numpy(); g = D.storm.to_numpy(); ci, cbin = X["ci"], X["cbin"]
+    nst = D.groupby("storm").size()
+    ok = X["diffc"]; si, sj, ss = X["si"][ok], X["sj"][ok], X["ss"][ok]; k = cbin[ci[si], ci[sj]]; ns = nst.reindex(ss).to_numpy()
+    rng = np.random.default_rng(SEED + 13); out = {"design": "notes/NONSTATIONARY_KERNEL_SCOPE_20261212_ZH.md (R2N amendment 1, N5)", "rows": int(len(D))}
+    for nm, cols in (("e_P", P), ("e_PR", P + G)):
+        e = y - oof(D[cols].to_numpy(), y, g); z = (e - e.mean()) / e.std()
+        dref = correlogram(z, D, X)["all"]["diff"]
+        res, boots = {}, {}
+        for lab, lo, hi in SIZES:
+            m = (ns >= lo) & (ns <= hi); st = ss[m]; kk = k[m]; pr = (z[si[m]] * z[sj[m]])
+            u, inv = np.unique(st, return_inverse=True); NS = len(u)
+            Ssum = np.zeros((NS, len(NAMES))); Scnt = np.zeros((NS, len(NAMES)))
+            np.add.at(Ssum, (inv, kk), pr); np.add.at(Scnt, (inv, kk), 1.0)
+            W = np.stack([np.bincount(rng.integers(0, NS, NS), minlength=NS) for _ in range(B)]).astype(float)
+            f = Ssum.sum(0) / np.maximum(Scnt.sum(0), 1) - dref[:len(NAMES)]
+            fb = (W @ Ssum) / np.maximum(W @ Scnt, 1) - dref[None, :len(NAMES)]
+            q, qb = f[2] / f[0], fb[:, 2] / fb[:, 0]
+            boots[lab] = qb
+            res[lab] = dict(storms=int(NS), pairs=Scnt.sum(0).astype(int).tolist(), field={b: float(v) for b, v in zip(NAMES, f)},
+                            q_100_150_over_0_50=float(q), q_ci=[float(np.quantile(qb, .025)), float(np.quantile(qb, .975))],
+                            q_150_300_over_0_50=float(f[3] / f[0]))
+            print(nm, lab, f"storms {NS} | field", " ".join(f"{b} {v:+.3f}" for b, v in zip(NAMES, f)), f"| q {q:.2f} [{np.quantile(qb, .025):.2f}, {np.quantile(qb, .975):.2f}]", flush=True)
+        d = boots["301+"] - boots["2-30"]
+        res["q_301+_minus_2-30"] = dict(diff=float(res["301+"]["q_100_150_over_0_50"] - res["2-30"]["q_100_150_over_0_50"]),
+                                         ci=[float(np.quantile(d, .025)), float(np.quantile(d, .975))])
+        out[nm] = res
+    r = out["e_P"]; qs, ql = r["2-30"]["q_100_150_over_0_50"], r["301+"]["q_100_150_over_0_50"]
+    out["N5_event_dependent_range"] = bool(r["q_301+_minus_2-30"]["ci"][0] > 0 and qs > 0 and ql >= 1.5 * qs)
+    print("N5 event-dependent range:", out["N5_event_dependent_range"], "| q small", round(qs, 2), "q largest", round(ql, 2), r["q_301+_minus_2-30"])
+    (RES / "regional_field_eventscale.json").write_text(json.dumps(out, indent=1) + "\n")
+
+
 if __name__ == "__main__":
-    main(smoke=_ARGS[:1] == ["smoke"])
+    if _ARGS[:1] == ["eventscale"]:
+        eventscale()
+    else:
+        main(smoke=_ARGS[:1] == ["smoke"])
