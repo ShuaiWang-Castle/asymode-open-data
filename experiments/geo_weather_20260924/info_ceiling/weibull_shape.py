@@ -20,7 +20,8 @@ from probe import folds
 
 # LightGBM is never imported here (torch and LightGBM in one process crash on this machine); the tuned direct models'
 # predictions are read from the cache written by baselines.py
-WS = {"WSM": ("v1r48_wsm_s{}", "real"), "WSpM": ("v1r48_wspm_s{}", "perm")}
+WS = {"WSM": ("v1r48_wsm_s{}", "real"), "WSpM": ("v1r48_wspm_s{}", "perm"),
+      "WS2M": ("v1r48_ws2m_s{}", "realc"), "WS2pM": ("v1r48_ws2pm_s{}", "permc")}     # WS2: + county size in the shape
 ARM = "W+Cin+RK+WS"
 
 
@@ -156,5 +157,78 @@ def screen_eval() -> None:
     (RES / "weibull_shape_screen.json").write_text(json.dumps(res, indent=1) + "\n")
 
 
+# ---------------------------------------------------------------- WS2 (county size in the shape)
+def smoke2() -> None:
+    import screen
+    import torch
+    from asymode import gcrk_train as G
+    torch.set_num_threads(2)
+    F = screen.attach_burden(screen.shift_origin(screen.load("v1D"), 48), "v1D", 48, "real")
+    Fw, Fc, Fp = screen.attach_wshape(F, 48, "real"), screen.attach_wshape(F, 48, "realc"), screen.attach_wshape(F, 48, "permc")
+    print("wz real", Fw["wz"].shape, "| realc", Fc["wz"].shape, "| first 3 columns equal:", bool(np.array_equal(Fc["wz"][:, :3], Fw["wz"])),
+          "| size column mean / sd", round(float(Fc["wz"][:, 3].mean()), 4), round(float(Fc["wz"][:, 3].std()), 4))
+    print("permc: rows permuted together:", bool(np.allclose(np.sort(Fp["wz"].view([("", Fp["wz"].dtype)] * 4), 0).view(Fp["wz"].dtype).reshape(-1, 4),
+                                                             np.sort(Fc["wz"].view([("", Fc["wz"].dtype)] * 4), 0).view(Fc["wz"].dtype).reshape(-1, 4))),
+          "| differs:", bool((Fp["wz"] != Fc["wz"]).any()), "| m0 unchanged:", bool(np.array_equal(Fp["m0"], Fc["m0"])))
+    rk_perm = screen.attach_wshape(F, 48, "perm")
+    print("perm (WS) unchanged by the new modes:", bool(np.array_equal(rk_perm["wz"], Fw["wz"][np.random.default_rng(screen.WSHAPE_SEED).permutation(len(F["y0"]))])))
+    dev = np.array(json.loads((ROOT / "experiments" / "geo_weather_20260924" / "splits_v1D.json").read_text())["event"]["1"]["dev"])
+    G.LOSS = "l1"
+    e_rk = G.Engine(F, dev[:256], None, 0, "W+Cin+RK"); e_c = G.Engine(Fc, dev[:256], None, 0, ARM)
+    e_rk.model.rest.open = True; e_c.model.rest.open = True
+    a_, b_ = G.export(e_rk, F, dev[:256])["P"], G.export(e_c, Fc, dev[:256])["P"]
+    print(f"WS2 vs RK at initialisation (same seed), max abs diff {float(np.nanmax(np.abs(a_ - b_))):.2e} | w size", tuple(e_c.model.wshape.w.shape))
+    e = G.Engine(Fc, dev[:512], dev[512:640], 0, ARM); e.step = G.DOSE_WARMUP
+    for _ in range(5):
+        loss = e.train_step()
+    e.model.rest.open = True; e.model.train(); e.model.zero_grad(set_to_none=True)
+    o = e.model(e.fit); G.trajectory_l1(o["P"], e.fit["y"], e.fit["m"]).backward()
+    print("gradients: a", float(e.model.wshape.a.grad), "| w", e.model.wshape.w.grad.tolist(), "| loss finite", bool(np.isfinite(loss)))
+
+
+def screen2_eval() -> None:
+    """WS2 readings V1-V3 (notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md) on seed 0, after its 10 folds."""
+    ctx = setup(); To, SEL = pooled_obs(ctx); W = ctx["W4"]; ctx_u = dict(ctx, W4=np.ones_like(W)); U = np.ones_like(W)
+    T = {"RKM": ode(ctx, "RKM", "0"), "hostM": ode(ctx, "hostM", "0")}
+    for nm in ("WSM", "WSpM", "WS2M", "WS2pM"):
+        T[nm] = ws_t90(ctx, nm, 0)
+    for m in ("GBM_burden", "AFT_burden"):
+        T[m] = np.load(CACHE / f"base_{m}.npy")
+    ok = SEL & np.all([~np.isnan(v) for v in T.values()], 0); AE = {k: np.abs(v - To) for k, v in T.items()}
+    both = lambda a, b: {"weighted": ci(AE[a], AE[b], ok, ctx), "unweighted": ci(AE[a], AE[b], ok, ctx_u)}  # noqa: E731
+    lab = lambda v: "model more accurate" if v[1] > 0 else ("direct model more accurate" if v[2] < 0 else "tie")  # noqa: E731
+    res = {"design": "notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md (WS2, V1-V3, seed 0)", "rows": int(ok.sum()),
+           "mae_h": {k: {"w": mae(AE[k], ok, W), "u": mae(AE[k], ok, U)} for k in AE},
+           "V1_WS2M_vs_WSM": both("WS2M", "WSM"), "V2_WS2M_vs_WS2pM": both("WS2M", "WS2pM"), "V3_WS2M_vs_RKM": both("WS2M", "RKM"),
+           "WS2M_vs_hostM": both("WS2M", "hostM"),
+           "vs_direct": {b: {**both("WS2M", b), "reading": lab(ci(AE["WS2M"], AE[b], ok, ctx))} for b in ("GBM_burden", "AFT_burden")}}
+    v1, v2, v3 = (res[k]["weighted"] for k in ("V1_WS2M_vs_WSM", "V2_WS2M_vs_WS2pM", "V3_WS2M_vs_RKM"))
+    res["V1_pass"], res["V2_pass"], res["V3_pass"] = bool(v1[1] > 0), bool(v2[1] > 0), bool(v3[0] >= .05 and v3[1] > 0)
+    zb = np.load(ROOT / "data" / "interim" / "panel_v1" / "burden_v1D.npz"); c0 = int(zb["col_origin"])
+    bc = np.concatenate([np.digitize(np.nan_to_num(zb["rings"][:, c0 + d - 1, 1].astype(float)), [.005, .05]) for d in ORIGINS])
+    res["by_burden_class"] = {nm: {"rows": int((ok & (bc == c)).sum()),
+                                   **{k: {"mae_w": mae(AE[k], ok & (bc == c), W), "bias_w": float(np.average((T[k] - To)[ok & (bc == c)], weights=W[ok & (bc == c)]))}
+                                      for k in T}} for c, nm in enumerate(("<0.5%", "0.5-5%", ">=5%")) if (ok & (bc == c)).any()}
+    dn = [json.loads((ROOT / "runs" / "geo_weather_20260924" / "v1r48_ws2m_s0" / f"fold{k:02d}" / "DONE.json").read_text()) for k in range(1, 6)]
+    res["shape"] = {"a_by_fold": [d_["wshape_a"] for d_ in dn], "w_by_fold [g0, g1, g2, size]": [d_["wshape_w"] for d_ in dn],
+                    "k_median_held_by_fold": [d_["wshape_k_median_held"] for d_ in dn]}
+    j48 = ORIGINS.index(48); F0, n = ctx["F0"], ctx["n"]
+    _, kk = rollout_ws(F0, "v1r48_ws2m_s0", 48, n, "realc", want_k=True)
+    sel = ctx["org"][j48]["sel"] & np.isfinite(kk)
+    from scipy.stats import spearmanr
+    b48 = np.nan_to_num(zb["rings"][:, c0 + 48 - 1, 1].astype(float))
+    res["shape"]["k_out_units_48"] = {"median": float(np.median(kk[sel])), "spearman_burden_50_150": float(spearmanr(kk[sel], b48[sel])[0]),
+                                      "spearman_log_customers": float(spearmanr(kk[sel], np.log(F0["cust"][sel]))[0])}
+    print("rows", res["rows"])
+    for k, v in res["mae_h"].items():
+        print(f"  {k:11s} MAE w {v['w']:5.2f} u {v['u']:5.2f}")
+    for k in ("V1_WS2M_vs_WSM", "V2_WS2M_vs_WS2pM", "V3_WS2M_vs_RKM", "WS2M_vs_hostM"):
+        print(f"  {k}: w {fmt(res[k]['weighted'])} u {fmt(res[k]['unweighted'])}")
+    print("  pass V1 / V2 / V3:", res["V1_pass"], res["V2_pass"], res["V3_pass"], "| vs direct:",
+          ", ".join(f"{b}: {v['reading']} {fmt(v['weighted'])}" for b, v in res["vs_direct"].items()))
+    print("  shape:", json.dumps(res["shape"]))
+    (RES / "weibull_shape2_screen.json").write_text(json.dumps(res, indent=1) + "\n")
+
+
 if __name__ == "__main__":
-    {"smoke": smoke, "screen": screen_eval}[sys.argv[1]]()
+    {"smoke": smoke, "screen": screen_eval, "smoke2": smoke2, "screen2": screen2_eval}[sys.argv[1]]()

@@ -158,7 +158,10 @@ def attach_wshape(F: dict, d: int, mode: str) -> dict:
         warnings.simplefilter("ignore")
         m0 = np.nan_to_num(np.nanmax(v, 1), nan=0.0)
     z = np.log1p(100.0 * np.asarray(F["burden"], np.float64))
-    if mode == "perm":
+    if mode in ("realc", "permc"):  # WS2: + the standardised log customer count (static, no outcome; over all county-events)
+        lc = np.log(np.asarray(F["cust"], np.float64))
+        z = np.c_[z, (lc - lc.mean()) / lc.std()]
+    if mode in ("perm", "permc"):   # null: whole rows of z permuted over county-events
         z = z[np.random.default_rng(WSHAPE_SEED).permutation(len(z))]
     F = dict(F); F["wz"] = z.astype(np.float32); F["m0"] = m0.astype(np.float32)
     return F
@@ -290,7 +293,8 @@ def main():
     ap.add_argument("--hist", default=None, choices=["real", "perm"], help="pre-frame outage history for arm W+Cin+VH (perm: county-permuted null)")
     ap.add_argument("--onset", default=None, choices=["real", "perm"], help="GRAN: arrival / restoration-step features for the granular-stock arm W+Cin+RK+GS (perm: null)")
     ap.add_argument("--onset-input", default=None, choices=["real", "perm"], help="GRAN control: the same features as plain recovery inputs (zero initial weights)")
-    ap.add_argument("--wshape", default=None, choices=["real", "perm"], help="WS: shape features (regional burden) of the Weibull-shape arm W+Cin+RK+WS (perm: null)")
+    ap.add_argument("--wshape", default=None, choices=["real", "perm", "realc", "permc"],
+                    help="WS: shape features (regional burden) of the Weibull-shape arm W+Cin+RK+WS (perm: null); WS2: realc / permc add the county size")
     ap.add_argument("--burden-dyn", action="store_true", help="RKD: with --burden real, the burden evolves along the training units' class curve")
     ap.add_argument("--loss", default="mse", choices=["mse", "l1"], help="training loss; l1 = MED, the conditional median trajectory (notes/MEDIAN_TRAJECTORY_SCOPE_20261211_ZH.md)")
     ap.add_argument("--stack-origins", default=None, help="MO: comma-separated extra origins whose out county-events (stock >= 1%%, observed in the first 48 h) are appended as training rows, e.g. 24,72,96 (with --origin-shift)")
