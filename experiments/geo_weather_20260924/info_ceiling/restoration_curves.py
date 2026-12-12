@@ -14,24 +14,30 @@ rho_c = exp(3 theta_c) >= 1, rho_f = exp(-3 theta_f) <= 1. Free-form: LightGBM-L
 Storm-grouped 5-fold CV (as R2R), storm-cluster bootstrap of the gains.
   python restoration_curves.py smoke   shapes, a few steps per model, no readings
   python restoration_curves.py         -> results/v1/info_ceiling/restoration_curves.json
+Torch and LightGBM never share a process (two OpenMP runtimes crash on this machine): the stages gbm / torch write OOF
+predictions to the evidence cache and analyse reads them; the default runs the three stages as subprocesses.
 """
 from __future__ import annotations
 
 import json
 import sys
 
-import lightgbm as lgb  # noqa: F401  (load its OpenMP runtime before torch)
+import subprocess
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
 _ARGS = sys.argv[1:]
 sys.argv = sys.argv[:1]
-from regional_context import CACHE as CTX  # noqa: E402
-from regional_restoration_r2 import SEED  # noqa: E402
-from probe import RES  # noqa: E402
+from probe import RES, ROOT  # noqa: E402
 
-GEOM = CTX.parent / "regional_geometry_rows.parquet"
-ONSET = CTX.parent / "regional_onset_rows.parquet"
+# regional_context / regional_restoration_r2 import LightGBM at module level, so their constants are restated here and
+# checked against the modules in the LightGBM stage (check_constants)
+CACHE_DIR = ROOT / "runs" / "geo_weather_20260924" / "info_ceiling_20260930" / "evidence_cache"
+SEED = 20261211
+GEOM = CACHE_DIR / "regional_geometry_rows.parquet"
+ONSET = CACHE_DIR / "regional_onset_rows.parquet"
 LAGS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 72]
 U = [f"u{L}" for L in LAGS]
 P = ["logpeak", "logcust", "hour", "msin", "mcos", "year"]
@@ -40,10 +46,13 @@ K = ["k_n_d0", "k_w_d0", "k_rem_d0", "k_speed_d0", "k_el_d0", "k_near_rem_d0", "
 S = ["J1", "J3", "Ninc5", "rise_h", "rise_cens", "start_frac", "J1_cty"]
 STEPS, LR, HID = 1500, 3e-3, 32
 B = 2000
+TORCH_KINDS = ("ODE1", "ODE2c", "ODE2", "ODE2p", "ODE2+", "MLP")
+OUT_GBM = lambda smoke: CACHE_DIR / f"r2x_gbm{'_smoke' if smoke else ''}.npy"  # noqa: E731
+OUT_TORCH = lambda smoke: CACHE_DIR / f"r2x_torch{'_smoke' if smoke else ''}.npz"  # noqa: E731
 
 
 def load():
-    D = pd.read_parquet(GEOM).join(pd.read_parquet(ONSET))
+    D = pd.read_parquet(GEOM).drop(columns="J1").join(pd.read_parquet(ONSET))   # J1 from the R2G onset cache (same definition)
     D = D[D[U].notna().any(axis=1)].reset_index(drop=True)
     for c in P + G + K + S:
         D[c] = D[c].astype(float)
@@ -101,13 +110,14 @@ def fit_torch(kind, Xr, Xs, Y, M, tr, te, seed, steps=STEPS):
     return pr.numpy(), (None if phi is None else phi.numpy()), extra
 
 
-def gbm_lags(X, Y, M, tr, te):
+def gbm_lags(X, Y, M, tr, te, rounds=400):
+    import lightgbm as lgb
     p = dict(objective="l1", learning_rate=0.05, num_leaves=31, min_data_in_leaf=50, feature_fraction=0.9, bagging_fraction=1.0,
              seed=SEED, deterministic=True, num_threads=2, verbose=-1)
     out = np.full((len(te), len(LAGS)), np.nan)
     for j in range(len(LAGS)):
         ok = tr[M[tr, j] > 0]
-        bst = lgb.train(p, lgb.Dataset(X[ok], Y[ok, j]), 400); out[:, j] = np.clip(bst.predict(X[te]), 0, 1.5)
+        bst = lgb.train(p, lgb.Dataset(X[ok], Y[ok, j]), rounds); out[:, j] = np.clip(bst.predict(X[te]), 0, 1.5)
     return out
 
 
@@ -134,14 +144,35 @@ def boot_gain(ea, eb, g, seed):
     return [float(pt), float(np.quantile(d, .025)), float(np.quantile(d, .975))]
 
 
-def run(smoke=False):
+def setup(smoke):
     D = load(); g = D.storm.to_numpy(); Y = D[U].to_numpy(float); M = np.isfinite(Y).astype(float)
     if smoke:
         keep = np.isin(g, np.unique(g)[:300]); D, g, Y, M = D[keep].reset_index(drop=True), g[keep], Y[keep], M[keep]
     print("rows", len(D), "| storms", len(np.unique(g)), "| observed lag cells", int(M.sum()), flush=True)
+    return D, g, Y, M
+
+
+def check_constants():
+    from regional_context import CACHE
+    from regional_restoration_r2 import SEED as SEED_R2
+    assert CACHE.parent == CACHE_DIR and SEED_R2 == SEED, (CACHE.parent, SEED_R2)
+
+
+def run_gbm(smoke=False):
+    check_constants()
+    D, g, Y, M = setup(smoke); Xall = D[P + G + K + S].to_numpy()
+    pred = np.full(Y.shape, np.nan)
+    for f, (tr, te) in enumerate(folds(g)):
+        pred[te] = gbm_lags(np.nan_to_num(Xall.astype(float), nan=-9.0), Y, M, tr, te, rounds=20 if smoke else 400)
+        print(f"GBM fold {f + 1} done", flush=True)
+    np.save(OUT_GBM(smoke), pred)
+
+
+def run_torch(smoke=False):
+    D, g, Y, M = setup(smoke)
     perm = np.random.default_rng(SEED + 90).permutation(len(D))
     Xall, Xpgk, Xs_raw = D[P + G + K + S].to_numpy(), D[P + G + K].to_numpy(), D[S].to_numpy()
-    pred = {k: np.full(Y.shape, np.nan) for k in ("ODE1", "ODE2c", "ODE2", "ODE2p", "ODE2+", "MLP", "GBM")}
+    pred = {k: np.full(Y.shape, np.nan) for k in TORCH_KINDS}
     phi = np.full(len(D), np.nan); extras = {k: [] for k in ("ODE2c", "ODE2", "ODE2p", "ODE2+")}
     steps = 20 if smoke else STEPS
     for f, (tr, te) in enumerate(folds(g)):
@@ -154,10 +185,17 @@ def run(smoke=False):
                 extras[kind].append(ex)
             if kind == "ODE2+" and ph is not None:
                 phi[te] = ph
-        pred["GBM"][te] = gbm_lags(np.nan_to_num(Xall.astype(float), nan=-9.0), Y, M, tr, te) if not smoke else 0.5
-        print(f"fold {f + 1} done", flush=True)
+        print(f"torch fold {f + 1} done", flush=True)
+    np.savez(OUT_TORCH(smoke), phi=phi, extras=json.dumps(extras), **{k.replace("+", "plus"): v for k, v in pred.items()})
+
+
+def analyse(smoke=False):
+    D, g, Y, M = setup(smoke)
+    z = np.load(OUT_TORCH(smoke)); pred = {k: z[k.replace("+", "plus")] for k in TORCH_KINDS}; pred["GBM"] = np.load(OUT_GBM(smoke))
+    phi = z["phi"]; extras = json.loads(str(z["extras"]))
     if smoke:
-        print("smoke: shapes", {k: v.shape for k, v in pred.items()}, "| finite", {k: bool(np.isfinite(v).all()) for k, v in pred.items()})
+        print("smoke: shapes", {k: v.shape for k, v in pred.items()}, "| finite", {k: bool(np.isfinite(v).all()) for k, v in pred.items()},
+              "| phi finite", bool(np.isfinite(phi).all()), "| rho (ODE2+)", [(round(e["rho_c"], 3), round(e["rho_f"], 3)) for e in extras["ODE2+"]])
         return
     E = {k: (np.abs(np.nan_to_num(v) - np.nan_to_num(Y)) * M).sum(1) for k, v in pred.items()}
     nobs = M.sum(1)
@@ -185,4 +223,10 @@ def run(smoke=False):
 
 
 if __name__ == "__main__":
-    run(smoke=_ARGS[:1] == ["smoke"])
+    smoke = "smoke" in _ARGS
+    stage = next((a for a in _ARGS if a in ("gbm", "torch", "analyse")), None)
+    if stage is None:
+        for st in ("gbm", "torch", "analyse"):
+            subprocess.run([sys.executable, "-u", str(Path(__file__).resolve()), st] + (["smoke"] if smoke else []), check=True)
+    else:
+        {"gbm": run_gbm, "torch": run_torch, "analyse": analyse}[stage](smoke)

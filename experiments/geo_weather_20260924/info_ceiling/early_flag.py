@@ -56,7 +56,7 @@ def flag_metrics(y, ch, s, idx=None):
 
 
 def main() -> None:
-    D = pd.read_parquet(GEOM).join(pd.read_parquet(ONSET))
+    D = pd.read_parquet(GEOM).drop(columns="J1").join(pd.read_parquet(ONSET))   # J1 from the R2G onset cache (same definition)
     D = D[D.a24.notna()].reset_index(drop=True)
     y = (D.a24.to_numpy() >= .5).astype(int); ch = D.a24.to_numpy() * D.C0.fillna(0).to_numpy() * 24; g = D.storm.to_numpy()
     sc = {k: oof_prob(D[v].to_numpy(float), y, g) for k, v in SETS.items()}
