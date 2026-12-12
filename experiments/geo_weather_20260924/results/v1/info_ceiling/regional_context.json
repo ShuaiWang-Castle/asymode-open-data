@@ -1,0 +1,79 @@
+{
+ "design": "notes/REGIONAL_CONGESTION_EVIDENCE_SCOPE_20261211_ZH.md (R2K)",
+ "origins": {
+  "delta_0h": {
+   "rows": 66114,
+   "rows_with_context": 60335,
+   "coverage": 0.9125903742021357,
+   "oof_r2_on_context_rows": {
+    "base": 0.47471957623047656,
+    "+context": 0.5116590506926084,
+    "+permuted context": 0.4761521283728225
+   },
+   "context_vs_permuted": [
+    0.0344851013064813,
+    0.025924221840461066,
+    0.04351367380615083
+   ],
+   "context_vs_base": [
+    0.035802583073272776,
+    0.025465439712066707,
+    0.047422275756555436
+   ],
+   "context_vs_permuted_all_rows": [
+    0.033364426227602495,
+    0.02522434747622402,
+    0.042102659960794396
+   ],
+   "revealed": true
+  },
+  "delta_12h": {
+   "rows": 66068,
+   "rows_with_context": 61907,
+   "coverage": 0.9370194345220076,
+   "oof_r2_on_context_rows": {
+    "base": 0.8100839976230539,
+    "+context": 0.811197217520117,
+    "+permuted context": 0.8115068978062052
+   },
+   "context_vs_permuted": [
+    -0.0008211260555119893,
+    -0.009484213901335553,
+    0.008313506366489481
+   ],
+   "context_vs_base": [
+    0.0029351292317574273,
+    -0.004691642507685112,
+    0.010880199953118421
+   ],
+   "context_vs_permuted_all_rows": [
+    -0.0009409265910671483,
+    -0.009305875866132013,
+    0.007462461744614313
+   ],
+   "revealed": false
+  }
+ },
+ "K4": {
+  "0-50": {
+   "field_with_context": 0.32651737088162136,
+   "ci": [
+    0.24936433009020464,
+    0.4370726861472078
+   ],
+   "field_after_burden": 0.4929852846319018,
+   "absorbed_share": 0.33767319013300223
+  },
+  "50-150": {
+   "field_with_context": 0.14567809021172587,
+   "ci": [
+    0.08939797706133204,
+    0.23123590954421092
+   ],
+   "field_after_burden": 0.2732715263919985,
+   "absorbed_share": 0.4669108335759953
+  }
+ },
+ "K1_revealed_at_peak": true,
+ "K2_beyond_own_first_12h": false
+}
