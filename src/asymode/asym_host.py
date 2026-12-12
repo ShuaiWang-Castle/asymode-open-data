@@ -143,6 +143,48 @@ def stock_path_granular(u, r, y0, kl, kb, phi, rho_c, rho_f):
     return torch.stack(out, 1)
 
 
+def stock_path_weibull(u, r, y0, kl, kb, k, m0):
+    """Region-shaped restoration hazard (WS, notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md): the capacity path's
+    restoration runs in operational time with a Weibull shape k_i. The state carries, besides the stock p, the
+    cumulative operational hazard e of the out customers (e_{-1} = -ln(y0 / max(m0, y0)), m0 = the unit's maximum in the
+    72 h before the origin). In hour s, with x_s = r_s / ((1 + kl r_s p_{s-1}) (1 + kb)) the capacity path's rate and
+    H = (e^(1/k) + x_s)^k,
+        p_s = clip(p_{s-1} + u_s (1 - p_{s-1}) - (H - e_{s-1}) p_{s-1}, 0, 1),
+        e_s = H S / (S + u_s (1 - p_{s-1})),   S = max(p_{s-1} (1 - H + e_{s-1}), 0)   (new outages enter with e = 0).
+    This is the host's Euler step in operational time: k = 1 gives stock_path_capacity exactly (H - e = x), and as the
+    step shrinks a pure restoration converges to the Weibull curve p / p_peak = exp(-(sum x)^k) (k > 1: slow start, then
+    fast; k < 1: fast start, long tail)."""
+    p, out = y0, []
+    e = -torch.log((y0 / torch.maximum(m0, y0).clamp(min=1e-6)).clamp(min=1e-6, max=1.0))
+    inv = 1.0 / (1.0 + kb)
+    tv = inv.dim() == 2
+    for s in range(u.shape[1]):
+        iv = inv[:, s] if tv else inv
+        x = r[:, s] * iv / (1.0 + kl * r[:, s] * p)
+        H = (e.clamp(min=1e-12).pow(1.0 / k) + x).pow(k)
+        share = H - e
+        a = u[:, s] * (1.0 - p)
+        surv = (p - share * p).clamp(min=0.0)
+        p = (p + a - share * p).clamp(0.0, 1.0)
+        e = H * surv / (surv + a).clamp(min=1e-12)
+        out.append(p)
+    return torch.stack(out, 1)
+
+
+class WeibullShape(nn.Module):
+    """WS: k_i = exp(clip(a + w . z_i, -2.5, 2.5)), z_i the regional burden at the origin (log1p(100 b), three rings;
+    the shape network of SHP's WEI_G). a and w start at zero, so k = 1 and the arm equals its host at the start
+    (paired initialisation); either direction (k > 1 or k < 1) can open."""
+
+    def __init__(self, d_z: int):
+        super().__init__()
+        self.w = nn.Parameter(torch.zeros(d_z))
+        self.a = nn.Parameter(torch.zeros(()))
+
+    def forward(self, z: torch.Tensor):
+        return torch.exp((self.a + z @ self.w).clamp(-2.5, 2.5))
+
+
 class GranularStock(nn.Module):
     """Granular out-stock (GRAN): phi = sigmoid(a + w . z) is the share of the out customers behind fine-grained failures,
     z the unit's outage-arrival and restoration-step features at the origin (15-min data before it, fixed transforms).
@@ -314,6 +356,7 @@ class AsymODE(nn.Module):
         self.dose = None
         self.rest = None
         self.gran = None
+        self.wshape = None
         with torch.no_grad():
             self.damage[-1].bias.fill_(u_bias_init)
             self.smoother.weight.zero_()
@@ -420,6 +463,14 @@ class AsymODE(nn.Module):
         self.rest = RestorationKernel(n_rings, local, spatial, side)
         return self.rest
 
+    def attach_weibull(self, d_z: int) -> "WeibullShape":
+        """WS: region-shaped restoration hazard on top of the restoration kernel (k = 1 at the start)."""
+        if self.wshape is not None:
+            raise RuntimeError("Weibull shape already attached")
+        assert self.rest is not None and self.gran is None, "attach_restoration first; WS and GS are alternatives"
+        self.wshape = WeibullShape(d_z)
+        return self.wshape
+
     def attach_granular(self, d_z: int) -> GranularStock:
         """Granular out-stock on top of the restoration kernel (GRAN); rho = 1 at the start, so the arm equals its base."""
         if self.gran is not None:
@@ -521,6 +572,9 @@ class AsymODE(nn.Module):
             if self.gran is not None:
                 phi, rho_c, rho_f = self.gran(b["onset"])
                 p = stock_path_granular(u, r, b["y0"], kl, kb, phi, rho_c, rho_f)
+            elif self.wshape is not None:
+                kshape = self.wshape(b["wz"])
+                p = stock_path_weibull(u, r, b["y0"], kl, kb, kshape, b["m0"])
             else:
                 p = stock_path_capacity(u, r, b["y0"], kl, kb)
         else:
@@ -531,6 +585,8 @@ class AsymODE(nn.Module):
             out["dose_z"] = dose_z
         if self.gran is not None and self.rest is not None and self.rest.open:
             out["phi"] = phi
+        if self.wshape is not None and self.rest is not None and self.rest.open:
+            out["kshape"] = kshape
         if self.haz_beta is not None:
             out["hazard"] = lam
         if self.level is not None:

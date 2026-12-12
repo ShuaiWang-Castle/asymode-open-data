@@ -115,6 +115,7 @@ def attach_burden(F: dict, data: str, d: int, mode: str) -> dict:
 
 
 ONSET_SEED = 20261212             # GRAN: the permuted-onset null's permutation over county-events
+WSHAPE_SEED = 20261213            # WS: the permuted null's permutation of the shape features over county-events
 
 
 def onset_block(F: dict, data: str, d: int, mode: str) -> np.ndarray:
@@ -141,6 +142,25 @@ def attach_onset_input(F: dict, data: str, d: int, mode: str) -> dict:
     """GRAN control: the same features as plain recovery inputs (constant over the rollout, zero initial weights)."""
     X = onset_block(F, data, d, mode)
     F = dict(F); F["xr"] = np.concatenate([F["xr"], np.repeat(X[:, None, :], F["xr"].shape[1], 1)], -1); F["xr_extra"] = X.shape[-1]
+    return F
+
+
+def attach_wshape(F: dict, d: int, mode: str) -> dict:
+    """WS (notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md): shape features z = log1p(100 b) of the regional burden in the
+    three rings in the hour before the origin (F["burden"], attached first) and the unit's maximum stock m0 in the 72
+    observed hours before the origin (physical units; the window of hist_features, so no hour after the origin enters).
+    perm: the rows of z permuted over county-events (null); the RK burden and m0 are never permuted."""
+    import warnings
+    assert "burden" in F, "attach_burden first"
+    y, obs = F["y_full"].astype(np.float64), F["obs_full"].astype(bool)
+    v = np.where(obs[:, d:d + 72], y[:, d:d + 72], np.nan)
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        m0 = np.nan_to_num(np.nanmax(v, 1), nan=0.0)
+    z = np.log1p(100.0 * np.asarray(F["burden"], np.float64))
+    if mode == "perm":
+        z = z[np.random.default_rng(WSHAPE_SEED).permutation(len(z))]
+    F = dict(F); F["wz"] = z.astype(np.float32); F["m0"] = m0.astype(np.float32)
     return F
 
 
@@ -270,6 +290,7 @@ def main():
     ap.add_argument("--hist", default=None, choices=["real", "perm"], help="pre-frame outage history for arm W+Cin+VH (perm: county-permuted null)")
     ap.add_argument("--onset", default=None, choices=["real", "perm"], help="GRAN: arrival / restoration-step features for the granular-stock arm W+Cin+RK+GS (perm: null)")
     ap.add_argument("--onset-input", default=None, choices=["real", "perm"], help="GRAN control: the same features as plain recovery inputs (zero initial weights)")
+    ap.add_argument("--wshape", default=None, choices=["real", "perm"], help="WS: shape features (regional burden) of the Weibull-shape arm W+Cin+RK+WS (perm: null)")
     ap.add_argument("--burden-dyn", action="store_true", help="RKD: with --burden real, the burden evolves along the training units' class curve")
     ap.add_argument("--loss", default="mse", choices=["mse", "l1"], help="training loss; l1 = MED, the conditional median trajectory (notes/MEDIAN_TRAJECTORY_SCOPE_20261211_ZH.md)")
     ap.add_argument("--stack-origins", default=None, help="MO: comma-separated extra origins whose out county-events (stock >= 1%%, observed in the first 48 h) are appended as training rows, e.g. 24,72,96 (with --origin-shift)")
@@ -296,6 +317,10 @@ def main():
         assert not ro and not a.stack_origins and not a.burden_input and not (a.onset and a.onset_input), "GRAN: single origin, one onset mode"
         assert bool(a.onset) == a.arm.endswith("+GS"), "--onset goes with the granular-stock arm only"
         F = attach_onset(F, a.data, a.origin_shift, a.onset) if a.onset else attach_onset_input(F, a.data, a.origin_shift, a.onset_input)
+    if a.wshape or a.arm.endswith("+WS"):   # WS (notes/RESTORATION_GEOMETRY_SCOPE_20261212_ZH.md)
+        assert a.wshape and a.arm.endswith("+WS") and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input, \
+            "WS: the +WS arm with --wshape, real burden, single origin"
+        F = attach_wshape(F, a.origin_shift, a.wshape)
     if a.phi:
         F = attach_phi(F, PANEL[a.data] + a.phi, a.keep)
     if a.hist:                       # notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md, VH1
@@ -385,6 +410,11 @@ def main():
             rc, rf = gs.rates()
             extra.update(gran_rho_c=float(rc.detach()), gran_rho_f=float(rf.detach()), gran_a=float(gs.a.detach()), gran_w=gs.w.detach().tolist(),
                          gran_phi_mean_held=float(np.mean(res["phi"])) if "phi" in res else None)
+        if e.model.wshape is not None:
+            ws = e.model.wshape
+            extra.update(wshape_a=float(ws.a.detach()), wshape_w=ws.w.detach().tolist(),
+                         wshape_k_median_held=float(np.median(res["kshape"])) if "kshape" in res else None)
+        extra["wshape"] = a.wshape
         extra["onset"] = a.onset
         extra["onset_input"] = a.onset_input
         extra["origin_shift"] = a.origin_shift

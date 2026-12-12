@@ -38,7 +38,8 @@ DOSE_ARMS = {"W+Cin+DK": dict(vuln=False, damage_side=True), "W+Cin+DKV": dict(v
 REST_ARMS = {"W+Cin+RK": dict(local=True, spatial=True), "W+Cin+RKl": dict(local=True, spatial=False),
              "W+Cin+RKs": dict(local=False, spatial=True),        # restoration kernel (RESTORATION_KERNEL_DESIGN), same warm-up
              "W+Cin+RKu": dict(local=True, spatial=True, side="damage"),   # control: the burden as an added damage hazard
-             "W+Cin+RK+GS": dict(local=True, spatial=True)}      # GRAN: restoration kernel + granular out-stock (F["onset"])
+             "W+Cin+RK+GS": dict(local=True, spatial=True),      # GRAN: restoration kernel + granular out-stock (F["onset"])
+             "W+Cin+RK+WS": dict(local=True, spatial=True)}      # WS: restoration kernel + region-shaped Weibull hazard (F["wz"], F["m0"])
 CR_MICROBATCH = 512  # I20: accumulate the same full-fit objective before one Adam update.
 
 
@@ -172,6 +173,9 @@ def make_batch(F: dict, idx: np.ndarray, st: dict, nodes: bool = False) -> dict:
         b["hist"] = torch.from_numpy(np.ascontiguousarray(F["hist"][idx].astype(np.float32)))
     if "onset" in F:                 # GRAN: arrival / restoration-step features at the origin, fixed transforms upstream
         b["onset"] = torch.from_numpy(np.ascontiguousarray(F["onset"][idx].astype(np.float32)))
+    if "wz" in F:                    # WS: shape features (regional burden at the origin, log1p(100 b)) and the 72-h maximum
+        b["wz"] = torch.from_numpy(np.ascontiguousarray(F["wz"][idx].astype(np.float32)))
+        b["m0"] = torch.from_numpy(np.ascontiguousarray(F["m0"][idx].astype(np.float32)))
     if "burden" in F:                # regional outage fractions before the origin, physical units (no standardisation)
         b["burden"] = torch.from_numpy(np.ascontiguousarray(F["burden"][idx].astype(np.float32)))
     if "space" in F:                 # neighbour table of the spatio-temporal GCRK, remapped to the batch's rows
@@ -200,6 +204,7 @@ class Engine:
         assert (arm == "STGCRK+Cin") == ("space" in F), "the spatio-temporal arm needs F['space'] and only it may have it"
         assert (arm == "W+Cin+VH") == ("hist" in F), "the history vulnerability arm needs F['hist'] and only it may have it"
         assert arm.endswith("+GS") == ("onset" in F), "the granular-stock arm needs F['onset'] and only it may have it"
+        assert arm.endswith("+WS") == ("wz" in F), "the Weibull-shape arm needs F['wz'] / F['m0'] and only it may have them"
         self.arm, self.seed, self.step = arm, int(seed), 0
         self.microbatch_size = CR_MICROBATCH if arm == "CRK+Cin" else None
         self.training_trace = []
@@ -227,6 +232,8 @@ class Engine:
             self.model.attach_restoration(F["burden"].shape[-1] if "burden" in F else 0, **REST_ARMS[arm])
         if arm.endswith("+GS"):
             self.model.attach_granular(F["onset"].shape[-1])
+        if arm.endswith("+WS"):
+            self.model.attach_weibull(F["wz"].shape[-1])
         if arm in HAZARD_ARMS:
             self.model.attach_hazard(F["phi"].shape[-1])
             self.model.haz_signed = arm == "W+Cin+Hs"
@@ -436,6 +443,8 @@ def export(e: Engine, F: dict, idx) -> dict:
                raw_logit=out["raw_logit"].numpy())
     if "phi" in out:                     # GRAN: fine-grained share of the stock at the origin
         res["phi"] = out["phi"].numpy()
+    if "kshape" in out:                  # WS: Weibull shape of the restoration hazard
+        res["kshape"] = out["kshape"].numpy()
     if e.model.kernel is not None:
         off = e.model(b, exit_open=False)
         res.update(P_closed=off["P"].numpy(), raw_logit_closed=off["raw_logit"].numpy())
