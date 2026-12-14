@@ -1,0 +1,387 @@
+{
+ "design": "notes/JOINT_SCENARIO_SCOPE_20261213_ZH.md (J1)",
+ "origin_0": {
+  "L6": {
+   "L": 6,
+   "county_rows": 66092,
+   "regions": 2827,
+   "region_members_median": 8.0,
+   "member_share": 0.4092477153059372,
+   "pseudo_regions": 2827,
+   "storm_totals": 1292,
+   "coverage90": {
+    "county_all": 0.8901985111662531,
+    "county_members": 0.8797692990239574,
+    "region": 0.7806862398302087,
+    "region_paired": 0.7806862398302087,
+    "pseudo": 0.8188892819243013,
+    "storm": 0.781733746130031
+   },
+   "coverage50": {
+    "county_all": 0.49317617866004965,
+    "county_members": 0.4552277432712215,
+    "region": 0.41386628935267067,
+    "pseudo": 0.4531305270604882,
+    "storm": 0.41099071207430343
+   },
+   "gap90_vs_county": [
+    0.09908305919374871,
+    0.08175731725860533,
+    0.1168982147835306
+   ],
+   "gap90_vs_pseudo": [
+    0.03820304209409264,
+    0.015105308790936188,
+    0.06172385926976193
+   ],
+   "spread_skill": {
+    "county_members": 0.9810920086327025,
+    "region": 1.9302577312337736,
+    "pseudo": 1.0156666577245632,
+    "storm": 2.3103891353529042,
+    "design_effect_region_over_county": 1.9674584180171588
+   },
+   "crps_total": {
+    "region": 2959.0703449587563,
+    "region_obs_mean": 19371.906063638915,
+    "pseudo": 1054.413502949518,
+    "pseudo_obs_mean": 4007.8108056014607
+   }
+  },
+  "L12": {
+   "L": 12,
+   "county_rows": 66053,
+   "regions": 2826,
+   "region_members_median": 8.0,
+   "member_share": 0.4093379558839114,
+   "pseudo_regions": 2826,
+   "storm_totals": 1292,
+   "coverage90": {
+    "county_all": 0.8899671475935991,
+    "county_members": 0.8768769879428951,
+    "region": 0.7254069355980184,
+    "region_paired": 0.7254069355980184,
+    "pseudo": 0.8011323425336164,
+    "storm": 0.7105263157894737
+   },
+   "coverage50": {
+    "county_all": 0.5073047401329236,
+    "county_members": 0.4691175382794585,
+    "region": 0.372965322009908,
+    "pseudo": 0.4221514508138712,
+    "storm": 0.3637770897832817
+   },
+   "gap90_vs_county": [
+    0.15147005234487676,
+    0.13753362614456846,
+    0.1662476900265059
+   ],
+   "gap90_vs_pseudo": [
+    0.07572540693559804,
+    0.0542675343775278,
+    0.09693648040114118
+   ],
+   "spread_skill": {
+    "county_members": 2.056299346108251,
+    "region": 4.0443225613585065,
+    "pseudo": 2.2679736234114087,
+    "storm": 3.4312249720998347,
+    "design_effect_region_over_county": 1.9667965994410226
+   },
+   "crps_total": {
+    "region": 3271.0245541137665,
+    "region_obs_mean": 14807.471797999582,
+    "pseudo": 797.0454145795254,
+    "pseudo_obs_mean": 2430.6882780227684
+   }
+  },
+  "L24": {
+   "L": 24,
+   "county_rows": 65992,
+   "regions": 2821,
+   "region_members_median": 8.0,
+   "member_share": 0.40904958176748696,
+   "pseudo_regions": 2821,
+   "storm_totals": 1292,
+   "coverage90": {
+    "county_all": 0.8906534125348528,
+    "county_members": 0.87541675927984,
+    "region": 0.6876993973768167,
+    "region_paired": 0.6876993973768167,
+    "pseudo": 0.7585962424672102,
+    "storm": 0.673374613003096
+   },
+   "coverage50": {
+    "county_all": 0.5010001212268154,
+    "county_members": 0.448877528339631,
+    "region": 0.35058489897199574,
+    "pseudo": 0.41261963842609006,
+    "storm": 0.3668730650154799
+   },
+   "gap90_vs_county": [
+    0.18771736190302324,
+    0.1700439687921262,
+    0.20547590635547677
+   ],
+   "gap90_vs_pseudo": [
+    0.07089684509039351,
+    0.046330131427729286,
+    0.09592298099716619
+   ],
+   "spread_skill": {
+    "county_members": 1.3012888178991187,
+    "region": 2.4911577056057497,
+    "pseudo": 1.019658310259785,
+    "storm": 3.5865266061352186,
+    "design_effect_region_over_county": 1.9143772476487035
+   },
+   "crps_total": {
+    "region": 2647.03132866175,
+    "region_obs_mean": 10019.239569743831,
+    "pseudo": 664.2808949167146,
+    "pseudo_obs_mean": 2205.910423827005
+   }
+  },
+  "L48": {
+   "L": 48,
+   "county_rows": 66045,
+   "regions": 2826,
+   "region_members_median": 8.0,
+   "member_share": 0.4094632447573624,
+   "pseudo_regions": 2826,
+   "storm_totals": 1291,
+   "coverage90": {
+    "county_all": 0.8895904307669014,
+    "county_members": 0.8783418999371372,
+    "region": 0.6811748053786271,
+    "region_paired": 0.6811748053786271,
+    "pseudo": 0.7696390658174098,
+    "storm": 0.6738962044926413
+   },
+   "coverage50": {
+    "county_all": 0.5063365886895299,
+    "county_members": 0.45704988351884035,
+    "region": 0.3740268931351734,
+    "pseudo": 0.42533616418966735,
+    "storm": 0.37257939581719596
+   },
+   "gap90_vs_county": [
+    0.19716709455851011,
+    0.1758209727200526,
+    0.22031295612766483
+   ],
+   "gap90_vs_pseudo": [
+    0.08846426043878275,
+    0.056756105394811546,
+    0.12124563307543118
+   ],
+   "spread_skill": {
+    "county_members": 2.7327106112902513,
+    "region": 6.083445680294643,
+    "pseudo": 3.388007592891688,
+    "storm": 10.595808032372569,
+    "design_effect_region_over_county": 2.226158033404913
+   },
+   "crps_total": {
+    "region": 2269.897279296916,
+    "region_obs_mean": 4964.280028381077,
+    "pseudo": 428.30613572837115,
+    "pseudo_obs_mean": 838.0647305605478
+   }
+  }
+ },
+ "origin_12": {
+  "L6": {
+   "L": 6,
+   "county_rows": 12692,
+   "regions": 741,
+   "region_members_median": 7.0,
+   "member_share": 0.5242672549637567,
+   "pseudo_regions": 739,
+   "storm_totals": 276,
+   "coverage90": {
+    "county_all": 0.8907973526630949,
+    "county_members": 0.8967538322813345,
+    "region": 0.8947368421052632,
+    "region_paired": 0.8944519621109608,
+    "pseudo": 0.9133964817320703,
+    "storm": 0.9057971014492754
+   },
+   "coverage50": {
+    "county_all": 0.4958241411913016,
+    "county_members": 0.5036068530207394,
+    "region": 0.5330634278002699,
+    "pseudo": 0.5115020297699594,
+    "storm": 0.5289855072463768
+   },
+   "gap90_vs_county": [
+    0.002016990176071376,
+    -0.020860803170348285,
+    0.025454358010443517
+   ],
+   "gap90_vs_pseudo": [
+    0.018944519621109546,
+    -0.009817930259725462,
+    0.04516183541695279
+   ],
+   "spread_skill": {
+    "county_members": 0.28714837755658656,
+    "region": 0.26296176043930863,
+    "pseudo": 0.19758295629546124,
+    "storm": 0.3770777221082295,
+    "design_effect_region_over_county": 0.9157696194452235
+   },
+   "crps_total": {
+    "region": 2807.5764725392,
+    "region_obs_mean": 41902.22159371672,
+    "pseudo": 1750.7089912575889,
+    "pseudo_obs_mean": 16901.987455691255
+   }
+  },
+  "L12": {
+   "L": 12,
+   "county_rows": 12670,
+   "regions": 741,
+   "region_members_median": 7.0,
+   "member_share": 0.5239147592738753,
+   "pseudo_regions": 739,
+   "storm_totals": 276,
+   "coverage90": {
+    "county_all": 0.8872138910812944,
+    "county_members": 0.8909310033142512,
+    "region": 0.8690958164642375,
+    "region_paired": 0.8687415426251691,
+    "pseudo": 0.9052774018944519,
+    "storm": 0.8623188405797102
+   },
+   "coverage50": {
+    "county_all": 0.4930544593528019,
+    "county_members": 0.49668574871949384,
+    "region": 0.4750337381916329,
+    "pseudo": 0.5493910690121786,
+    "storm": 0.44565217391304346
+   },
+   "gap90_vs_county": [
+    0.021835186850013732,
+    -0.00036355989854766337,
+    0.0458159379582772
+   ],
+   "gap90_vs_pseudo": [
+    0.03653585926928282,
+    -0.002335692860752142,
+    0.07412542088060863
+   ],
+   "spread_skill": {
+    "county_members": 0.3036364725021625,
+    "region": 0.7085355768007775,
+    "pseudo": 0.49689985622957056,
+    "storm": 0.5188134691775695,
+    "design_effect_region_over_county": 2.3334995659842255
+   },
+   "crps_total": {
+    "region": 3624.4465603497756,
+    "region_obs_mean": 34601.959776983625,
+    "pseudo": 1750.1096937131265,
+    "pseudo_obs_mean": 11847.57570064301
+   }
+  },
+  "L24": {
+   "L": 24,
+   "county_rows": 12681,
+   "regions": 740,
+   "region_members_median": 7.0,
+   "member_share": 0.5241700181373709,
+   "pseudo_regions": 738,
+   "storm_totals": 276,
+   "coverage90": {
+    "county_all": 0.8899929027679205,
+    "county_members": 0.8856627049796901,
+    "region": 0.7743243243243243,
+    "region_paired": 0.7737127371273713,
+    "pseudo": 0.8414634146341463,
+    "storm": 0.7282608695652174
+   },
+   "coverage50": {
+    "county_all": 0.4938884945982178,
+    "county_members": 0.46577403339852563,
+    "region": 0.38513513513513514,
+    "pseudo": 0.45121951219512196,
+    "storm": 0.358695652173913
+   },
+   "gap90_vs_county": [
+    0.11133838065536583,
+    0.08612956120823267,
+    0.13847970569451948
+   ],
+   "gap90_vs_pseudo": [
+    0.06775067750677499,
+    0.029141702793891593,
+    0.10991585298086846
+   ],
+   "spread_skill": {
+    "county_members": 1.1266744046508042,
+    "region": 2.7396503505816514,
+    "pseudo": 1.0301825881020914,
+    "storm": 3.6315845445276516,
+    "design_effect_region_over_county": 2.431625622515819
+   },
+   "crps_total": {
+    "region": 4513.554028420479,
+    "region_obs_mean": 23920.218747884253,
+    "pseudo": 1975.100887085937,
+    "pseudo_obs_mean": 8547.25635621328
+   }
+  },
+  "L48": {
+   "L": 48,
+   "county_rows": 12693,
+   "regions": 740,
+   "region_members_median": 7.0,
+   "member_share": 0.5235956826597337,
+   "pseudo_regions": 738,
+   "storm_totals": 276,
+   "coverage90": {
+    "county_all": 0.8852911053336485,
+    "county_members": 0.8779717123081553,
+    "region": 0.6675675675675675,
+    "region_paired": 0.6666666666666666,
+    "pseudo": 0.7682926829268293,
+    "storm": 0.6557971014492754
+   },
+   "coverage50": {
+    "county_all": 0.4900338769400457,
+    "county_members": 0.46148058982846824,
+    "region": 0.31351351351351353,
+    "pseudo": 0.3970189701897019,
+    "storm": 0.3188405797101449
+   },
+   "gap90_vs_county": [
+    0.21040414474058777,
+    0.1709573741009585,
+    0.2513940209579589
+   ],
+   "gap90_vs_pseudo": [
+    0.10162601626016265,
+    0.051670842918172866,
+    0.15320785597381334
+   ],
+   "spread_skill": {
+    "county_members": 2.1381229700328652,
+    "region": 4.324800804503863,
+    "pseudo": 0.9892490364906026,
+    "storm": 8.762296352956627,
+    "design_effect_region_over_county": 2.0227091075296695
+   },
+   "crps_total": {
+    "region": 4910.354307956391,
+    "region_obs_mean": 13162.875647453204,
+    "pseudo": 1146.5016844311037,
+    "pseudo_obs_mean": 3033.358451539283
+   }
+  }
+ },
+ "decision": {
+  "joint_gap": "established",
+  "next": "register J2"
+ }
+}
