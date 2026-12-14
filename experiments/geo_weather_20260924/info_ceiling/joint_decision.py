@@ -1,10 +1,10 @@
 """D1 (notes/JOINT_SCENARIO_SCOPE_20261213_ZH.md): two-stage pre-positioning of restoration capacity across the regions of a storm,
-with transfers between regions. Runs only if J2-a holds (results/v1/info_ceiling/joint_field.json).
+with transfers between regions. Amended with J2r: runs only if J2r-a holds (results/v1/info_ceiling/joint_dyn.json).
 
-Scenarios = J2's generators (same pools, dependence fits and random numbers), regenerated here with J2's exact steps. Workload =
+Scenarios = J2r's generators IND / COP / DYN (joint_dyn.scenarios: same pools, fits and random numbers as J2r). Workload =
 customer-hours over 48 h (trapezoid on 0, 6, 12, 24, 48 h). Stage 1 places x_r at unit cost c; stage 2 costs
 t * sum_r (W_r - x_r)+ + (p - t) * (sum_r W_r - sum_r x_r)+. SAA linear programme per storm (HiGHS) for IND / COP / FLD; EV = sum
-of county median workloads; ORACLE = observed workload. Relative regret = (cost - oracle) / oracle per storm; storm-cluster bootstrap.
+of county median workloads; ORACLE = observed workload. Joint arm = DYN. Relative regret = (cost - oracle) / oracle per storm; storm-cluster bootstrap.
   python joint_decision.py smoke   first 300 storms, few fitting steps: shapes and checks only, no readings
   python joint_decision.py         -> results/v1/info_ceiling/joint_decision.json
 """
@@ -20,7 +20,7 @@ from scipy.optimize import linprog
 
 _ARGS = sys.argv[1:]
 sys.argv = sys.argv[:1]
-from joint_field import ARMS, OUTJ as J2_OUT, STEPS, fit, latents, pairs, rows, strata  # noqa: E402
+from joint_dyn import ARMS, OUTR as J2R_OUT, scenarios  # noqa: E402
 from joint_gap import B, MDRAW, NMIN, SEED  # noqa: E402
 from restoration_curves import RES  # noqa: E402
 
@@ -29,23 +29,6 @@ C_STAGE, PRIMARY = 1.0, (10.0, 5.0)
 GRID = [(p, f * p) for p in (4.0, 10.0) for f in (0.25, 0.5, 1.0)]
 PLANS = ARMS + ("EV",)
 OUTD = RES / "joint_decision.json"
-
-
-def scenarios(origin, smoke):
-    """J2's generators, step for step (joint_field.main): rows, strata, per-fold COP then FLD fits, latents."""
-    R = rows(origin, smoke); slow, elig, sid, pools, zs = strata(R)
-    params, svec = {}, {}
-    for f in np.unique(R["fold"]):
-        tr = (R["fold"] != f) & elig
-        pi, pj, dd = pairs(R, tr)
-        mu, sd = R["ctx"][R["fold"] != f].mean(0), R["ctx"][R["fold"] != f].std(0); sd[sd < 1e-9] = 1.0
-        ctx = (R["ctx"] - mu) / sd
-        steps = {k: (30 if smoke else v) for k, v in STEPS.items()}
-        cop, _ = fit("COP", zs[f], pi, pj, dd, ctx, dict(a=0.2, ell=100.0), steps["COP"])
-        fld, sv = fit("FLD", zs[f], pi, pj, dd, ctx, cop, steps["FLD"])
-        params[f] = {"COP": cop, "FLD": fld}; svec[f] = sv
-    DR, _ = latents(R, sid, pools, params, svec)
-    return R, DR, params
 
 
 def workloads(R, DR):
@@ -91,7 +74,7 @@ def boot_gain(x, y, seed):
 
 
 def one_origin(origin, smoke, joint):
-    R, DR, params = scenarios(origin, smoke)
+    R, DR, params = scenarios(origin, smoke)[:3]
     v, W_obs, W = workloads(R, DR); g = R["g"]
     vi = np.flatnonzero(v); key = pd.MultiIndex.from_arrays([g[vi], R["cx"][vi], R["cy"][vi]]); rid, uniq = pd.factorize(key)
     size = np.bincount(rid); kept = np.flatnonzero(size >= NMIN)
@@ -123,8 +106,8 @@ def one_origin(origin, smoke, joint):
     for (p, t) in GRID:
         d = rr[(p, t)]; seed = SEED + 1000 * origin + int(10 * p + t)
         e = dict(mean_relative_regret={pl: float(d[pl].mean()) for pl in PLANS},
-                 joint_vs_IND=boot_gain(d[joint], d["IND"], seed), FLD_vs_COP=boot_gain(d["FLD"], d["COP"], seed),
-                 FLD_vs_IND=boot_gain(d["FLD"], d["IND"], seed), COP_vs_IND=boot_gain(d["COP"], d["IND"], seed),
+                 joint_vs_IND=boot_gain(d[joint], d["IND"], seed), DYN_vs_COP=boot_gain(d["DYN"], d["COP"], seed),
+                 COP_vs_IND=boot_gain(d["COP"], d["IND"], seed),
                  VSS={pl: boot_gain(d[pl], d["EV"], seed) for pl in ARMS})
         m2 = nreg >= 2
         if m2.sum() >= 20:
@@ -135,13 +118,9 @@ def one_origin(origin, smoke, joint):
 
 
 def main(smoke=False):
-    if smoke:
-        joint = "FLD"
-    else:
-        j2 = json.loads(J2_OUT.read_text())["decision"]
-        if not j2["J2a_joint_layer"]:
-            print("J2-a does not hold: D1 is not run (registered condition)", flush=True); return
-        joint = "FLD" if j2["J2b_nonstationary_amplitude"] else "COP"
+    joint = "DYN"
+    if not smoke and not json.loads(J2R_OUT.read_text())["decision"]["J2ra_dynamic_layer"]:
+        print("J2r-a does not hold: D1 is not run (registered condition)", flush=True); return
     out = {"design": "notes/JOINT_SCENARIO_SCOPE_20261213_ZH.md (D1)", "joint_arm": joint, "primary": f"p{PRIMARY[0]:g}_t{PRIMARY[1]:g}"}
     for origin in (0, 12):
         r = one_origin(origin, smoke, joint)
