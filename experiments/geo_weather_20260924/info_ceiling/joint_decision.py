@@ -1,10 +1,10 @@
 """D1 (notes/JOINT_SCENARIO_SCOPE_20261213_ZH.md): two-stage pre-positioning of restoration capacity across the regions of a storm,
-with transfers between regions. Amended with J2r: runs only if J2r-a holds (results/v1/info_ceiling/joint_dyn.json).
+with transfers between regions. Amended with J3: runs only if J3-a holds (results/v1/info_ceiling/joint_struct.json).
 
-Scenarios = J2r's generators IND / COP / DYN (joint_dyn.scenarios: same pools, fits and random numbers as J2r). Workload =
+Scenarios = J3's generators IND / COP / SEP / STR (joint_struct.scenarios: same pools, fits and random numbers as J3). Workload =
 customer-hours over 48 h (trapezoid on 0, 6, 12, 24, 48 h). Stage 1 places x_r at unit cost c; stage 2 costs
-t * sum_r (W_r - x_r)+ + (p - t) * (sum_r W_r - sum_r x_r)+. SAA linear programme per storm (HiGHS) for IND / COP / FLD; EV = sum
-of county median workloads; ORACLE = observed workload. Joint arm = DYN. Relative regret = (cost - oracle) / oracle per storm; storm-cluster bootstrap.
+t * sum_r (W_r - x_r)+ + (p - t) * (sum_r W_r - sum_r x_r)+. SAA linear programme per storm (HiGHS) for IND / COP / SEP / STR; EV = sum
+of county median workloads; ORACLE = observed workload. Joint arm = STR. Relative regret = (cost - oracle) / oracle per storm; storm-cluster bootstrap.
   python joint_decision.py smoke   first 300 storms, few fitting steps: shapes and checks only, no readings
   python joint_decision.py         -> results/v1/info_ceiling/joint_decision.json
 """
@@ -20,7 +20,7 @@ from scipy.optimize import linprog
 
 _ARGS = sys.argv[1:]
 sys.argv = sys.argv[:1]
-from joint_dyn import ARMS, OUTR as J2R_OUT, scenarios  # noqa: E402
+from joint_struct import ARMS, EVAL, OUTS as J3_OUT, scenarios  # noqa: E402
 from joint_gap import B, MDRAW, NMIN, SEED  # noqa: E402
 from restoration_curves import RES  # noqa: E402
 
@@ -31,16 +31,16 @@ PLANS = ARMS + ("EV",)
 OUTD = RES / "joint_decision.json"
 
 
-def workloads(R, DR):
+def workloads(R, E):
     """Valid rows (all four lags observed), observed workload, scenario workloads per arm [rows, MDRAW] (customer-hours)."""
+    assert tuple(TPTS) == tuple(EVAL)
     J = [R["lags"].index(L) for L in TPTS]; stock = R["stock"]
     obs = R["Y"][:, J] * stock[:, None]; v = np.isfinite(obs).all(1)
-    W_obs = WTS[0] * stock + (np.nan_to_num(obs) * np.array(WTS[1:])).sum(1)
-    res = R["Y"] - R["pred"]; W = {}
+    W_obs = WTS[0] * stock + (np.nan_to_num(obs) * np.array(WTS[1:])).sum(1); W = {}
     for a in ARMS:
         acc = WTS[0] * stock[:, None] * np.ones((1, MDRAW))
-        for w, j in zip(WTS[1:], J):
-            acc = acc + w * np.clip(R["pred"][:, j][:, None] + res[DR[a], j], 0, 1.5) * stock[:, None]
+        for k, (w, j) in enumerate(zip(WTS[1:], J)):
+            acc = acc + w * np.clip(R["pred"][:, j][:, None] + E[a][:, :, k].astype(np.float64), 0, 1.5) * stock[:, None]
         W[a] = acc
     return v, W_obs, W
 
@@ -74,8 +74,8 @@ def boot_gain(x, y, seed):
 
 
 def one_origin(origin, smoke, joint):
-    R, DR, params = scenarios(origin, smoke)[:3]
-    v, W_obs, W = workloads(R, DR); g = R["g"]
+    R, E, params = scenarios(origin, smoke)[:3]
+    v, W_obs, W = workloads(R, E); g = R["g"]; del E
     vi = np.flatnonzero(v); key = pd.MultiIndex.from_arrays([g[vi], R["cx"][vi], R["cy"][vi]]); rid, uniq = pd.factorize(key)
     size = np.bincount(rid); kept = np.flatnonzero(size >= NMIN)
     reg = {}                                                       # storm -> list of member row arrays
@@ -106,8 +106,8 @@ def one_origin(origin, smoke, joint):
     for (p, t) in GRID:
         d = rr[(p, t)]; seed = SEED + 1000 * origin + int(10 * p + t)
         e = dict(mean_relative_regret={pl: float(d[pl].mean()) for pl in PLANS},
-                 joint_vs_IND=boot_gain(d[joint], d["IND"], seed), DYN_vs_COP=boot_gain(d["DYN"], d["COP"], seed),
-                 COP_vs_IND=boot_gain(d["COP"], d["IND"], seed),
+                 joint_vs_IND=boot_gain(d[joint], d["IND"], seed), STR_vs_COP=boot_gain(d["STR"], d["COP"], seed),
+                 STR_vs_SEP=boot_gain(d["STR"], d["SEP"], seed), COP_vs_IND=boot_gain(d["COP"], d["IND"], seed),
                  VSS={pl: boot_gain(d[pl], d["EV"], seed) for pl in ARMS})
         m2 = nreg >= 2
         if m2.sum() >= 20:
@@ -118,9 +118,9 @@ def one_origin(origin, smoke, joint):
 
 
 def main(smoke=False):
-    joint = "DYN"
-    if not smoke and not json.loads(J2R_OUT.read_text())["decision"]["J2ra_dynamic_layer"]:
-        print("J2r-a does not hold: D1 is not run (registered condition)", flush=True); return
+    joint = "STR"
+    if not smoke and not json.loads(J3_OUT.read_text())["decision"]["J3a_structural_layer"]:
+        print("J3-a does not hold: D1 is not run (registered condition)", flush=True); return
     out = {"design": "notes/JOINT_SCENARIO_SCOPE_20261213_ZH.md (D1)", "joint_arm": joint, "primary": f"p{PRIMARY[0]:g}_t{PRIMARY[1]:g}"}
     for origin in (0, 12):
         r = one_origin(origin, smoke, joint)
