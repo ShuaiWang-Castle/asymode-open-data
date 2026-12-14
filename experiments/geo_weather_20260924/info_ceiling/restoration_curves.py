@@ -20,6 +20,7 @@ predictions to the evidence cache and analyse reads them; the default runs the t
 from __future__ import annotations
 
 import json
+import os
 import sys
 
 import subprocess
@@ -34,7 +35,8 @@ from probe import RES, ROOT  # noqa: E402
 
 # regional_context / regional_restoration_r2 import LightGBM at module level, so their constants are restated here and
 # checked against the modules in the LightGBM stage (check_constants)
-CACHE_DIR = ROOT / "runs" / "geo_weather_20260924" / "info_ceiling_20260930" / "evidence_cache"
+CACHE_DIR = (ROOT / "runs" / "geo_weather_20260924" / "info_ceiling_20260930" / "evidence_cache"   # AO_EVIDENCE_CACHE: J11 build
+             if not os.environ.get("AO_EVIDENCE_CACHE") else Path(os.environ["AO_EVIDENCE_CACHE"]))
 SEED = 20261211
 GEOM = CACHE_DIR / "regional_geometry_rows.parquet"
 ONSET = CACHE_DIR / "regional_onset_rows.parquet"

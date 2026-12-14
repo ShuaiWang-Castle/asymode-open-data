@@ -9,6 +9,7 @@ EAGLE-I county outages 2018-2025 (local files), the CF-R episodes and steps (con
 from __future__ import annotations
 
 import json
+import os
 import sys
 
 import numpy as np
@@ -31,7 +32,10 @@ WIN_PRE, WIN_POST = 24, 144            # D3: an episode's window in the competin
 QUIET_H = 24                           # D1: t >= the storm's last peak + 24 h
 SHIFT = 168                            # D3 placebo: z at t +- 168 h
 BINS = [0.0, .001, .005, .01, .02, .05, .10, np.inf]
-STEPS = ROOT / "runs" / "geo_weather_20260924" / "info_ceiling_20260930" / "evidence_cache" / "congestion_structure_steps.parquet"   # not in git
+# AO_EVIDENCE_CACHE redirects every cache built from this path (J11 third-period build); unset = the sample-I cache
+EVIDENCE_CACHE = (ROOT / "runs" / "geo_weather_20260924" / "info_ceiling_20260930" / "evidence_cache"
+                  if not os.environ.get("AO_EVIDENCE_CACHE") else type(ROOT)(os.environ["AO_EVIDENCE_CACHE"]))
+STEPS = EVIDENCE_CACHE / "congestion_structure_steps.parquet"   # not in git
 
 
 def cr1(y, X, cl):
