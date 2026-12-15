@@ -91,13 +91,16 @@ def run(split, inv, rep, smoke):
 
 
 def collect():
-    parts = {(sp, inv, r): json.loads((jn.PARTS / f"J25_{sp}_f{inv}_r{r}.json").read_text()) for sp in SPLITS for inv in INV_FRACS for r in REPS}
+    # amendment 1 (before any half-data reading): the 1/2 runs were dropped after J25-a failed in both splits, so J25-c is "not run"
+    parts = {(sp, inv, r): json.loads((jn.PARTS / f"J25_{sp}_f{inv}_r{r}.json").read_text()) for sp in SPLITS for inv in INV_FRACS for r in REPS
+             if (jn.PARTS / f"J25_{sp}_f{inv}_r{r}.json").exists()}
     W = lambda sp, inv, r, c: parts[(sp, inv, r)]["workload"]["gains"][c]  # noqa: E731
+    half = all((sp, 2, r) in parts for sp in SPLITS for r in REPS)
     dec = {"reproduces_J14": all(P["reproduces_J14"] < 1e-6 for P in parts.values()),
            "J25a_NSC_better_than_ATC_at_1_8": {sp: all(W(sp, 8, r, "NSC_vs_ATC")[1] > 0 for r in REPS) for sp in SPLITS},
            "J25b_ATC_better_than_IND_at_1_8": {sp: all(W(sp, 8, r, "ATC_vs_IND")[1] > 0 for r in REPS) for sp in SPLITS},
            "J25c_NSC_vs_ATC_at_1_2": {sp: ("better" if all(W(sp, 2, r, "NSC_vs_ATC")[1] > 0 for r in REPS) else
-                                           "worse" if all(W(sp, 2, r, "NSC_vs_ATC")[2] < 0 for r in REPS) else "tie") for sp in SPLITS}}
+                                           "worse" if all(W(sp, 2, r, "NSC_vs_ATC")[2] < 0 for r in REPS) else "tie") for sp in SPLITS} if half else "not run"}
     out = {"design": "notes/JOINT_SCENARIO_SCOPE_20261213_ZH.md (J25)", "arms": ARMS, **{f"{sp}_f{inv}_r{r}": P for (sp, inv, r), P in parts.items()}, "decision": dec}
     OUTC.write_text(json.dumps(out, indent=1)); print("decision", json.dumps(dec), "->", OUTC, flush=True)
 
