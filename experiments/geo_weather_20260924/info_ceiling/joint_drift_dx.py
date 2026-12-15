@@ -10,6 +10,7 @@ rows with all four leads observed. The marginal is IND's (host prediction + the 
 The same statistics on the training rows (out-of-fold) of each split are reported for reference.
   python joint_drift_dx.py smoke     small subset: shapes and checks only, no readings
   python joint_drift_dx.py           -> results/v1/info_ceiling/joint_drift_dx.json
+  python joint_drift_dx.py size      DX1b -> results/v1/info_ceiling/joint_drift_dx_size.json (size_smoke: checks only)
 """
 from __future__ import annotations
 
@@ -125,5 +126,35 @@ def main(smoke=False):
         OUTD.write_text(json.dumps(out, indent=1)); print("->", OUTD, flush=True)
 
 
+
+
+def by_size(split, smoke):
+    """DX1b: county PIT coverage and dispersion by stock tercile and stock-weighted, and at the clipping boundary (Y = 0), 24 / 48 h."""
+    R, b = rows_b(split, 0, smoke); fl = R["fold"]; elig, st, pools, zs, zl = jh.strata_h(R)
+    te = np.flatnonzero((fl == jh.TEST) & elig); stock = R["stock"][te]; t3 = np.digitize(stock, np.quantile(stock, [1 / 3, 2 / 3])); out = {}
+    for L in LEADS:
+        j = R["lags"].index(L); u = pit(R, pools, st, te, j); z = ndtri(u); inside = (u >= 0.05) & (u <= 0.95); zero = R["Y"][te, j] <= 0
+        res = dict(stock_weighted_coverage90=float(np.average(inside, weights=stock)), share_zero=float(zero.mean()),
+                   coverage90_zero=float(inside[zero].mean()) if zero.any() else None, coverage90_nonzero=float(inside[~zero].mean()))
+        for k in range(3):
+            m = t3 == k
+            res[f"tercile{k}"] = dict(rows=int(m.sum()), stock_median=float(np.median(stock[m])), coverage90=float(inside[m].mean()),
+                                      below05=float(np.mean(u[m] < 0.05)), above95=float(np.mean(u[m] > 0.95)), mean_z=float(z[m].mean()), sd_z=float(z[m].std()))
+        out[f"L{L}"] = res
+        print(f"  {'smoke ' if smoke else ''}{split} L{L}: " + ("finite " + str(bool(np.isfinite(z).all())) if smoke else json.dumps(res)), flush=True)
+    return out
+
+
+def main_b(smoke=False):
+    out = {"design": "notes/JOINT_SCENARIO_SCOPE_20261213_ZH.md (DX1b)"}
+    for sp in SPLITS:
+        out[sp] = by_size(sp, smoke)
+    if not smoke:
+        (RES / "joint_drift_dx_size.json").write_text(json.dumps(out, indent=1)); print("->", RES / "joint_drift_dx_size.json", flush=True)
+
+
 if __name__ == "__main__":
-    main(smoke=bool(_ARGS and _ARGS[0] == "smoke"))
+    if _ARGS and _ARGS[0] in ("size", "size_smoke"):
+        main_b(smoke=_ARGS[0] == "size_smoke")
+    else:
+        main(smoke=bool(_ARGS and _ARGS[0] == "smoke"))
