@@ -1,0 +1,82 @@
+{
+ "POOL-IND": {
+  "provision_ratio_median": 1.3780318744398394,
+  "provision_ratio_mean": 1.5399667482878943,
+  "regret": 0.8143489521557201,
+  "regret_unneeded_capacity": 0.5775532162127869,
+  "regret_shortfall": 0.23679573594293318,
+  "regional_median_over_observed": 1.029613433874664,
+  "regional_q90_over_observed": 1.453552736568425,
+  "observed_above_q90": 0.14392678868552414
+ },
+ "POOL-STR": {
+  "provision_ratio_median": 1.3576484138079778,
+  "provision_ratio_mean": 1.5145116439984956,
+  "regret": 0.7965504778758962,
+  "regret_unneeded_capacity": 0.5527269103600636,
+  "regret_shortfall": 0.24382356751583267,
+  "regional_median_over_observed": 1.0443312082198057,
+  "regional_q90_over_observed": 1.439756856147602,
+  "observed_above_q90": 0.1497504159733777
+ },
+ "POOL-NSC": {
+  "provision_ratio_median": 1.384732086174409,
+  "provision_ratio_mean": 1.6041500430935753,
+  "regret": 0.8428766202799826,
+  "regret_unneeded_capacity": 0.63661238232488,
+  "regret_shortfall": 0.20626423795510232,
+  "regional_median_over_observed": 1.0285308034732392,
+  "regional_q90_over_observed": 1.4899249358778008,
+  "observed_above_q90": 0.11064891846921797
+ },
+ "POOL-ATC": {
+  "provision_ratio_median": 1.3907266976272776,
+  "provision_ratio_mean": 1.6153536277024059,
+  "regret": 0.8387290279328963,
+  "regret_unneeded_capacity": 0.6461520398498118,
+  "regret_shortfall": 0.1925769880830844,
+  "regional_median_over_observed": 1.0192218035810237,
+  "regional_q90_over_observed": 1.5277559294385996,
+  "observed_above_q90": 0.10316139767054909
+ },
+ "AN-IND": {
+  "provision_ratio_median": 1.3270548701111107,
+  "provision_ratio_mean": 1.510210633863654,
+  "regret": 0.7610403024228939,
+  "regret_unneeded_capacity": 0.5454549923283959,
+  "regret_shortfall": 0.21558531009449786,
+  "regional_median_over_observed": 1.0051234112548897,
+  "regional_q90_over_observed": 1.4106885085728933,
+  "observed_above_q90": 0.15058236272878536
+ },
+ "AN-STR": {
+  "provision_ratio_median": 1.3170008135136928,
+  "provision_ratio_mean": 1.47464067439959,
+  "regret": 0.7315024419753382,
+  "regret_unneeded_capacity": 0.5107991978057178,
+  "regret_shortfall": 0.22070324416962064,
+  "regional_median_over_observed": 1.011102208007339,
+  "regional_q90_over_observed": 1.394877589572687,
+  "observed_above_q90": 0.16805324459234608
+ },
+ "AN-NSC": {
+  "provision_ratio_median": 1.3414640346064322,
+  "provision_ratio_mean": 1.5603996227950083,
+  "regret": 0.7659870350874627,
+  "regret_unneeded_capacity": 0.589505603207408,
+  "regret_shortfall": 0.1764814318800548,
+  "regional_median_over_observed": 0.9992371080115482,
+  "regional_q90_over_observed": 1.443695191135938,
+  "observed_above_q90": 0.13560732113144758
+ },
+ "AN-ATC": {
+  "provision_ratio_median": 1.3626867068114188,
+  "provision_ratio_mean": 1.5800566385853216,
+  "regret": 0.7617963739042355,
+  "regret_unneeded_capacity": 0.6062412600580965,
+  "regret_shortfall": 0.15555511384613907,
+  "regional_median_over_observed": 0.9841403378757914,
+  "regional_q90_over_observed": 1.4689562101078324,
+  "observed_above_q90": 0.10981697171381032
+ }
+}
