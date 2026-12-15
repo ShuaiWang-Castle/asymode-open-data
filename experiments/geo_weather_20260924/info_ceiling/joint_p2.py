@@ -25,6 +25,7 @@ _ARGS = sys.argv[1:]
 sys.argv = sys.argv[:1]
 import joint_holdout as jh  # noqa: E402
 from joint_decision import C_STAGE, PRIMARY, realized, solve  # noqa: E402
+from joint_decision import boot_gain as boot_seed  # noqa: E402  (integer seed, as TX24; joint_field.boot_gain takes a Generator)
 from joint_field import STEPS, boot_gain, fit, pairs, regions  # noqa: E402
 from joint_gap import EVAL, MDRAW, SEED, cover, crps  # noqa: E402
 from joint_struct import PAIR_CAP, T_STEPS, fit_template  # noqa: E402
@@ -260,11 +261,11 @@ def run(smoke):
             res["decision"] = dict(
                 storms=len(storms), share_of_oracle_top={k: float(orc[o[:k]].sum() / orc.sum()) for k in (1, 3, 10, 50)},
                 pooled_regret={pl: float(r.sum() / orc.sum()) for pl, r in absr.items()}, mean_relative_regret={pl: float(r.mean()) for pl, r in rel.items()},
-                pooled_gain={f"{x}_vs_{y_}": boot_gain(absr[x], absr[y_], SEED + 31) for x, y_ in DEC_COMP},
-                relative_gain={f"{x}_vs_{y_}": boot_gain(rel[x], rel[y_], SEED + int(10 * p + t)) for x, y_ in DEC_COMP},
+                pooled_gain={f"{x}_vs_{y_}": boot_seed(absr[x], absr[y_], SEED + 31) for x, y_ in DEC_COMP},
+                relative_gain={f"{x}_vs_{y_}": boot_seed(rel[x], rel[y_], SEED + int(10 * p + t)) for x, y_ in DEC_COMP},
                 pooled_gain_without_top={f"{x}_vs_{y_}": {k: float(1 - np.delete(absr[x], o[:k]).sum() / np.delete(absr[y_], o[:k]).sum()) for k in (1, 3, 10)}
                                          for x, y_ in DEC_COMP},
-                relative_gain_by_size_tercile={f"{x}_vs_{y_}": [boot_gain(rel[x][terc == q], rel[y_][terc == q], SEED + 32 + q) for q in range(3)] for x, y_ in DEC_COMP},
+                relative_gain_by_size_tercile={f"{x}_vs_{y_}": [boot_seed(rel[x][terc == q], rel[y_][terc == q], SEED + 32 + q) for q in range(3)] for x, y_ in DEC_COMP},
                 share_of_difference_top={f"{x}_vs_{y_}": {k: float((absr[y_] - absr[x])[o[:k]].sum() / (absr[y_] - absr[x]).sum()) for k in (1, 3, 10)} for x, y_ in DEC_COMP})
         if smoke:
             continue
