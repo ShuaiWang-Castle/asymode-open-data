@@ -31,7 +31,7 @@ import joint_nsc as js  # noqa: E402
 from joint_decision import C_STAGE, GRID, PRIMARY, WTS, TPTS, boot_gain, realized, solve  # noqa: E402
 from joint_endog_nfc import rows_b  # noqa: E402
 from joint_field import regions  # noqa: E402
-from joint_gap import MDRAW, SEED, crps  # noqa: E402
+from joint_gap import MDRAW, SEED, cover, crps  # noqa: E402
 from restoration_curves import RES  # noqa: E402
 
 OUTE = RES / "joint_atc_decision.json"
@@ -41,6 +41,8 @@ COMP = (("NSC", "ATC"), ("NSC", "ATCL"), ("ATCL", "ATC"), ("ATC", "IND"), ("ATCL
         ("ATC", "CONF"), ("NSC", "NFC"), ("NSC", "STR"), ("NFC", "IND"), ("CONF", "IND"), ("STR", "IND"),
         ("NSC", "ATCJ"), ("NSC", "ATCLJ"), ("ATCJ", "ATC"), ("ATCLJ", "ATCL"), ("ATCJ", "IND"), ("ATCLJ", "IND"))
 JOINT = {"ATC": "ATCJ", "ATCL": "ATCLJ"}
+ST_COMP = (("NSC", "ATCJ"), ("NSC", "ATC"), ("ATCJ", "ATC"), ("NSC", "ATCLJ"), ("NSC", "NFC"), ("NSC", "STR"), ("NSC", "CONF"), ("NSC", "IND"),
+           ("ATCJ", "IND"), ("ATC", "IND"), ("CONF", "IND"))
 MARGIN_D = -0.01
 
 
@@ -136,6 +138,12 @@ def run(split, smoke):
             ref = j21["seeds"][str(sd)]["workload"]["gains"]
             rep = max(abs(a_ - b_) for c in ("NSC_vs_ATC", "ATCL_vs_ATC") for a_, b_ in zip(boot_gain(rc[c.split("_")[0]], rc[c.split("_")[2]], SEED + 7 + 2), ref[c]))
         med = np.median(Wd["IND"], 1); storms = sorted(set(r_storm.tolist())); reg = {s: np.flatnonzero(r_storm == s) for s in storms}
+        multi = [s for s in storms if len(reg[s]) >= 2]                                      # amendment: storm totals (report only)
+        T0s = np.array([max(sum((48.0 * stv)[members[r]].sum() for r in reg[s]), 1.0) for s in multi])
+        YS = np.array([TY[reg[s]].sum() for s in multi]); SS = {a: np.array([TS[a][reg[s]].sum(0) for s in multi]) for a in ARMS}
+        st_crps = {a: crps(SS[a], YS) / T0s for a in ARMS}; st_cov = {a: float(cover(SS[a], YS)[0].mean()) for a in ARMS}
+        storm_total = dict(storms=len(multi), coverage90=st_cov, mean_crps_over_stock={a: float(st_crps[a].mean()) for a in ARMS},
+                           **{f"{a}_vs_{c}": boot_gain(st_crps[a], st_crps[c], SEED + 31) for a, c in ST_COMP})
         grid = GRID if sd == 0 else [PRIMARY]; rr = {pt: {pl: np.zeros(len(storms)) for pl in PLANS} for pt in grid}
         for k, s in enumerate(storms):
             ri = reg[s]; Wo = TY[ri]; oracle = C_STAGE * Wo.sum(); xev = np.array([med[members[r]].sum() for r in ri])
@@ -149,7 +157,8 @@ def run(split, smoke):
                   f"CONF median = IND median {np.allclose(np.median(TS['CONF'], 1), np.median(TS['IND'], 1))} | joint passes {len(joint_checks)}: "
                   f"finite {all(c[0] for c in joint_checks)}, other cells unchanged {all(c[1] for c in joint_checks)}, region cells redrawn "
                   f"{all(c[2] for c in joint_checks)} | single-region storms ATCJ = ATC "
-                  f"{all(np.array_equal(TS['ATCJ'][ri], TS['ATC'][ri]) for s_, ri in reg.items() if len(ri) == 1)}", flush=True)
+                  f"{all(np.array_equal(TS['ATCJ'][ri], TS['ATC'][ri]) for s_, ri in reg.items() if len(ri) == 1)} | storm totals: {len(multi)} storms, "
+                  f"CRPS finite {all(np.isfinite(v_).all() for v_ in st_crps.values())}", flush=True)
             continue
         res = {}
         for (p, t) in grid:
@@ -157,11 +166,13 @@ def run(split, smoke):
             res[f"p{p:g}_t{t:g}"] = dict(mean_relative_regret={pl: float(d_[pl].mean()) for pl in PLANS},
                                          **{f"{a}_vs_{c}": boot_gain(d_[a], d_[c], bseed) for a, c in COMP})
         out["seeds"][str(sd)] = dict(settings=res, storms=len(storms), regions=len(members), conformal_factors=facs["IND"], reproduces_J21_workload=rep,
-                                     joint_passes=len(joint_checks), multi_region_storms=int(sum(len(ri) >= 2 for ri in reg.values())))
+                                     joint_passes=len(joint_checks), multi_region_storms=int(sum(len(ri) >= 2 for ri in reg.values())), storm_total=storm_total)
         prim = res[f"p{PRIMARY[0]:g}_t{PRIMARY[1]:g}"]
         print(f"  {split} seed {sd}: reproduces J21 {rep:.1e} | storms {len(storms)} | primary " + json.dumps(
             {c: [round(100 * x, 2) for x in prim[c]] for c in ("NSC_vs_ATC", "NSC_vs_ATCJ", "NSC_vs_ATCL", "NSC_vs_ATCLJ", "ATCJ_vs_ATC", "ATC_vs_IND",
-                                                       "NSC_vs_CONF", "ATC_vs_CONF", "NSC_vs_IND")}), flush=True)
+                                                       "NSC_vs_CONF", "ATC_vs_CONF", "NSC_vs_IND")}) + " | storm totals " + json.dumps(
+            {c: [round(100 * x, 2) for x in storm_total[c]] for c in ("NSC_vs_ATCJ", "ATCJ_vs_ATC", "NSC_vs_IND")}) + " cov " + json.dumps(
+            {a: round(st_cov[a], 3) for a in ("IND", "NSC", "ATC", "ATCJ", "CONF")}), flush=True)
     if not smoke:
         (jn.PARTS / f"J22_{split}.json").write_text(json.dumps(out, indent=1))
     return out
