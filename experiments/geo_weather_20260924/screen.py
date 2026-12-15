@@ -456,7 +456,8 @@ def main():
     ap.add_argument("--xu-phi", default=None, help="regex of eih features appended to the damage inputs (hours 72+)")
     ap.add_argument("--xu-phi-variant", default="area")
     ap.add_argument("--folds", nargs="+", type=int, default=[1, 2])
-    ap.add_argument("--design", default="main", choices=["main", "event"], help="county-grouped or event-grouped folds")
+    ap.add_argument("--design", default="main", choices=["main", "event", "xb"], help="county-grouped or event-grouped folds; xb: one split from --split-file")
+    ap.add_argument("--split-file", default=None, help="XB: split file in this folder holding the --design key (notes/EXTREME_EXTRAPOLATION_SCOPE_20261215_ZH.md)")
     ap.add_argument("--steps", type=int, default=900)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--threads", type=int, default=2)
@@ -571,7 +572,8 @@ def main():
         assert a.origin_shift not in so
         F, src_app = stack_origins(F, F0, a.data, so, a.burden)
         print(f"MO: {len(src_app)} rows appended from origins {so}", flush=True)
-    sp = json.loads(SPLIT_FILES[a.data].read_text())
+    assert (a.design == "xb") == bool(a.split_file), "XB: --design xb goes with --split-file"
+    sp = json.loads((HERE / a.split_file if a.split_file else SPLIT_FILES[a.data]).read_text())
     assert sp["n_units"] == N0
     for k in a.folds:
         out = RUNS / a.label / f"fold{k:02d}"

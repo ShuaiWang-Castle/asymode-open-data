@@ -1,0 +1,4 @@
+--label v1xb_rkm_s0 --arm W+Cin+RK --burden real --origin-shift 48 --lr-recovery 3e-3 --data v1D --design xb --split-file splits_v1D_xb.json --design-weights --seed 0 --steps 900 --folds 1 --loss l1
+--label v1xb_hostm_s0 --arm W+Cin --origin-shift 48 --lr-recovery 3e-3 --data v1D --design xb --split-file splits_v1D_xb.json --design-weights --seed 0 --steps 900 --folds 1 --loss l1
+--label v1xb_rkpm_s0 --arm W+Cin+RK --burden perm --origin-shift 48 --lr-recovery 3e-3 --data v1D --design xb --split-file splits_v1D_xb.json --design-weights --seed 0 --steps 900 --folds 1 --loss l1
+--label v1xb_rkum_s0 --arm W+Cin+RKu --burden real --origin-shift 48 --lr-recovery 3e-3 --data v1D --design xb --split-file splits_v1D_xb.json --design-weights --seed 0 --steps 900 --folds 1 --loss l1
