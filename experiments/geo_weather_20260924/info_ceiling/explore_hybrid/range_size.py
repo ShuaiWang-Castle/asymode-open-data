@@ -33,9 +33,9 @@ gp = R["g"][pi][order]; cuts = np.flatnonzero(np.diff(gp)) + 1
 with torch.no_grad():
     for blk in np.split(order, cuts):
         m = np.unique(np.r_[pi[blk], pj[blk]]); ix = {r: i for i, r in enumerate(m)}
-        a, wv, psi = (t_.double().numpy() for t_ in nsc(X[torch.as_tensor(m)]))
+        a, wl, psi = (t_.double().numpy() for t_ in nsc(X[torch.as_tensor(m)]))
         dist = np.linalg.norm(R["xyz"][m][:, None, :] - R["xyz"][m][None, :, :], axis=-1); kap = nsc.kap(torch.as_tensor(dist)).double().numpy()
-        n_, K_ = a.shape[0], a.shape[2]; Ab, Wb = a.reshape(4 * n_, K_), wv.reshape(4 * n_, K_)
+        n_, K_ = a.shape[0], a.shape[2]; Ab, Wb = a.reshape(4 * n_, K_), wl.reshape(4 * n_, K_)
         C = (Ab @ Ab.T) * np.kron(kap, np.ones((4, 4))) + (Wb @ Wb.T) * np.kron(np.eye(n_), np.ones((4, 4))) + np.diag(psi.reshape(-1))
         sdv = np.sqrt(np.diag(C)); Cr = C / np.outer(sdv, sdv); ii = np.array([ix[r] for r in pi[blk]]); jj = np.array([ix[r] for r in pj[blk]])
         rho_nsc48[blk] = Cr[4 * ii + k48, 4 * jj + k48]

@@ -81,8 +81,8 @@ with torch.no_grad():
         m_ = np.unique(np.r_[pi[blk], pj[blk]]); ix = {r: i for i, r in enumerate(m_)}; ii = np.array([ix[r] for r in pi[blk]]); jj = np.array([ix[r] for r in pj[blk]])
         dist = np.linalg.norm(R["xyz"][m_][:, None, :] - R["xyz"][m_][None, :, :], axis=-1)
         for nm, mdl in models.items():
-            a, wv, psi = (t_.double().numpy() for t_ in mdl(X[torch.as_tensor(m_)])); kap = mdl.kap(torch.as_tensor(dist)).double().numpy(); n_, K_ = a.shape[0], a.shape[2]
-            C = (a.reshape(4 * n_, K_) @ a.reshape(4 * n_, K_).T) * np.kron(kap, np.ones((4, 4))) + (wv.reshape(4 * n_, K_) @ wv.reshape(4 * n_, K_).T) * np.kron(np.eye(n_), np.ones((4, 4))) + np.diag(psi.reshape(-1))
+            a, wl, psi = (t_.double().numpy() for t_ in mdl(X[torch.as_tensor(m_)])); kap = mdl.kap(torch.as_tensor(dist)).double().numpy(); n_, K_ = a.shape[0], a.shape[2]
+            C = (a.reshape(4 * n_, K_) @ a.reshape(4 * n_, K_).T) * np.kron(kap, np.ones((4, 4))) + (wl.reshape(4 * n_, K_) @ wl.reshape(4 * n_, K_).T) * np.kron(np.eye(n_), np.ones((4, 4))) + np.diag(psi.reshape(-1))
             s_ = np.sqrt(np.diag(C)); imp[nm][0][blk] = (C / np.outer(s_, s_))[4 * ii + k48, 4 * jj + k48]
             Wm = np.kron(np.eye(n_), w_[None, :]); Cw = Wm @ C @ Wm.T; sw = np.sqrt(np.diag(Cw)); imp[nm][1][blk] = (Cw / np.outer(sw, sw))[ii, jj]
 zw = (zl4[:, :] * w_).sum(1); obs48 = zl4[pi, k48] * zl4[pj, k48]; obsw = zw[pi] * zw[pj] / np.mean(zw[np.flatnonzero(te_mask & elig & np.isfinite(zl4).all(1))] ** 2)
