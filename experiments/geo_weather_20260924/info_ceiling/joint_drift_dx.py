@@ -11,6 +11,7 @@ The same statistics on the training rows (out-of-fold) of each split are reporte
   python joint_drift_dx.py smoke     small subset: shapes and checks only, no readings
   python joint_drift_dx.py           -> results/v1/info_ceiling/joint_drift_dx.json
   python joint_drift_dx.py size      DX1b -> results/v1/info_ceiling/joint_drift_dx_size.json (size_smoke: checks only)
+  python joint_drift_dx.py kappa     DX1c -> results/v1/info_ceiling/joint_drift_dx_kappa.json (kappa_smoke: checks only)
 """
 from __future__ import annotations
 
@@ -153,8 +154,48 @@ def main_b(smoke=False):
         (RES / "joint_drift_dx_size.json").write_text(json.dumps(out, indent=1)); print("->", RES / "joint_drift_dx_size.json", flush=True)
 
 
+
+def kappa(split, smoke):
+    """DX1c: outage-weighted dispersion ratio kappa = sum N^2 (y - mean)^2 / sum N^2 var over held-out rows (pool mean / variance of
+    the clipped draws pred + residual), overall and by stock tercile, with the coverage it implies for independent totals,
+    2 Phi(1.645 / sqrt(kappa)) - 1; and the same with pools stratified by stock tercile as well (size-conditional marginal)."""
+    from scipy.stats import norm
+    R, b = rows_b(split, 0, smoke); fl = R["fold"]; elig, st, pools, zs, zl = jh.strata_h(R)
+    tr, te = np.flatnonzero((fl < jh.TEST) & elig), np.flatnonzero((fl == jh.TEST) & elig); stock = R["stock"]
+    q3 = np.quantile(stock[tr], [1 / 3, 2 / 3]); s3 = np.digitize(stock, q3); out = {}
+    for L in LEADS:
+        j = R["lags"].index(L); res = R["Y"][:, j] - R["pred"][:, j]; y = R["Y"][te, j]; res_o = {}
+        for name, key in (("pooled", st), ("size_stratified", st * 3 + s3)):
+            mu, var = np.empty(len(te)), np.empty(len(te))
+            for s in np.unique(key[te]):
+                k = np.flatnonzero(key[te] == s); pool = pools[s] if name == "pooled" else tr[key[tr] == s]
+                if len(pool) < 50:
+                    pool = pools[st[te[k[0]]]]                         # IND's pool for the stratum (never empty)
+                D_ = np.clip(R["pred"][te[k], j][:, None] + res[pool][None, :], 0, 1.5); mu[k], var[k] = D_.mean(1), D_.var(1)
+            w = stock[te] ** 2; kap = float(np.sum(w * (y - mu) ** 2) / np.sum(w * var))
+            r = dict(kappa=kap, implied_cov90=float(2 * norm.cdf(1.645 / np.sqrt(kap)) - 1),
+                     kappa_unweighted=float(np.mean((y - mu) ** 2) / np.mean(var)))
+            for t in range(3):
+                m = s3[te] == t; r[f"kappa_t{t}"] = float(np.sum(w[m] * (y[m] - mu[m]) ** 2) / np.sum(w[m] * var[m]))
+            res_o[name] = r
+        out[f"L{L}"] = res_o
+        bad = [f"{n}.{k}" for n, v in res_o.items() for k, x in v.items() if not np.isfinite(x)]
+        print(f"  {'smoke ' if smoke else ''}{split} L{L}: " + (f"non-finite {bad} | test rows by tercile {np.bincount(s3[te], minlength=3).tolist()}" if smoke else json.dumps(res_o)), flush=True)
+    return out
+
+
+def main_c(smoke=False):
+    out = {"design": "notes/JOINT_SCENARIO_SCOPE_20261213_ZH.md (DX1c)"}
+    for sp in SPLITS:
+        out[sp] = kappa(sp, smoke)
+    if not smoke:
+        (RES / "joint_drift_dx_kappa.json").write_text(json.dumps(out, indent=1)); print("->", RES / "joint_drift_dx_kappa.json", flush=True)
+
+
 if __name__ == "__main__":
     if _ARGS and _ARGS[0] in ("size", "size_smoke"):
         main_b(smoke=_ARGS[0] == "size_smoke")
+    elif _ARGS and _ARGS[0] in ("kappa", "kappa_smoke"):
+        main_c(smoke=_ARGS[0] == "kappa_smoke")
     else:
         main(smoke=bool(_ARGS and _ARGS[0] == "smoke"))
