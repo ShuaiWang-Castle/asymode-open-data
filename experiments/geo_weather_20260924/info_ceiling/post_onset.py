@@ -569,6 +569,8 @@ def cc(label: str = "v1r48_rkf_s0", dyn: bool = False) -> None:
         fold_of[held] = k
     av = ~np.isnan(P["fit"][:, :H]).any(1) & (m.sum(1) > 0)
     coh = {k: cust * np.nan_to_num(v[:, :H]).sum(1) for k, v in P.items()}
+    (OUT / "evidence_cache").mkdir(exist_ok=True)    # per-unit outage customer-hours for the maps (CC-M, added 12-15)
+    np.savez_compressed(OUT / "evidence_cache" / f"cc_{label}.npz", av=av, fold=fold_of, **{f"coh_{k}": v for k, v in coh.items()})
     mm = m[:, :H]
     fit_obs = float((w * cust * (mm * np.nan_to_num(P["fit"][:, :H])).sum(1))[av].sum() / (w * cust * (mm * y[:, :H]).sum(1))[av].sum())
     out_ = y0 >= .01
