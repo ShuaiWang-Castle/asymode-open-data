@@ -34,7 +34,8 @@ DATA = {"e3r2": ROOT / "data" / "interim" / "open_gcrk" / "features_e3r2.npz",
         "w2d": ROOT / "data" / "interim" / "geo_weather" / "features_w2d.npz",
         "w2e": ROOT / "data" / "interim" / "geo_weather" / "features_w2e.npz",
         "w2e23": ROOT / "data" / "interim" / "geo_weather" / "features_w2e23.npz",
-        "v1D": ROOT / "data" / "interim" / "panel_v1" / "features_v1D.npz"}
+        "v1D": ROOT / "data" / "interim" / "panel_v1" / "features_v1D.npz",
+        **{f"s1{w}": ROOT / "data" / "interim" / "panel_v1" / f"features_s1{w}.npz" for w in "NCD"}}   # S1 semi-synthetic worlds
 SPLIT_FILES = {"e3r2": SPLITS, "v3p": SPLITS, "w1": HERE / "splits_w1.json", "w2d": HERE / "splits_w2d.json",
                "w2e": HERE / "splits_w2e.json", "w2e23": HERE / "splits_w2e23.json", "v1D": HERE / "splits_v1D.json"}
 PANEL = {"e3r2": "", "v3p": "", "w1": "w1_", "w2d": "w2d_", "w2e": "w2e_", "w2e23": "w2e23_", "v1D": "v1D_"}   # prefix of the eih_ and train_mask files
@@ -620,6 +621,8 @@ def main():
         if e.model.rest is not None:
             rk = e.model.rest
             extra = dict(rest_kappa_l=float(rk.L_SCALE * rk.theta_l.detach()), rest_kappa_b=(rk.B_SCALE * rk.theta_b.detach()).tolist(), burden=a.burden)
+            if rk.side == "both":
+                extra["rest_damage_coef"] = (rk.U_SCALE * rk.theta_u.detach()).tolist()
         if e.model.gran is not None:
             gs = e.model.gran
             rc, rf = gs.rates()

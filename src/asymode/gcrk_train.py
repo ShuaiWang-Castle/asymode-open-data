@@ -38,6 +38,7 @@ DOSE_ARMS = {"W+Cin+DK": dict(vuln=False, damage_side=True), "W+Cin+DKV": dict(v
 REST_ARMS = {"W+Cin+RK": dict(local=True, spatial=True), "W+Cin+RKl": dict(local=True, spatial=False),
              "W+Cin+RKs": dict(local=False, spatial=True),        # restoration kernel (RESTORATION_KERNEL_DESIGN), same warm-up
              "W+Cin+RKu": dict(local=True, spatial=True, side="damage"),   # control: the burden as an added damage hazard
+             "W+Cin+RKb": dict(local=True, spatial=True, side="both"),     # S1: both channels open (restoration theta_b, damage theta_u)
              "W+Cin+RK+GS": dict(local=True, spatial=True),      # GRAN: restoration kernel + granular out-stock (F["onset"])
              "W+Cin+RK+WS": dict(local=True, spatial=True),      # WS: restoration kernel + region-shaped Weibull hazard (F["wz"], F["m0"])
              "W+Cin+RK+RF": dict(local=True, spatial=True),      # RF: restoration kernel + gamma-frailty slowing of the residual stock (F["fz"], F["m0"])
