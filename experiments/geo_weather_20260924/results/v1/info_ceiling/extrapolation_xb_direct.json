@@ -1,0 +1,42 @@
+{
+ "chosen": {
+  "GBM_none": {
+   "inputs": "S+H+W",
+   "num_leaves": 16,
+   "min_data_in_leaf": 10,
+   "rounds": 400,
+   "inner_mae_w": 8.316794575090087
+  },
+  "AFT_none": {
+   "inputs": "S+H",
+   "dist": "loglogistic",
+   "lambda": 0.01,
+   "inner_mae_w": 8.762695010713566,
+   "converged_inner": "144/144",
+   "converged_final": true
+  },
+  "GBM_burden": {
+   "inputs": "S+B+H",
+   "num_leaves": 16,
+   "min_data_in_leaf": 60,
+   "rounds": 200,
+   "inner_mae_w": 6.879366757417947
+  },
+  "AFT_burden": {
+   "inputs": "S+B+H",
+   "dist": "loglogistic",
+   "lambda": 0.1,
+   "inner_mae_w": 7.222526258711187,
+   "converged_inner": "144/144",
+   "converged_final": true
+  }
+ },
+ "training_rows": 891,
+ "held_out_rows": 730,
+ "rows_predicted": {
+  "GBM_none": 730,
+  "AFT_none": 730,
+  "GBM_burden": 730,
+  "AFT_burden": 730
+ }
+}
