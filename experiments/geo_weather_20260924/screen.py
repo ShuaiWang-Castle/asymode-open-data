@@ -36,7 +36,7 @@ DATA = {"e3r2": ROOT / "data" / "interim" / "open_gcrk" / "features_e3r2.npz",
         "w2e23": ROOT / "data" / "interim" / "geo_weather" / "features_w2e23.npz",
         "v1D": ROOT / "data" / "interim" / "panel_v1" / "features_v1D.npz",
         **{f"s1{w}": ROOT / "data" / "interim" / "panel_v1" / f"features_s1{w}.npz" for w in "NCD"},   # S1 semi-synthetic worlds
-        **{f"pl{w}": ROOT / "data" / "interim" / "panel_v1" / f"features_pl{w}.npz" for w in "NCD"}}   # PL plasmode worlds (real burden)
+        **{f"pl{w}": ROOT / "data" / "interim" / "panel_v1" / f"features_pl{w}.npz" for w in ("N", "C", "D", "NU", "CU")}}   # PL plasmode worlds (real burden; NU/CU: amendment PL-U)
 SPLIT_FILES = {"e3r2": SPLITS, "v3p": SPLITS, "w1": HERE / "splits_w1.json", "w2d": HERE / "splits_w2d.json",
                "w2e": HERE / "splits_w2e.json", "w2e23": HERE / "splits_w2e23.json", "v1D": HERE / "splits_v1D.json"}
 PANEL = {"e3r2": "", "v3p": "", "w1": "w1_", "w2d": "w2d_", "w2e": "w2e_", "w2e23": "w2e23_", "v1D": "v1D_"}   # prefix of the eih_ and train_mask files

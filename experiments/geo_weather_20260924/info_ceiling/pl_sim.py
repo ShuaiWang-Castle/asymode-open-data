@@ -9,6 +9,7 @@ exogenous: neither the simulation nor the interventions change it. Worlds N / C 
     python pl_sim.py truth                             true effects of I_R and I_D on T90 (fluid recursion, real burden path)
     python pl_sim.py direct <N|C|D>                    AFT_burden / GBM_burden refitted on the world; effect of burden -> 0
     python pl_sim.py score [seed]                      readings (only after that seed's fits, exports, direct fits and truth)
+    python pl_sim.py build_u | truth_u | score_u [seed]  amendment PL-U (hidden shock): sigma_U + NU/CU worlds, true effects, readings
 
 LightGBM is imported first, and only for `direct` (two OpenMP runtimes crash on macOS otherwise; `roll` segfaulted with it loaded).
 """
@@ -32,6 +33,9 @@ T_ORIGIN = 120                     # window hour of the +48 h origin; the stock 
 FIRST_HOUR = 48                    # hour of column 0 of the real ring burden (col_origin 24 = hour 72)
 J48 = ORIGINS.index(48)
 CELLS = [(w, i) for w in "NCD" for i in ("IR", "ID")]
+RHO_U, SHOCK_SEED = 0.6, 20261218  # PL-U (amendment): hidden restoration shock correlated with the burden
+CELLS_U = [(w, i) for w in ("NU", "CU") for i in ("IR", "ID")]
+META_U = CACHE / "pl_u_meta.json"  # sigma_U from build_u (recorded in the note before any PL-U fit)
 ARMS = {"rkbm": "W+Cin+RKb", "rkbf": "W+Cin+RKb"}        # rkbf: the same arm trained with MSE (diagnostic PL-L)
 
 
@@ -53,10 +57,32 @@ def rates(I):
     return lam_w, a
 
 
-def simulate(I, Bx, world, gamma=0.0, seed=S.SIM_SEED):
-    """S1's stochastic micro-model with the exogenous burden Bx; returns the stock P [n, 216]."""
+def shock(Bx):
+    """PL-U: eps_i = rho z_i + sqrt(1 - rho^2) xi_i; z = normal score of the rank of the mean real burden b_t . OMEGA over
+    hours 49-215; xi iid N(0, 1) (seed SHOCK_SEED)."""
+    from scipy.special import ndtri
+    from scipy.stats import rankdata
+    mb = (Bx[:, FIRST_HOUR + 1:216] @ S.OMEGA).mean(1); n = len(mb)
+    z = ndtri((rankdata(mb) - 0.5) / n); xi = np.random.default_rng(SHOCK_SEED).standard_normal(n)
+    return RHO_U * z + np.sqrt(1 - RHO_U ** 2) * xi
+
+
+def sigma_u():
+    return float(json.loads(META_U.read_text())["sigma_u"])
+
+
+def rates_w(I, Bx, world, sig=None):
+    """rates(); in the PL-U worlds (NU, CU) the search rate of every hour is multiplied by exp(-sigma_U eps_i)."""
+    lam_w, a = rates(I)
+    if world.endswith("U"):
+        a = a * np.exp(-(sigma_u() if sig is None else sig) * shock(Bx))[:, None]
+    return lam_w, a
+
+
+def simulate(I, Bx, world, gamma=0.0, seed=S.SIM_SEED, sig=None):
+    """S1's stochastic micro-model with the exogenous burden Bx; returns the stock P [n, 216]. world: N, C, D, NU, CU."""
     n, H = len(I["N"]), I["gust"].shape[1]
-    lam_w, a = rates(I); rng = np.random.default_rng(seed)
+    lam_w, a = rates_w(I, Bx, world, sig); rng = np.random.default_rng(seed); world = world[0]
     P = np.zeros((n, H)); Nn = I["N"]
     X = np.round(Nn * S.LAM_BKG / (S.LAM_BKG + a[:, 0]))
     for t in range(H):
@@ -89,6 +115,26 @@ def build():
     I = S.inputs(); F = I["F"]; Bx = real_burden(); zb = np.load(S.PANEL / "burden_v1D.npz")
     for world in "NCD":
         P = simulate(I, Bx, world, gamma=GAMMA_PL if world == "D" else 0.0)
+        np.savez_compressed(S.PANEL / f"features_pl{world}.npz", **S.with_outcome(F, P))
+        np.savez_compressed(S.PANEL / f"burden_pl{world}.npz", **{k: zb[k] for k in zb.files})
+        print(f"world {world} written; calibration summaries {S.summaries(I, P)}", flush=True)
+
+
+def build_u():
+    """PL-U: bisection (common random numbers) for sigma_U so that the NU-vs-N effect equals the congestion effect (C vs N,
+    real burden), then the NU and CU worlds. Prints sigma_U and calibration summaries; no model, no reading."""
+    I = S.inputs(); F = I["F"]; Bx = real_burden(); zb = np.load(S.PANEL / "burden_v1D.npz")
+    PN = simulate(I, Bx, "N"); target = S.effect(I, simulate(I, Bx, "C"), PN); lo, hi = np.log(1e-3), np.log(10.0)
+    for _ in range(25):
+        mid = 0.5 * (lo + hi); e = S.effect(I, simulate(I, Bx, "NU", sig=float(np.exp(mid))), PN)
+        lo, hi = (mid, hi) if e < target else (lo, mid)
+    sig = float(np.exp(0.5 * (lo + hi))); eps = shock(Bx); mb = (Bx[:, FIRST_HOUR + 1:216] @ S.OMEGA).mean(1)
+    CACHE.mkdir(exist_ok=True)
+    META_U.write_text(json.dumps({"sigma_u": sig, "rho": RHO_U, "shock_seed": SHOCK_SEED, "target_effect": target,
+                                  "corr_eps_rank_burden": float(np.corrcoef(eps, np.argsort(np.argsort(mb)))[0, 1])}) + "\n")
+    print(f"congestion effect {target:.6f}; matched sigma_U {sig:.4f} gives NU effect {S.effect(I, simulate(I, Bx, 'NU'), PN):.6f}", flush=True)
+    for world in ("NU", "CU"):
+        P = simulate(I, Bx, world)
         np.savez_compressed(S.PANEL / f"features_pl{world}.npz", **S.with_outcome(F, P))
         np.savez_compressed(S.PANEL / f"burden_pl{world}.npz", **{k: zb[k] for k in zb.files})
         print(f"world {world} written; calibration summaries {S.summaries(I, P)}", flush=True)
@@ -130,8 +176,9 @@ def roll(world, arm, seed="0"):
 
 # ---------------------------------------------------------------- true effects
 def fluid_from(I, Bx, world, P0, no_q=False, no_contagion=False, hours=48):
-    """Deterministic recursion of the world's micro-model from P0 (hour T_ORIGIN - 1), the real burden path."""
-    lam_w, a = rates(I)
+    """Deterministic recursion of the world's micro-model from P0 (hour T_ORIGIN - 1), the real burden path. In NU / CU the
+    hidden shock stays under both interventions (it is neither congestion nor contagion)."""
+    lam_w, a = rates_w(I, Bx, world); world = world[0]
     p = P0.astype(np.float64).copy(); out = np.zeros((len(p), hours))
     for k in range(hours):
         t = T_ORIGIN + k; b = Bx[:, t]
@@ -158,6 +205,21 @@ def truth():
         res[f"{world}_dr"] = np.abs(paths["fact"] - paths["IR"]).mean(1); res[f"{world}_du"] = np.abs(paths["fact"] - paths["ID"]).mean(1)
         print(f"world {world}: true effects computed", flush=True)
     CACHE.mkdir(exist_ok=True); np.savez_compressed(CACHE / "pl_truth.npz", **res)
+
+
+def truth_u():
+    """PL-U: as truth() for NU and CU; the hidden shock stays on in the factual and both intervention paths."""
+    from post_onset import etr
+    I = S.inputs(); Bx = real_burden(); dev, held = units(); res = {}
+    for world in ("NU", "CU"):
+        P = np.load(S.PANEL / f"features_pl{world}.npz")["y_full"].astype(np.float64); y0 = P[:, T_ORIGIN - 1]
+        paths = {k: fluid_from(I, Bx, world, y0, **kw) for k, kw in (("fact", {}), ("IR", dict(no_q=True)), ("ID", dict(no_contagion=True)))}
+        T = {k: etr(v, y0, .1, 48) for k, v in paths.items()}
+        for i in ("IR", "ID"):
+            e = np.full(len(y0), np.nan); e[held] = (T[i] - T["fact"])[held]; res[f"{world}_{i}"] = e
+        res[f"{world}_dr"] = np.abs(paths["fact"] - paths["IR"]).mean(1); res[f"{world}_du"] = np.abs(paths["fact"] - paths["ID"]).mean(1)
+        print(f"world {world}: true effects computed", flush=True)
+    CACHE.mkdir(exist_ok=True); np.savez_compressed(CACHE / "pl_truth_u.npz", **res)
 
 
 # ---------------------------------------------------------------- direct models refitted on a world (as S2)
@@ -317,6 +379,63 @@ def score(seed="0"):
         print(k, "true %.2f h" % v["true_mean_h"], {m: round(x, 2) for m, x in v["pred_mean_h"].items()})
 
 
+def score_u(seed="0"):
+    """PL-U readings (amendment): PL-U-z, PL-U-d over the four cells NU/CU x I_R/I_D; PL-U-a = NU's restoration-channel
+    effect and its ratio to C's (same seed)."""
+    import extrapolation as X
+    from evidence import t90_of
+    fmt = lambda v: f"{100 * v[0]:+.1f}% [{100 * v[1]:+.1f}, {100 * v[2]:+.1f}]"  # noqa: E731
+    rd = lambda v: "PASS" if v[1] > 0 else "FAIL" if v[2] < 0 else "TIE"  # noqa: E731
+    tr = np.load(CACHE / "pl_truth_u.npz"); dev, held = units()
+    pred, rows, keep, D = {}, {}, {}, {}
+    for world in ("NU", "CU"):
+        ctx = ctx_of(world); keep[world] = ctx; n = ctx["n"]; y0 = ctx["org"][J48]["y0"]; sel = ctx["org"][J48]["sel"]
+        r = np.zeros(n, bool); r[held] = sel[held]; rows[world] = r
+        D[world] = channel_deltas(world, "rkbm", ctx, held, seed)
+        z = np.load(cache_of(world, "rkbm", seed)); h = z["held"]
+        T = {k: np.full(n, np.nan) for k in ("f", "r", "u")}
+        T["f"][h] = t90_of(z["P48"].astype(float), y0[h]); T["r"][h] = t90_of(z["P48_off_r"].astype(float), y0[h]); T["u"][h] = t90_of(z["P48_off_u"].astype(float), y0[h])
+        pred[(world, "rkbm", "IR")] = T["r"] - T["f"]; pred[(world, "rkbm", "ID")] = T["u"] - T["f"]
+        dz = np.load(CACHE / f"pl_direct_{world}.npz")
+        for m in ("AFT_burden", "GBM_burden"):
+            eff = (dz[f"{m}_b0"] - dz[m])[J48 * n:(J48 + 1) * n]
+            pred[(world, m, "IR")] = eff; pred[(world, m, "ID")] = eff
+        for i in ("IR", "ID"):
+            pred[(world, "zero", i)] = np.zeros(n)
+    ctxC = ctx_of("C"); dC = channel_deltas("C", "rkbm", ctxC, held, seed)
+    models = ("rkbm", "AFT_burden", "GBM_burden", "zero")
+    n = keep["NU"]["n"]; w = keep["NU"]["w"]
+    E = {m: np.concatenate([np.abs(pred[(wd, m, i)] - tr[f"{wd}_{i}"]) for wd, i in CELLS_U]) for m in models}
+    ok = np.concatenate([rows[wd] for wd, _ in CELLS_U]) & np.all([np.isfinite(v) for v in E.values()], 0)
+    W4, R4, F4 = np.tile(w, 4), np.tile(keep["NU"]["reg"], 4), np.tile(keep["NU"]["fam"], 4)
+    keys, g, counts = X.boot(R4, F4, ok)
+    G = lambda a, b: X.gain(E[a], E[b], ok, W4, g, counts)  # noqa: E731
+    pooled = {m: float(np.average(E[m][ok], weights=W4[ok])) for m in models}
+    best = min(("AFT_burden", "GBM_burden"), key=lambda m: pooled[m])
+    gz, gd = G("rkbm", "zero"), G("rkbm", best)
+    cell = {}
+    for c, (wd, i) in enumerate(CELLS_U):
+        sub = np.zeros(4 * n, bool); sub[c * n:(c + 1) * n] = ok[c * n:(c + 1) * n]
+        cell[f"{wd}_{i}"] = {"rows": int(sub.sum()), "true_mean_h": float(np.average(tr[f"{wd}_{i}"][rows[wd]], weights=w[rows[wd]])),
+                             "pred_mean_h": {m: float(np.average(pred[(wd, m, i)][rows[wd]], weights=w[rows[wd]])) for m in models},
+                             "err_h": {m: float(np.average(E[m][sub], weights=W4[sub])) for m in models}}
+    res = {"design": "registered (notes/PLASMODE_SCOPE_20261216_ZH.md, amendment PL-U)", "seed": int(seed), "meta": json.loads(META_U.read_text()),
+           "pooled_err_h": pooled, "best_direct": best, "PLUz": gz, "PLUz_reading": rd(gz), "PLUd": gd, "PLUd_reading": rd(gd),
+           "PLUa": {"dr_NU": D["NU"][0], "du_NU": D["NU"][1], "dr_CU": D["CU"][0], "du_CU": D["CU"][1], "dr_C": dC[0],
+                    "NU_restoration_share_of_C": D["NU"][0] / dC[0] if dC[0] > 0 else None},
+           "PLUc": cell}
+    for wd in ("NU", "CU"):
+        res.setdefault("coefficients", {})[wd] = {k: json.loads((S.RUNS / label_of(wd, "rkbm", seed) / "fold01" / "DONE.json").read_text()).get(k)
+                                                  for k in ("rest_kappa_l", "rest_kappa_b", "rest_damage_coef")}
+    (RES / f"pl_u_seed{seed}.json").write_text(json.dumps(res, indent=1) + "\n")
+    print(f"PL-U seed {seed} pooled effect error (h):", {m: round(v, 3) for m, v in pooled.items()}, "| best direct", best)
+    print(f"PL-U-z: {fmt(gz)} -> {rd(gz)} | PL-U-d: {fmt(gd)} -> {rd(gd)}")
+    print("PL-U-a:", res["PLUa"])
+    for k, v in cell.items():
+        print(k, "true %.2f h" % v["true_mean_h"], {m: round(x, 2) for m, x in v["pred_mean_h"].items()})
+
+
 if __name__ == "__main__":
     _ARGS = sys.argv[1:]; sys.argv = sys.argv[:1]
-    {"gamma": gamma, "build": build, "roll": roll, "truth": truth, "direct": direct, "score": score}[_ARGS[0]](*_ARGS[1:])
+    {"gamma": gamma, "build": build, "roll": roll, "truth": truth, "direct": direct, "score": score,
+     "build_u": build_u, "truth_u": truth_u, "score_u": score_u}[_ARGS[0]](*_ARGS[1:])
