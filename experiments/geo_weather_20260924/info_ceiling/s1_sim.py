@@ -215,11 +215,16 @@ def xb_units(world):
     return np.array(sp["xb"]["1"]["dev"]), np.array(sp["xb"]["1"]["outer"])
 
 
-def label_of(world, arm):
-    return f"v1xb_{arm}_s0" if world == "real" else f"s1{world}_{arm}_s0"
+def label_of(world, arm, seed="0"):
+    return f"v1xb_{arm}_s{seed}" if world == "real" else f"s1{world}_{arm}_s{seed}"
 
 
-def roll(world, arm):
+def cache_of(world, arm, seed="0"):
+    """Export cache; seed 0 keeps its original name (S2 amendment 1 added seeds 1-2)."""
+    return CACHE / (f"s1_{world}_{arm}.npz" if str(seed) == "0" else f"s1_{world}_{arm}_s{seed}.npz")
+
+
+def roll(world, arm, seed="0"):
     """Held-out stock paths (first 48 h) at the four origins; at +48 h also the two channel counterfactuals."""
     import torch
     from asymode import gcrk_train as G
@@ -227,7 +232,7 @@ def roll(world, arm):
     data = "v1D" if world == "real" else f"s1{world}"
     F0 = screen.load(data); dev, held = xb_units(world)
     arm_name = {**ARMS, **DIAG}[arm]
-    ck = torch.load(RUNS / label_of(world, arm) / "fold01" / "final.pt", weights_only=False); assert ck["arm"] == arm_name
+    ck = torch.load(RUNS / label_of(world, arm, seed) / "fold01" / "final.pt", weights_only=False); assert ck["arm"] == arm_name
     out = {}
     for d in ORIGINS:
         Fe = screen.attach_burden(screen.shift_origin(F0, d), data, d, "real")
@@ -238,8 +243,8 @@ def roll(world, arm):
             rk.off_r = True; out["P48_off_r"] = G.export(e, Fe, held)["P"].astype(np.float32)[:, :48]; rk.off_r = False
             rk.off_u = True; out["P48_off_u"] = G.export(e, Fe, held)["P"].astype(np.float32)[:, :48]; rk.off_u = False
     CACHE.mkdir(exist_ok=True)
-    np.savez_compressed(CACHE / f"s1_{world}_{arm}.npz", held=held, **out)
-    print(f"{world} {arm} exported", flush=True)
+    np.savez_compressed(cache_of(world, arm, seed), held=held, **out)
+    print(f"{world} {arm} seed {seed} exported", flush=True)
 
 
 # ---------------------------------------------------------------- readings (only after every fit has finished)
@@ -253,9 +258,9 @@ def world_ctx(world):
     return dict(n=n, w=F0["w"].astype(float), reg=F0["regime"].astype(str), fam=F0["family"].astype(str), org=org, data=data)
 
 
-def channel_deltas(world, arm, ctx, held):
+def channel_deltas(world, arm, ctx, held, seed="0"):
     """Design-weighted mean over held-out +48 h rows (y0 >= 1%, observed) of mean_t |P - P_off| for each channel."""
-    z = np.load(CACHE / f"s1_{world}_{arm}.npz"); j = ORIGINS.index(48)
+    z = np.load(cache_of(world, arm, seed)); j = ORIGINS.index(48)
     sel = ctx["org"][j]["sel"][held]; w = ctx["w"][held][sel]
     dr = np.abs(z["P48"] - z["P48_off_r"]).mean(1)[sel]; du = np.abs(z["P48"] - z["P48_off_u"]).mean(1)[sel]
     return float(np.average(dr, weights=w)), float(np.average(du, weights=w))

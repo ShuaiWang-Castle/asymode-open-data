@@ -236,5 +236,57 @@ def score_loss():
     print("L-S2 RKbF mean effect by cell (h):", {k: round(v, 2) for k, v in res["LS2"]["cells_pred_mean_h"].items()})
 
 
+# ---------------------------------------------------------------- amendment 1: seeds 1-2 of RKbM
+def score_seed(seed):
+    """S2-a, S2-z (zero-effect predictor) and RKbM's channel attribution (S1-a, S1-R criteria) for one seed. Direct models
+    are seed-free (s2_direct_<world>.npz). Run only after that seed's fits and exports."""
+    import extrapolation as X
+    from evidence import t90_of
+    fmt = lambda v: f"{100 * v[0]:+.1f}% [{100 * v[1]:+.1f}, {100 * v[2]:+.1f}]"  # noqa: E731
+    tr = np.load(CACHE / "s2_truth.npz"); dev, held = S.xb_units("N")
+    pred, rows, keep, D = {}, {}, {}, {}
+    for world in "NCD":
+        ctx = S.world_ctx(world); keep[world] = ctx; n = ctx["n"]; y0 = ctx["org"][J48]["y0"]; sel = ctx["org"][J48]["sel"]
+        r = np.zeros(n, bool); r[held] = sel[held]; rows[world] = r
+        D[world] = S.channel_deltas(world, "rkbm", ctx, held, seed)
+        z = np.load(S.cache_of(world, "rkbm", seed)); h = z["held"]
+        T = {k: np.full(n, np.nan) for k in ("f", "r", "u")}
+        T["f"][h] = t90_of(z["P48"].astype(float), y0[h]); T["r"][h] = t90_of(z["P48_off_r"].astype(float), y0[h]); T["u"][h] = t90_of(z["P48_off_u"].astype(float), y0[h])
+        pred[(world, "rkbm", "IR")] = T["r"] - T["f"]; pred[(world, "rkbm", "ID")] = T["u"] - T["f"]
+        dz = np.load(CACHE / f"s2_direct_{world}.npz")
+        for m in ("AFT_burden", "GBM_burden"):
+            eff = (dz[f"{m}_b0"] - dz[m])[J48 * n:(J48 + 1) * n]
+            pred[(world, m, "IR")] = eff; pred[(world, m, "ID")] = eff
+        for i in ("IR", "ID"):
+            pred[(world, "zero", i)] = np.zeros(n)
+    models = ("rkbm", "AFT_burden", "GBM_burden", "zero")
+    n = keep["N"]["n"]; w = keep["N"]["w"]
+    E = {m: np.concatenate([np.abs(pred[(wd, m, i)] - tr[f"{wd}_{i}"]) for wd, i in CELLS]) for m in models}
+    ok = np.concatenate([rows[wd] for wd, _ in CELLS]) & np.all([np.isfinite(v) for v in E.values()], 0)
+    W6, R6, F6 = np.tile(w, 6), np.tile(keep["N"]["reg"], 6), np.tile(keep["N"]["fam"], 6)
+    keys, g, counts = X.boot(R6, F6, ok)
+    G = lambda a, b: X.gain(E[a], E[b], ok, W6, g, counts)  # noqa: E731
+    pooled = {m: float(np.average(E[m][ok], weights=W6[ok])) for m in models}
+    best = min(("AFT_burden", "GBM_burden"), key=lambda m: pooled[m])
+    rd = lambda v: "PASS" if v[1] > 0 else "FAIL" if v[2] < 0 else "TIE"  # noqa: E731
+    ga, gz = G("rkbm", best), G("rkbm", "zero")
+    dr = {wd: D[wd][0] for wd in "NCD"}; du = {wd: D[wd][1] for wd in "NCD"}
+    a_C, a_D = dr["C"] >= 3 * du["C"], du["D"] >= 3 * dr["D"]
+    a_N = max(dr["N"], du["N"]) <= 0.25 * min(dr["C"], du["D"])
+    ctx_r = S.world_ctx("real"); dev_r, held_r = S.xb_units("real"); rr = S.channel_deltas("real", "rkbm", ctx_r, held_r, seed)
+    res = {"design": "registered (notes/S2_INTERVENTION_SCOPE_20261215_ZH.md, amendment 1)", "seed": int(seed),
+           "pooled_err_h": pooled, "best_direct": best, "S2a": ga, "S2a_reading": rd(ga), "S2z": gz, "S2z_reading": rd(gz),
+           "cells_pred_mean_h": {f"{wd}_{i}": float(np.average(pred[(wd, "rkbm", i)][rows[wd]], weights=w[rows[wd]])) for wd, i in CELLS},
+           "S1a": {"C_restoration_ge_3x": bool(a_C), "D_damage_ge_3x": bool(a_D), "N_both_small": bool(a_N), "PASS": bool(a_C and a_D and a_N), "dr": dr, "du": du},
+           "S1R": {"restoration": rr[0], "damage": rr[1], "attributed_to_restoration": bool(rr[0] >= 3 * rr[1]),
+                   "coefficients": {k: json.loads((S.RUNS / S.label_of("real", "rkbm", seed) / "fold01" / "DONE.json").read_text()).get(k)
+                                    for k in ("rest_kappa_l", "rest_kappa_b", "rest_damage_coef")}}}
+    (RES / f"s2_seed{seed}.json").write_text(json.dumps(res, indent=1) + "\n")
+    print(f"seed {seed} pooled effect error (h):", {m: round(v, 3) for m, v in pooled.items()}, "| best direct", best)
+    print(f"S2-a: {fmt(ga)} -> {rd(ga)} | S2-z: {fmt(gz)} -> {rd(gz)}")
+    print("RKbM mean effect by cell (h):", {k: round(v, 2) for k, v in res["cells_pred_mean_h"].items()})
+    print("S1-a:", res["S1a"]); print("S1-R:", res["S1R"])
+
+
 if __name__ == "__main__":
-    {"truth": truth, "direct": direct, "score": score, "score_loss": score_loss}[sys.argv[1]](*sys.argv[2:])
+    {"truth": truth, "direct": direct, "score": score, "score_loss": score_loss, "score_seed": score_seed}[sys.argv[1]](*sys.argv[2:])
