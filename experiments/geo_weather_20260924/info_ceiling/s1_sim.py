@@ -207,6 +207,7 @@ def split():
 # ---------------------------------------------------------------- held-out exports (after the fits)
 RUNS = ROOT / "runs" / "geo_weather_20260924"
 ARMS = {"rkbm": "W+Cin+RKb", "rkm": "W+Cin+RK", "rkum": "W+Cin+RKu"}
+DIAG = {"rkbf": "W+Cin+RKb"}     # S1-L (notes/S1L_LOSS_DIAGNOSTIC_SCOPE_20261216_ZH.md): the two-channel arm trained with MSE
 
 
 def xb_units(world):
@@ -225,11 +226,12 @@ def roll(world, arm):
     torch.set_num_threads(2)
     data = "v1D" if world == "real" else f"s1{world}"
     F0 = screen.load(data); dev, held = xb_units(world)
-    ck = torch.load(RUNS / label_of(world, arm) / "fold01" / "final.pt", weights_only=False); assert ck["arm"] == ARMS[arm]
+    arm_name = {**ARMS, **DIAG}[arm]
+    ck = torch.load(RUNS / label_of(world, arm) / "fold01" / "final.pt", weights_only=False); assert ck["arm"] == arm_name
     out = {}
     for d in ORIGINS:
         Fe = screen.attach_burden(screen.shift_origin(F0, d), data, d, "real")
-        e = G.Engine(Fe, dev[:64], None, 0, ARMS[arm]); e.model.load_state_dict(ck["model_state"]); e.stats = ck["stats"]
+        e = G.Engine(Fe, dev[:64], None, 0, arm_name); e.model.load_state_dict(ck["model_state"]); e.stats = ck["stats"]
         rk = e.model.rest; rk.open = True
         out[f"P{d}"] = G.export(e, Fe, held)["P"].astype(np.float32)[:, :48]
         if d == 48:

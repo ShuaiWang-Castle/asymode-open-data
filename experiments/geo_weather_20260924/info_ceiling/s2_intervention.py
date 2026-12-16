@@ -184,5 +184,57 @@ def score():
         print(k, "true %.2f h" % v["true_mean_h"], {m: round(x, 2) for m, x in v["pred_mean_h"].items()})
 
 
+# ---------------------------------------------------------------- S1-L readings (notes/S1L_LOSS_DIAGNOSTIC_SCOPE_20261216_ZH.md)
+def score_loss():
+    """Channel attribution of RKbF (the two-channel arm trained with MSE; criteria of S1-a), its attribution on the real
+    XB split, and its S2 effect error against AFT_burden, the zero-effect predictor and RKbM. Run only after the four
+    RKbF fits and exports."""
+    import extrapolation as X
+    from evidence import t90_of
+    fmt = lambda v: f"{100 * v[0]:+.1f}% [{100 * v[1]:+.1f}, {100 * v[2]:+.1f}]"  # noqa: E731
+    res = {"design": "registered (notes/S1L_LOSS_DIAGNOSTIC_SCOPE_20261216_ZH.md)"}
+    D, keep, rows = {}, {}, {}
+    dev, held = S.xb_units("N")
+    for world in "NCD":
+        ctx = S.world_ctx(world); keep[world] = ctx
+        D[world] = {a: S.channel_deltas(world, a, ctx, held) for a in ("rkbm", "rkbf")}
+    dr = {w: D[w]["rkbf"][0] for w in "NCD"}; du = {w: D[w]["rkbf"][1] for w in "NCD"}
+    a_C, a_D = dr["C"] >= 3 * du["C"], du["D"] >= 3 * dr["D"]
+    a_N = max(dr["N"], du["N"]) <= 0.25 * min(dr["C"], du["D"])
+    res["La"] = {"C_restoration_ge_3x": bool(a_C), "D_damage_ge_3x": bool(a_D), "N_both_small": bool(a_N), "PASS": bool(a_C and a_D and a_N), "dr": dr, "du": du}
+    res["Lb"] = {"damage_share_D": {a: D["D"][a][1] / (D["D"][a][0] + D["D"][a][1]) for a in ("rkbm", "rkbf")}}
+    ctx_r = S.world_ctx("real"); dev_r, held_r = S.xb_units("real"); rr = S.channel_deltas("real", "rkbf", ctx_r, held_r)
+    lab = "restoration" if rr[0] >= 3 * rr[1] else "damage" if rr[1] >= 3 * rr[0] else "mixed"
+    res["LR"] = {"restoration": rr[0], "damage": rr[1], "reading": lab,
+                 "coefficients": {k: json.loads((S.RUNS / S.label_of("real", "rkbf") / "fold01" / "DONE.json").read_text()).get(k)
+                                  for k in ("rest_kappa_l", "rest_kappa_b", "rest_damage_coef")}}
+    tr = np.load(CACHE / "s2_truth.npz"); pred = {}
+    for world in "NCD":
+        ctx = keep[world]; n = ctx["n"]; y0 = ctx["org"][J48]["y0"]; sel = ctx["org"][J48]["sel"]
+        r = np.zeros(n, bool); r[held] = sel[held]; rows[world] = r
+        for arm in ("rkbm", "rkbf"):
+            z = np.load(CACHE / f"s1_{world}_{arm}.npz"); h = z["held"]
+            T = {k: np.full(n, np.nan) for k in ("f", "r", "u")}
+            T["f"][h] = t90_of(z["P48"].astype(float), y0[h]); T["r"][h] = t90_of(z["P48_off_r"].astype(float), y0[h]); T["u"][h] = t90_of(z["P48_off_u"].astype(float), y0[h])
+            pred[(world, arm, "IR")] = T["r"] - T["f"]; pred[(world, arm, "ID")] = T["u"] - T["f"]
+        dz = np.load(CACHE / f"s2_direct_{world}.npz"); eff = (dz["AFT_burden_b0"] - dz["AFT_burden"])[J48 * n:(J48 + 1) * n]
+        for i in ("IR", "ID"):
+            pred[(world, "AFT_burden", i)] = eff; pred[(world, "zero", i)] = np.zeros(n)
+    models = ("rkbf", "rkbm", "AFT_burden", "zero")
+    n = keep["N"]["n"]; w = keep["N"]["w"]
+    E = {m: np.concatenate([np.abs(pred[(wd, m, i)] - tr[f"{wd}_{i}"]) for wd, i in CELLS]) for m in models}
+    ok = np.concatenate([rows[wd] for wd, _ in CELLS]) & np.all([np.isfinite(v) for v in E.values()], 0)
+    W6, R6, F6 = np.tile(w, 6), np.tile(keep["N"]["reg"], 6), np.tile(keep["N"]["fam"], 6)
+    keys, g, counts = X.boot(R6, F6, ok)
+    res["LS2"] = {"pooled_err_h": {m: float(np.average(E[m][ok], weights=W6[ok])) for m in models},
+                  "RKbF_vs": {b: X.gain(E["rkbf"], E[b], ok, W6, g, counts) for b in ("AFT_burden", "zero", "rkbm")},
+                  "cells_pred_mean_h": {f"{wd}_{i}": float(np.average(pred[(wd, "rkbf", i)][rows[wd]], weights=w[rows[wd]])) for wd, i in CELLS}}
+    (RES / "s1l_loss_diagnostic.json").write_text(json.dumps(res, indent=1) + "\n")
+    print("L-a:", res["La"]); print("L-b:", res["Lb"]); print("L-R:", res["LR"])
+    print("L-S2 pooled (h):", {m: round(v, 3) for m, v in res["LS2"]["pooled_err_h"].items()},
+          {b: fmt(v) for b, v in res["LS2"]["RKbF_vs"].items()})
+    print("L-S2 RKbF mean effect by cell (h):", {k: round(v, 2) for k, v in res["LS2"]["cells_pred_mean_h"].items()})
+
+
 if __name__ == "__main__":
-    {"truth": truth, "direct": direct, "score": score}[sys.argv[1]](*sys.argv[2:])
+    {"truth": truth, "direct": direct, "score": score, "score_loss": score_loss}[sys.argv[1]](*sys.argv[2:])
