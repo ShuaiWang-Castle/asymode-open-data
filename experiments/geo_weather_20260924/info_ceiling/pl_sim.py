@@ -10,13 +10,15 @@ exogenous: neither the simulation nor the interventions change it. Worlds N / C 
     python pl_sim.py direct <N|C|D>                    AFT_burden / GBM_burden refitted on the world; effect of burden -> 0
     python pl_sim.py score [seed]                      readings (only after that seed's fits, exports, direct fits and truth)
 
-LightGBM is imported first (two OpenMP runtimes crash on macOS otherwise).
+LightGBM is imported first, and only for `direct` (two OpenMP runtimes crash on macOS otherwise; `roll` segfaulted with it loaded).
 """
 from __future__ import annotations
 
-import lightgbm  # noqa: F401  (first)
 import json
 import sys
+
+if len(sys.argv) > 1 and sys.argv[1] == "direct":
+    import lightgbm  # noqa: F401  (direct fits only, loaded before torch; with LightGBM loaded, torch's threaded forward pass segfaults)
 
 import numpy as np
 
