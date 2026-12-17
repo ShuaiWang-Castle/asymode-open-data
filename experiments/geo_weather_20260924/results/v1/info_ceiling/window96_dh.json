@@ -1,0 +1,16 @@
+{
+ "chosen": {
+  "DH": {
+   "inputs": "S+H+W",
+   "hidden": 64,
+   "weight_decay": 0.01
+  },
+  "DHb": {
+   "inputs": "S+B+H",
+   "hidden": 64,
+   "weight_decay": 0.01
+  }
+ },
+ "training_rows": 505,
+ "held_out_rows": 346
+}

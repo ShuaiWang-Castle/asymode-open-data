@@ -1,0 +1,41 @@
+{
+ "chosen": {
+  "GBM_none": {
+   "inputs": "S+H",
+   "num_leaves": 4,
+   "min_data_in_leaf": 30,
+   "rounds": 200,
+   "objective": "l1"
+  },
+  "AFT_none": {
+   "inputs": "S+H",
+   "dist": "loglogistic",
+   "lambda": 10.0,
+   "converged_inner": "144/144",
+   "converged_final": true
+  },
+  "GBM_burden": {
+   "inputs": "S+B+H",
+   "num_leaves": 8,
+   "min_data_in_leaf": 30,
+   "rounds": 200,
+   "objective": "l1"
+  },
+  "GBMlt_burden": {
+   "inputs": "S+B+H",
+   "num_leaves": 4,
+   "min_data_in_leaf": 30,
+   "rounds": 50,
+   "objective": "regression (L2), linear leaves"
+  },
+  "AFT_burden": {
+   "inputs": "S+B+H+W",
+   "dist": "lognormal",
+   "lambda": 10.0,
+   "converged_inner": "144/144",
+   "converged_final": true
+  }
+ },
+ "training_rows": 505,
+ "held_out_rows": 346
+}
