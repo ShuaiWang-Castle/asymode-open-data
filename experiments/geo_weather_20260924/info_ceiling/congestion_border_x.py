@@ -6,6 +6,7 @@ Reads the BD step table (sample F). Each county-episode's ring parts at its firs
 county + storm x 6 h (no county-episode effects, which would absorb the origin-fixed parts); CR1 errors by storm.
   python congestion_border_x.py smoke   -> shapes and sample sizes only, no coefficients
   python congestion_border_x.py         -> results/v1/info_ceiling/congestion_border_x.json
+  python congestion_border_x.py large   -> post hoc BDX-L (county peak >= 25%) -> congestion_border_x_large.json
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ _ARGS = sys.argv[1:]
 sys.argv = sys.argv[:1]
 from congestion_border import BSTEPS, PSEUDO_SEEDS, part_mats
 from congestion_fe import demean
-from congestion_replication import SINCE, county_table, haversine
+from congestion_replication import EPS, SINCE, county_table, haversine
 from probe import RES
 
 PARTS = ["s0", "o0", "s1", "o1", "r2", "r3"] + [f"{p}0_{s}" for s in PSEUDO_SEEDS for p in ("sp", "op")]
@@ -48,12 +49,13 @@ def cr1v(y, X, cl):
     return b, V, stats.t.ppf(.975, G - 1)
 
 
-def fit_g(S: pd.DataFrame, xcols, ratio=None) -> dict:
-    """dy on xcols + own log stock + since bins; fixed effects county + storm x 6 h; CR1 by storm.
-    ratio = (numerator, denominator) column names: their coefficient ratio with a delta-method 95% interval."""
+def fit_g(S: pd.DataFrame, xcols, ratio=None, unit="cty") -> dict:
+    """dy on xcols + own log stock + since bins; fixed effects unit (county, or "ep" = county-episode as in BD)
+    + storm x 6 h; CR1 by storm. ratio = (numerator, denominator) column names: their coefficient ratio with a
+    delta-method 95% interval."""
     since = S["since"].to_numpy()
     ctrl = np.c_[S["ls"].to_numpy(), np.stack([(since >= s_) for s_ in SINCE], 1).astype(float)]
-    cty = np.unique(S["cty"].to_numpy().astype(np.int64), return_inverse=True)[1]
+    cty = np.unique(S[unit].to_numpy().astype(np.int64), return_inverse=True)[1]
     st6 = np.unique(S["clA"].to_numpy().astype(np.int64) * 100000 + S["tabs"].to_numpy().astype(np.int64) // 6, return_inverse=True)[1]
     X = np.c_[S[list(xcols)].to_numpy(float), ctrl]
     Z = demean(np.c_[S["dy"].to_numpy(float), X], [cty, st6], np.ones(len(S)))
@@ -126,5 +128,33 @@ def main(smoke: bool) -> None:
     print("BDX verdict:", verdict, flush=True)
 
 
+def large() -> None:
+    """Post hoc BDX-L (plan in the note before running): episodes whose county peak share is >= 25%."""
+    A = origin_fixed(pd.read_parquet(BSTEPS))
+    peak = A.groupby("ep")["ls"].transform("first")
+    L = A[peak >= np.log(0.25 + EPS)].reset_index(drop=True)
+    both = (L["cs0"] > 0) & (L["co0"] > 0)
+    q0 = L["co0"] / (L["cs0"] + L["co0"]).where(lambda s: s > 0)
+    Lb = L[both & (q0 >= .5)].reset_index(drop=True)
+    xd = ["s0", "o0", "s1", "o1", "r2", "r3"]
+    fits = {"BDX_a_L": fit_g(L, XD, ratio=("o0_g", "s0_g")), "BDX_b_L": fit_g(Lb, XD, ratio=("o0_g", "s0_g")),
+            "BD_a_L": fit_g(L, xd, ratio=("o0", "s0"), unit="ep"), "BD_b_L": fit_g(Lb, xd, ratio=("o0", "s0"), unit="ep")}
+    r = fits["BDX_b_L"].get("ratio")
+    reading = ("unclear" if r is None else "origin association mostly same-state in the largest outages" if r[2] < 0.5 else
+               "not organized by state lines in the largest outages either" if r[1] <= 1.0 <= r[2] else "unclear")
+    out = {"design": "post hoc BDX-L (notes/BORDER_JURISDICTION_SCOPE_20261216_ZH.md); does not change BD or BDX",
+           "threshold_peak_share": 0.25, "fits": fits, "reading": reading}
+    (RES / "congestion_border_x_large.json").write_text(json.dumps(out, indent=1))
+    f_ = lambda v: "absorbed" if v is None else f"{v[0]:+.4f} [{v[1]:+.4f}, {v[2]:+.4f}]"  # noqa: E731
+    for k, (bs, bo) in (("BDX_a_L", ("s0_g", "o0_g")), ("BDX_b_L", ("s0_g", "o0_g")), ("BD_a_L", ("s0", "o0")), ("BD_b_L", ("s0", "o0"))):
+        d = fits[k]
+        print(f"{k}: beta_S0 {f_(d[bs])} | beta_O0 {f_(d[bo])} | R {f_(d.get('ratio'))} | {d['n_steps']} steps, "
+              f"{d['n_episodes']} episodes, {d['n_storms']} storms", flush=True)
+    print("BDX-L reading:", reading, flush=True)
+
+
 if __name__ == "__main__":
-    main(smoke=bool(_ARGS) and _ARGS[0] == "smoke")
+    if _ARGS and _ARGS[0] == "large":
+        large()
+    else:
+        main(smoke=bool(_ARGS) and _ARGS[0] == "smoke")
