@@ -3,10 +3,12 @@ with a 96 h window at the two origins that observe 96 h after the origin (+24, +
 (97 = not reached).
 
     python window96.py roll                         ODE arms (XB checkpoints) rolled out 96 h -> evidence_cache/w96_<arm>_d<origin>.npz
-    python window96.py direct [smoke]               AFT / LightGBM / LightGBM linear-tree / DH, 96 h target -> evidence_cache/w96_<model>.npy
+    python window96.py direct [smoke]               AFT / LightGBM / LightGBM linear-tree, 96 h target -> evidence_cache/w96_<model>.npy
+    python window96.py dh [smoke]                   DH / DHb, 96 h target (own process: LightGBM training followed by torch's
+                                                    OpenMP deadlocks on macOS; torch single-threaded as ml_family_dh)
     python window96.py fit <arm> [smoke] [seed=N]   G1/T6 trajectory hosts, early stopping on the 96 h error -> evidence_cache/w96_<arm>.npz
     python window96.py score [partial]              readings W1-W3 (partial: before the learned hosts finish) and W4 -> results/v1/info_ceiling/window96.json
-LightGBM and torch are imported inside the functions (LightGBM first, only in `direct`).
+LightGBM and torch are imported inside the functions; `direct` never imports torch, `dh` never trains LightGBM.
 """
 from __future__ import annotations
 
@@ -172,8 +174,6 @@ def direct(smoke: str = "") -> None:
     import lightgbm  # noqa: F401  (must load before torch)
     import extrapolation as X
     from baselines import AFT_DISTS, AFT_LAMBDAS, GBM_GRID, GBM_ROUNDS, SETS, design, inner_splits, standardise
-    import torch
-    torch.set_num_threads(2)
     smoke = smoke == "smoke"
     ctx = setup(); n = ctx["n"]; W4 = ctx["W4"]; fam_u = ctx["fam"]
     To, SEL = obs96(ctx); blk = features96(ctx); U4 = np.tile(np.arange(n), 4); dev, held = X.xb_split()
@@ -228,6 +228,39 @@ def direct(smoke: str = "") -> None:
         o = np.full(4 * n, np.nan); o[te] = aft_predict_h(p, Xb, dist); out[f"AFT_{c}"] = o
         chosen[f"AFT_{c}"] = {"inputs": "+".join(sets[si]), "dist": dist, "lambda": lam, "converged_inner": f"{conv}/{tot}", "converged_final": ok}
         print(f"  AFT_{c}: chosen {chosen[f'AFT_{c}']}", flush=True)
+    if smoke:
+        print("smoke done (nothing saved)", flush=True); return
+    CACHE.mkdir(exist_ok=True)
+    for k, v in out.items():
+        np.save(CACHE / f"w96_{k}.npy", v)
+    (RES / "window96_direct.json").write_text(json.dumps({"chosen": chosen, "training_rows": int(tr_u.sum()), "held_out_rows": int(te.sum())}, indent=1) + "\n")
+    print("direct done", flush=True)
+
+
+def dh(smoke: str = "") -> None:
+    """DH / DHb with the 96 h target (registered with the direct models; a separate process, see the module docstring)."""
+    import lightgbm  # noqa: F401  (import only, before torch, as ml_family_dh; never trained in this process)
+    import extrapolation as X
+    from baselines import SETS, design, inner_splits, standardise
+    import torch
+    torch.set_num_threads(1)
+    smoke = smoke == "smoke"
+    ctx = setup(); n = ctx["n"]; W4 = ctx["W4"]; fam_u = ctx["fam"]
+    To, SEL = obs96(ctx); blk = features96(ctx); U4 = np.tile(np.arange(n), 4); dev, held = X.xb_split()
+    tr_u, te = np.isin(U4, dev) & SEL, np.isin(U4, held) & SEL
+    g_u = np.full(n, -1); g_u[dev] = inner_splits(dev, fam_u, X.INNER_K); g4 = g_u[U4]
+    out, chosen = {}, {}
+
+    def inner(fn, X_):
+        e0 = e1 = 0.0
+        for gi in range(4):
+            a, b = tr_u & (g4 != gi), tr_u & (g4 == gi)
+            pr = fn(X_[a], To[a], W4[a], X_[b])
+            e0 += float(np.sum(W4[b] * np.abs(pr - To[b]))); e1 += float(W4[b].sum())
+        return e0 / e1
+
+    for c, sets in SETS.items():
+        sets = sets[:1] if smoke else sets
         m = "DHb" if c == "burden" else "DH"; sc = {}
         for si, gs in enumerate(sets):
             X_ = design(blk, gs)
@@ -247,8 +280,8 @@ def direct(smoke: str = "") -> None:
     CACHE.mkdir(exist_ok=True)
     for k, v in out.items():
         np.save(CACHE / f"w96_{k}.npy", v)
-    (RES / "window96_direct.json").write_text(json.dumps({"chosen": chosen, "training_rows": int(tr_u.sum()), "held_out_rows": int(te.sum())}, indent=1) + "\n")
-    print("direct done", flush=True)
+    (RES / "window96_dh.json").write_text(json.dumps({"chosen": chosen, "training_rows": int(tr_u.sum()), "held_out_rows": int(te.sum())}, indent=1) + "\n")
+    print("dh done", flush=True)
 
 
 # ---------------------------------------------------------------- learned trajectory hosts (G1 / T6), 96 h early stopping
@@ -459,4 +492,5 @@ def score(*opts: str) -> None:
 
 if __name__ == "__main__":
     cmd = _ARGS[0]
-    {"roll": lambda: roll(), "direct": lambda: direct(*_ARGS[1:]), "fit": lambda: fit(*_ARGS[1:]), "score": lambda: score(*_ARGS[1:])}[cmd]()
+    {"roll": lambda: roll(), "direct": lambda: direct(*_ARGS[1:]), "dh": lambda: dh(*_ARGS[1:]), "fit": lambda: fit(*_ARGS[1:]),
+     "score": lambda: score(*_ARGS[1:])}[cmd]()

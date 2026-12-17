@@ -55,3 +55,9 @@
 
 ## 实现
 `info_ceiling/window96.py`（roll / direct / fit / score）→ `results/v1/info_ceiling/window96.json`，预测缓存为 `evidence_cache/w96_*`。
+
+## 实现修正（00:52，在任何完整运行之前；不改变设计）
+- 冒烟运行发现：同一进程里先训练 LightGBM、再跑 torch 的多线程运算，会在 macOS 上因两个 OpenMP 运行时而死锁。
+- 所以 DH / DHb 改到单独的进程（`window96.py dh`）。这个进程只导入、不训练 LightGBM，torch 单线程，与 G1 的 `ml_family_dh.py` 相同。
+- 设计、网格、输入、目标都不变。
+- ODE 推演已完成：前 48 h 与登记的 XB 推演逐点一致（脚本内断言）。没有计算任何读数。
