@@ -20,13 +20,14 @@ from sklearn.linear_model import QuantileRegressor  # noqa: E402
 
 E = P3.E
 SMOKE = bool(_ARGS) and _ARGS[0] == "smoke"
-OUT = E.RES / ("rt_ph32_smoke.json" if SMOKE else "rt_ph32.json")
+REFS2 = bool(_ARGS) and _ARGS[0] == "refs2"        # PH32b: readings for WCP and COCQR only
+OUT = E.RES / ("rt_ph32_smoke.json" if SMOKE else ("rt_ph32b.json" if REFS2 else "rt_ph32.json"))
 SEEDS = (0,) if SMOKE else tuple(range(10))
 EDGES = np.asarray((10, 20, 50))
 NC = 4
 AL = 0.10
-REF = ("CONF1", "KIND", "CONF", "CQR", "CC", "DEC", "C3")
-NEWM = ("SZA", "SZC", "MVK", "C3SZA")
+REF = ("WCP", "COCQR", "C3") if REFS2 else ("CONF1", "KIND", "CONF", "CQR", "CC", "DEC", "C3")
+NEWM = () if REFS2 else ("SZA", "SZC", "MVK", "C3SZA")
 FRACS = (0.0, 0.25, 0.5)
 NDRAW = 2 if SMOKE else 10
 
@@ -148,6 +149,8 @@ def main():
             acc = P3.accumulate(Pt, Ptr, REF, AL, f"ph32{origin}{sp}", seeds=SEEDS)
             acc.update(accumulate_new(Pt, Ptr, NEWM, kinds))
             r = readings(Pt, acc, CL, ids)
+            if REFS2:
+                out.setdefault(origin, {})[sp] = r; print(origin, sp, "done", flush=True); continue
             S, C, K, ST, W, N = pool(Ptr, "CONF1", 0, kinds); big = np.unique(ST[C == NC - 1]); lc = {}
             for fr in FRACS:
                 rows = []
