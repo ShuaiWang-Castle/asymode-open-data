@@ -55,6 +55,7 @@ POOL_ARMS = ("IND", "CONF", "C3", "DEC")
 DEC_COMP = (("C3", "IND"), ("C3", "CONF"), ("C3", "ATCC"), ("C3", "CONF1"), ("C3", "CQR"), ("C3", "COCQR"), ("C3", "NFC"), ("C3", "ATC"),
             ("C3", "C3P"), ("C3", "C3R"), ("C3", "C3L"), ("C3", "DEC"), ("C3", "STR"), ("CONF", "IND"), ("ATCC", "IND"), ("DEC", "CONF"))
 TOT_ALPHA = 0.10
+DUMP = {}                                                         # post hoc (PH1-PH2): per-group arrays, filled only by the "dump" stage
 
 
 def jsonable(x):
@@ -175,7 +176,7 @@ def run(split, smoke):
             us = np.unique(gs["cell2"][1]); half = np.zeros(len(us), int); half[np.random.default_rng([SEED, 21, sd]).permutation(len(us))[: len(us) // 2]] = 1
             hmap = dict(zip(us.tolist(), half.tolist()))
             hf = {k: np.array([hmap.get(s_, 0) for s_ in gs[k][1]]) for k in KINDS}
-            rd = {k: {} for k in KINDS}; adj_tot = {}
+            rd = {k: {} for k in KINDS}; adj_tot = {}; FACS = {}
             for al in scc.ALPHAS:
                 c2 = "cell2"; q = {}
                 for b in set(base_of[a] for a in arms):
@@ -202,6 +203,7 @@ def run(split, smoke):
                         else:
                             fa[h] = scc.conformal_q(s_[cal], al)
                     fac[a] = fa
+                FACS[str(al)] = {a_: (fa_ if not isinstance(fa_[0], dict) else {h: list(v.values()) for h, v in fa_.items()}) for a_, fa_ in fac.items()}
                 for k in KINDS:
                     nbk = np.searchsorted(scc.CONF_BINS, ng[k], side="right") - 1; yk, T0k = TYg[k], T0g[k]
                     for a in arms:
@@ -271,6 +273,11 @@ def run(split, smoke):
                 dec[f"p{p:g}_t{t:g}"] = dd
             e["decision"] = dec; e["storms"] = len(storms)
             res[mg] = e
+            if DUMP.get("on"):
+                DUMP[f"s{sd}_{mg}"] = dict(groups={k: dict(n=ng[k], storm=gs[k][1], half=hf[k], DE=DEg[k], y=TYg[k], T0=T0g[k],
+                                           cov={a: np.array([rd[k][a][str(al)]["cov"] for al in scc.ALPHAS]) for a in arms},
+                                           wk={a: np.array([rd[k][a][str(al)]["wk"] for al in scc.ALPHAS]) for a in arms}) for k in KINDS},
+                                           fac_by_alpha=FACS)
             if smoke:
                 Xs_ok = all(np.allclose(np.sort(X[a], 1), np.sort(X["IND"], 1)) for a in ("C3", "C3P"))
                 print(f"  smoke J29 {split} seed {sd} {mg}: regions {len(gs['cell2'][0])} | 4-degree {len(gs['cell4'][0])} | storms {len(gs['storm'][0])} | "
@@ -283,7 +290,7 @@ def run(split, smoke):
         print(f"  J29 {split} seed {sd}: storms {res['AN']['storms']} | pooled regret " + json.dumps({a: round(x, 4) for a, x in d0["pooled_regret"].items()})
               + " | C3 vs IND " + f_(d0["pooled_gain"]["C3_vs_IND"]) + " | C3 vs CONF " + f_(d0["pooled_gain"]["C3_vs_CONF"]) + " | C3 vs ATCC "
               + f_(d0["pooled_gain"]["C3_vs_ATCC"]), flush=True)
-    if not smoke:
+    if not smoke and not DUMP.get("on"):
         (jn.PARTS / f"J29_{split}.json").write_text(json.dumps(jsonable(out)))
     return out
 
@@ -323,3 +330,7 @@ if __name__ == "__main__":
         run(_ARGS[1], False)
     elif stage == "collect":
         collect()
+    elif stage == "dump":                                         # post hoc PH1-PH2 (notes/SCC_20261220_ZH.md): same run, per-group arrays saved
+        DUMP["on"] = True; run(_ARGS[1], False); DUMP.pop("on")
+        import pickle
+        (jn.PARTS / f"J29_{_ARGS[1]}_dump.pkl").write_bytes(pickle.dumps(DUMP))
