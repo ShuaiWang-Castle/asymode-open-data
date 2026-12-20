@@ -1,0 +1,174 @@
+{
+ "hindcast_J4": {
+  "TE_aggregates": 1.4774898246114656,
+  "TE_clusters": 2.135433109094172,
+  "Size_aggregates": 0.955256535235937,
+  "Size_clusters": 1.9920605940386908,
+  "n_per_kind": {
+   "cell4": 1065,
+   "compact10": 186,
+   "compact20": 112,
+   "compact5": 300,
+   "corridor10": 186,
+   "corridor20": 112,
+   "corridor5": 300,
+   "state": 1135,
+   "storm": 518
+  },
+  "clusters_per_kind": {
+   "cell4": 255,
+   "compact10": 93,
+   "compact20": 56,
+   "compact5": 150,
+   "corridor10": 93,
+   "corridor20": 56,
+   "corridor5": 150,
+   "state": 318,
+   "storm": 518
+  },
+  "n_per_class": [
+   2770,
+   1385,
+   797,
+   164
+  ],
+  "clusters_per_class": [
+   502,
+   207,
+   111,
+   66
+  ]
+ },
+ "hindcast_J11": {
+  "TE_aggregates": 1.4174230298786923,
+  "TE_clusters": 2.0139116316006547,
+  "Size_aggregates": 1.15842597347787,
+  "Size_clusters": 1.8817815968083882,
+  "n_per_kind": {
+   "cell4": 877,
+   "compact10": 216,
+   "compact20": 126,
+   "compact5": 360,
+   "corridor10": 216,
+   "corridor20": 126,
+   "corridor5": 360,
+   "state": 929,
+   "storm": 475
+  },
+  "clusters_per_kind": {
+   "cell4": 282,
+   "compact10": 108,
+   "compact20": 63,
+   "compact5": 180,
+   "corridor10": 108,
+   "corridor20": 63,
+   "corridor5": 180,
+   "state": 300,
+   "storm": 475
+  },
+  "n_per_class": [
+   2558,
+   1248,
+   544,
+   96
+  ],
+  "clusters_per_class": [
+   466,
+   235,
+   138,
+   73
+  ]
+ },
+ "daily_J4": {
+  "TE_aggregates": 2.1799412284478183,
+  "TE_clusters": 4.380800102037279,
+  "Size_aggregates": 1.4614995835972464,
+  "Size_clusters": 3.7188383863666394,
+  "n_per_kind": {
+   "cell4": 395,
+   "compact10": 94,
+   "compact20": 40,
+   "compact5": 224,
+   "corridor10": 94,
+   "corridor20": 40,
+   "corridor5": 224,
+   "scattered10": 94,
+   "scattered20": 40,
+   "state": 468,
+   "storm": 309,
+   "utility": 1110
+  },
+  "clusters_per_kind": {
+   "cell4": 119,
+   "compact10": 24,
+   "compact20": 9,
+   "compact5": 60,
+   "corridor10": 24,
+   "corridor20": 9,
+   "corridor5": 60,
+   "scattered10": 24,
+   "scattered20": 9,
+   "state": 139,
+   "storm": 166,
+   "utility": 118
+  },
+  "n_per_class": [
+   2236,
+   925,
+   327,
+   56
+  ],
+  "clusters_per_class": [
+   166,
+   89,
+   41,
+   13
+  ]
+ },
+ "daily_J11": {
+  "TE_aggregates": 3.2117906543028223,
+  "TE_clusters": 6.750471013308874,
+  "Size_aggregates": 2.1108024499749476,
+  "Size_clusters": 5.497243186023732,
+  "n_per_kind": {
+   "cell4": 235,
+   "compact10": 54,
+   "compact20": 16,
+   "compact5": 122,
+   "corridor10": 54,
+   "corridor20": 16,
+   "corridor5": 122,
+   "scattered10": 54,
+   "scattered20": 16,
+   "state": 244,
+   "storm": 213,
+   "utility": 498
+  },
+  "clusters_per_kind": {
+   "cell4": 85,
+   "compact10": 15,
+   "compact20": 3,
+   "compact5": 36,
+   "corridor10": 15,
+   "corridor20": 3,
+   "corridor5": 36,
+   "scattered10": 15,
+   "scattered20": 3,
+   "state": 89,
+   "storm": 120,
+   "utility": 81
+  },
+  "n_per_class": [
+   1190,
+   484,
+   164,
+   26
+  ],
+  "clusters_per_class": [
+   119,
+   59,
+   25,
+   5
+  ]
+ }
+}
