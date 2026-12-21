@@ -90,8 +90,9 @@ def overlap(G_old, G_new, loc):
                 cache = {s: O}
             O = cache[s]; a = np.zeros(ns, bool); a[[pos[s][int(x)] for x in m]] = True
             if len(O):
-                inter = O @ a; union = O.sum(1) + a.sum() - inter; js[i] = float((inter / union).max())
+                inter = O.astype(np.int64) @ a.astype(np.int64); union = O.sum(1) + a.sum() - inter      # integer counts (a bool product is a logical OR); js[i] = float((inter / union).max())
             sh[i] = a.sum() / ns
+        assert (js >= sh - 1e-12).all() and (js < 1).all()   # the whole storm is an original-kind aggregate; identical sets were dropped
         out[k] = (js, sh, np.asarray(sto, dtype=np.int64), np.array([len(m) for m in mem]))
     return out
 
