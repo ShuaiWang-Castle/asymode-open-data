@@ -1,0 +1,80 @@
+{
+ "jobs_started_in_loaded_hours": 12693,
+ "weather_share_of_them": 0.27369416213661074,
+ "base": {
+  "job_hours": 259372.41250305902,
+  "customer_hours": 5207088.341526155,
+  "over24": 48833.0,
+  "over48": 18000.0
+ },
+ "readings": {
+  "queue, bins": {
+   "check: largest relative change of a duration without a plan": 0.02231290322379209,
+   "crews x 1.25": {
+    "job_hours": 0.02067567744119847,
+    "customer_hours": 0.01706916643958789,
+    "over24": 0.019146104228524585,
+    "over48": 0.013888117326815164
+   },
+   "crews x 1.5": {
+    "job_hours": 0.0369874322854189,
+    "customer_hours": 0.03213949994523746,
+    "over24": 0.03608067984027852,
+    "over48": 0.030331648241764375
+   },
+   "crews x 2": {
+    "job_hours": 0.06150728113259585,
+    "customer_hours": 0.0587076826171542,
+    "over24": 0.07730111600286682,
+    "over48": 0.06455196933503693
+   },
+   "weather faults - 10%": {
+    "job_hours": 0.048907036855546204,
+    "customer_hours": 0.07988172967407958,
+    "over24": 0.10075970103409426,
+    "over48": 0.10268318426754064
+   },
+   "weather faults - 20%": {
+    "job_hours": 0.09758606380423529,
+    "customer_hours": 0.15953413079927636,
+    "over24": 0.20223200573359268,
+    "over48": 0.2016110216099104
+   },
+   "crews that save as many job-hours as 10% fewer weather faults": 1.7162942002287183
+  },
+  "merged, bins": {
+   "check: largest relative change of a duration without a plan": 0.02903142535266201,
+   "crews x 1.25": {
+    "job_hours": 0.052888319507184645,
+    "customer_hours": 0.06779050123903785,
+    "over24": 0.1333729240472631,
+    "over48": 0.13049999999999995
+   },
+   "crews x 1.5": {
+    "job_hours": 0.10162582717750324,
+    "customer_hours": 0.13895404428759062,
+    "over24": 0.32791350111604856,
+    "over48": 0.3144444444444444
+   },
+   "crews x 2": {
+    "job_hours": 0.17877481227178782,
+    "customer_hours": 0.2521131479816374,
+    "over24": 0.4716482706366596,
+    "over48": 0.5129444444444444
+   },
+   "weather faults - 10%": {
+    "job_hours": 0.061482635326249424,
+    "customer_hours": 0.09833803567806099,
+    "over24": 0.14434910818503877,
+    "over48": 0.14246666666666663
+   },
+   "weather faults - 20%": {
+    "job_hours": 0.12142193210357632,
+    "customer_hours": 0.19697520391613865,
+    "over24": 0.28691253865214084,
+    "over48": 0.28118888888888893
+   },
+   "crews that save as many job-hours as 10% fewer weather faults": 1.2915832397219245
+  }
+ }
+}

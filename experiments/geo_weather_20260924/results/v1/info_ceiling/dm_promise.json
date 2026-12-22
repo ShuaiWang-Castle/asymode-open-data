@@ -1,0 +1,94 @@
+{
+ "+48 h, 83%": {
+  "no calibration": {
+   "kept": 0.49022609185929655,
+   "kept_large": 0.6003687553832903,
+   "storms_10pts_short": 35,
+   "large_storms_10pts_short": 3,
+   "with_bound": 0.7346437346437347
+  },
+  "county as unit": {
+   "kept": 0.7928709921538037,
+   "kept_large": 0.8886385658914728,
+   "storms_10pts_short": 14,
+   "large_storms_10pts_short": 0,
+   "with_bound": 0.5233415233415234
+  },
+  "storm as unit": {
+   "kept": 0.8438902776258936,
+   "kept_large": 0.9264970930232558,
+   "storms_10pts_short": 10,
+   "large_storms_10pts_short": 0,
+   "with_bound": 0.4619164619164619
+  }
+ },
+ "+48 h, 90%": {
+  "no calibration": {
+   "kept": 0.49022609185929655,
+   "kept_large": 0.6003687553832903,
+   "storms_10pts_short": 38,
+   "large_storms_10pts_short": 3,
+   "with_bound": 0.7346437346437347
+  },
+  "county as unit": {
+   "kept": 0.8752811541911888,
+   "kept_large": 0.96375,
+   "storms_10pts_short": 12,
+   "large_storms_10pts_short": 0,
+   "with_bound": 0.4520884520884521
+  },
+  "storm as unit": {
+   "kept": 0.9172289504036909,
+   "kept_large": 0.984375,
+   "storms_10pts_short": 8,
+   "large_storms_10pts_short": 0,
+   "with_bound": 0.3538083538083538
+  }
+ },
+ "+72 h, 83%": {
+  "no calibration": {
+   "kept": 0.49861667402001375,
+   "kept_large": 0.4211571185479297,
+   "storms_10pts_short": 30,
+   "large_storms_10pts_short": 4,
+   "with_bound": 0.810880829015544
+  },
+  "county as unit": {
+   "kept": 0.7893202841343901,
+   "kept_large": 0.8654282473057289,
+   "storms_10pts_short": 13,
+   "large_storms_10pts_short": 1,
+   "with_bound": 0.4637305699481865
+  },
+  "storm as unit": {
+   "kept": 0.8475991556623277,
+   "kept_large": 0.9122234826999432,
+   "storms_10pts_short": 9,
+   "large_storms_10pts_short": 0,
+   "with_bound": 0.38082901554404147
+  }
+ },
+ "+72 h, 90%": {
+  "no calibration": {
+   "kept": 0.49861667402001375,
+   "kept_large": 0.4211571185479297,
+   "storms_10pts_short": 30,
+   "large_storms_10pts_short": 4,
+   "with_bound": 0.810880829015544
+  },
+  "county as unit": {
+   "kept": 0.8605775415437474,
+   "kept_large": 0.9244186046511628,
+   "storms_10pts_short": 9,
+   "large_storms_10pts_short": 1,
+   "with_bound": 0.344559585492228
+  },
+  "storm as unit": {
+   "kept": 0.907036166707182,
+   "kept_large": 0.9709302325581395,
+   "storms_10pts_short": 7,
+   "large_storms_10pts_short": 0,
+   "with_bound": 0.2538860103626943
+  }
+ }
+}

@@ -1,0 +1,181 @@
+{
+ "jobs_started_in_loaded_hours": 12693,
+ "weather_share_of_them": 0.27369416213661074,
+ "base": {
+  "job_hours": 259290.48333333345,
+  "customer_hours": 5206078.100000001,
+  "over24": 48645.0,
+  "over48": 18000.0
+ },
+ "readings": {
+  "queue": {
+   "check: largest relative change of a duration without a plan": 0.03118870600530932,
+   "crews x 1.25": {
+    "job_hours": 0.03370135442688538,
+    "customer_hours": 0.04589552098418359,
+    "over24": 0.08268860780220233,
+    "over48": 0.16016666666666668
+   },
+   "crews x 1.5": {
+    "job_hours": 0.059596082372680215,
+    "customer_hours": 0.08112702917842451,
+    "over24": 0.138401080682795,
+    "over48": 0.2376111111111111
+   },
+   "crews x 2": {
+    "job_hours": 0.0972777571486716,
+    "customer_hours": 0.13265984073716874,
+    "over24": 0.26179950059355683,
+    "over48": 0.37549999999999994
+   },
+   "weather faults - 10%": {
+    "job_hours": 0.055942381214539205,
+    "customer_hours": 0.09289705417728233,
+    "over24": 0.13386344099226333,
+    "over48": 0.13165000000000004
+   },
+   "weather faults - 20%": {
+    "job_hours": 0.11058255925382887,
+    "customer_hours": 0.18346673242588707,
+    "over24": 0.25291661549797373,
+    "over48": 0.31934444444444443
+   },
+   "crews that save as many job-hours as 10% fewer weather faults": 1.4589413373295477
+  },
+  "queue, low": {
+   "check: largest relative change of a duration without a plan": 0.02129568760209244,
+   "crews x 1.25": {
+    "job_hours": 0.02901439690619556,
+    "customer_hours": 0.039586501741134206,
+    "over24": 0.07249055363890256,
+    "over48": 0.1450555555555556
+   },
+   "crews x 1.5": {
+    "job_hours": 0.05146121534318804,
+    "customer_hours": 0.07021549163474838,
+    "over24": 0.11046081813701336,
+    "over48": 0.22583333333333333
+   },
+   "crews x 2": {
+    "job_hours": 0.08421970481277863,
+    "customer_hours": 0.11524109176879016,
+    "over24": 0.18163709544931816,
+    "over48": 0.3523333333333334
+   },
+   "weather faults - 10%": {
+    "job_hours": 0.05456001013145373,
+    "customer_hours": 0.09063012750272548,
+    "over24": 0.13031460489567925,
+    "over48": 0.13024999999999998
+   },
+   "weather faults - 20%": {
+    "job_hours": 0.10805012901838562,
+    "customer_hours": 0.17932529150610532,
+    "over24": 0.24671020206998528,
+    "over48": 0.30524444444444454
+   },
+   "crews that save as many job-hours as 10% fewer weather faults": 1.5443000890909455
+  },
+  "queue, high": {
+   "check: largest relative change of a duration without a plan": 0.020467253000352237,
+   "crews x 1.25": {
+    "job_hours": 0.038511200359110376,
+    "customer_hours": 0.05228181543385513,
+    "over24": 0.0899373387394029,
+    "over48": 0.19211111111111112
+   },
+   "crews x 1.5": {
+    "job_hours": 0.06796508809298385,
+    "customer_hours": 0.09218558465043647,
+    "over24": 0.16480321087766725,
+    "over48": 0.2724444444444445
+   },
+   "crews x 2": {
+    "job_hours": 0.1104989277422358,
+    "customer_hours": 0.15007200090810124,
+    "over24": 0.29377073350534466,
+    "over48": 0.3967777777777778
+   },
+   "weather faults - 10%": {
+    "job_hours": 0.05734171922988318,
+    "customer_hours": 0.09515857333405553,
+    "over24": 0.138192652660032,
+    "over48": 0.13731111111111116
+   },
+   "weather faults - 20%": {
+    "job_hours": 0.1132239671866695,
+    "customer_hours": 0.1876793633994065,
+    "over24": 0.26010566408649716,
+    "over48": 0.33953333333333324
+   },
+   "crews that save as many job-hours as 10% fewer weather faults": 1.400874898129354
+  },
+  "merged": {
+   "check: largest relative change of a duration without a plan": 0.029172340653562667,
+   "crews x 1.25": {
+    "job_hours": 0.14617219078703458,
+    "customer_hours": 0.2253959612503491,
+    "over24": 0.4625524511308976,
+    "over48": 0.5059993334073991
+   },
+   "crews x 1.5": {
+    "job_hours": 0.22361015016461372,
+    "customer_hours": 0.34309231713010424,
+    "over24": 0.5805342339576297,
+    "over48": 0.8034107321408732
+   },
+   "crews x 2": {
+    "job_hours": 0.2944866239773485,
+    "customer_hours": 0.45741187112294057,
+    "over24": 0.7855286050557773,
+    "over48": 0.9693922897455838
+   },
+   "weather faults - 10%": {
+    "job_hours": 0.10660785966543629,
+    "customer_hours": 0.17649256452662676,
+    "over24": 0.3153147067853853,
+    "over48": 0.4393956227085879
+   },
+   "weather faults - 20%": {
+    "job_hours": 0.19711236490776252,
+    "customer_hours": 0.3222064088616293,
+    "over24": 0.5583829700133047,
+    "over48": 0.5918231307632486
+   },
+   "crews that save as many job-hours as 10% fewer weather faults": 1.1621504704176797
+  },
+  "none": {
+   "check: largest relative change of a duration without a plan": 0.0,
+   "crews x 1.25": {
+    "job_hours": 0.0,
+    "customer_hours": 0.0,
+    "over24": 0.0,
+    "over48": 0.0
+   },
+   "crews x 1.5": {
+    "job_hours": 0.0,
+    "customer_hours": 0.0,
+    "over24": 0.0,
+    "over48": 0.0
+   },
+   "crews x 2": {
+    "job_hours": 0.0,
+    "customer_hours": 0.0,
+    "over24": 0.0,
+    "over48": 0.0
+   },
+   "weather faults - 10%": {
+    "job_hours": 0.04606115830578428,
+    "customer_hours": 0.07666295926934608,
+    "over24": 0.09527803474149454,
+    "over48": 0.09578333333333344
+   },
+   "weather faults - 20%": {
+    "job_hours": 0.09212231661156867,
+    "customer_hours": 0.1533259185386917,
+    "over24": 0.19055606948298898,
+    "over48": 0.19156666666666655
+   }
+  }
+ }
+}

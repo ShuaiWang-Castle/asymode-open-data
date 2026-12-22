@@ -1,0 +1,152 @@
+{
+ "all episodes": {
+  "later load at least 1.25 x the load at the county's peak": [
+   0.1583045600666746,
+   0.12459212828614831
+  ],
+  "later load at least 1.5 x the load at the county's peak": [
+   0.11849029646386475,
+   0.10348803571618934
+  ],
+  "later load at least 2 x the load at the county's peak": [
+   0.07941421597809263,
+   0.08442229717479054
+  ],
+  "every episode": {
+   "episodes": 41995,
+   "storms": 3524,
+   "r2_and_slope": {
+    "neither": [
+     0.1222137523474699,
+     -0.5039110774445266
+    ],
+    "load at the county's peak": [
+     0.2770163428749661,
+     -0.2972034589516838
+    ],
+    "largest load later": [
+     0.3466109093503552,
+     -0.38458301651407245
+    ]
+   }
+  },
+  "load still to grow by half or more": {
+   "episodes": 4976,
+   "storms": 1114,
+   "r2_and_slope": {
+    "neither": [
+     0.06500503950414449,
+     -0.3355221355904793
+    ],
+    "load at the county's peak": [
+     0.15399558992162043,
+     -0.16993997877776187
+    ],
+    "largest load later": [
+     0.1933033709441785,
+     -0.25223400120395895
+    ]
+   }
+  }
+ },
+ "neighbours reach 3% or more": {
+  "later load at least 1.25 x the load at the county's peak": [
+   0.1535775051491,
+   0.10533178817196845
+  ],
+  "later load at least 1.5 x the load at the county's peak": [
+   0.10504164054804334,
+   0.08887732972280388
+  ],
+  "later load at least 2 x the load at the county's peak": [
+   0.062416047282170685,
+   0.07482197475651933
+  ],
+  "every episode": {
+   "episodes": 11167,
+   "storms": 471,
+   "r2_and_slope": {
+    "neither": [
+     0.23343561832326143,
+     -0.6549214172383327
+    ],
+    "load at the county's peak": [
+     0.2624049154861391,
+     -0.2467100877667335
+    ],
+    "largest load later": [
+     0.2994171183921195,
+     -0.45549207009015485
+    ]
+   }
+  },
+  "load still to grow by half or more": {
+   "episodes": 1173,
+   "storms": 208,
+   "r2_and_slope": {
+    "neither": [
+     0.13653699227492888,
+     -0.4347311540102686
+    ],
+    "load at the county's peak": [
+     0.15098656865753823,
+     -0.10115012694432356
+    ],
+    "largest load later": [
+     0.16740398758157515,
+     -0.27167607163549945
+    ]
+   }
+  }
+ },
+ "neighbours reach 10% or more": {
+  "later load at least 1.25 x the load at the county's peak": [
+   0.13889816360601,
+   0.09897934157647964
+  ],
+  "later load at least 1.5 x the load at the county's peak": [
+   0.08547579298831386,
+   0.08777903746610609
+  ],
+  "later load at least 2 x the load at the county's peak": [
+   0.05275459098497496,
+   0.07992615368043644
+  ],
+  "every episode": {
+   "episodes": 2995,
+   "storms": 166,
+   "r2_and_slope": {
+    "neither": [
+     0.30630949667692275,
+     -0.8289336716786262
+    ],
+    "load at the county's peak": [
+     0.32092697414437676,
+     -0.23147152407182514
+    ],
+    "largest load later": [
+     0.34928206770555115,
+     -0.5749055325198068
+    ]
+   }
+  },
+  "load still to grow by half or more": {
+   "episodes": 256,
+   "storms": 72,
+   "r2_and_slope": {
+    "neither": [
+     0.5815598273272178,
+     -0.7646844292314423
+    ],
+    "load at the county's peak": [
+     0.7527270628298404,
+     -0.2699133399263933
+    ],
+    "largest load later": [
+     0.9936597980104775,
+     -1.88197124886212
+    ]
+   }
+  }
+ }
+}

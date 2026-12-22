@@ -7,7 +7,7 @@ Repair: discrete-time hazard of a job's end, ages 1-120 h. Damage: new jobs per 
 calendar-hour effects and the same six regressors, on loaded area-hours (open jobs of the licence area >= 2 x its median).
 Calm hours (damage only): no weather-coded incident at any other site within 50 km from 3 h before to 3 h after the hour.
 
-usage: python tf2_ukpn.py design | sim <world> <rep> | simperm <world> <reps> | dev|locked|all repair|damage|profile
+usage: python tf2_ukpn.py design | sim <world> <rep> | simperm|simside <world> <reps> | dev|locked|all repair|damage|profile
 """
 from __future__ import annotations
 
@@ -169,6 +169,17 @@ def boundary(G, D, rows, old, keep=None):
     out["phi_best"] = float(np.arange(0, 1.51, .1)[int(np.argmin(dev))]); out["deviance_minus_best"] = [round(v - min(dev), 2) for v in dev]; return out
 
 
+def side(G, D, rows, old, keep=None):
+    """Other-side share of the 50 km load, z = B_other / (1 + B_same + B_other), beyond log(1 + B_same + B_other): does it matter on which side of the
+    licence-area boundary the open jobs are? Weather is the same on both sides; crews and the distribution network are not shared across it."""
+    y, X, a, h, cl = rows; A = near(D); same = G["area"][:, None] == G["area"][None]
+    if keep is not None:
+        A = A * keep[:, None] * keep[None]; m = keep[a]; y, X, a, h, cl = y[m], X[m], a[m], h[m], cl[m]
+    s_, o_ = ((A * same) @ old)[a, h].astype(float), ((A * ~same) @ old)[a, h].astype(float); Z = np.delete(X, KEY, 1); K = Z.shape[1]
+    f = ppml(y, np.column_stack([Z, np.log1p(s_ + o_), o_ / (1 + s_ + o_)]), a, h, cl)
+    return dict(load=ci(f, K), share=ci(f, K + 1), share90=ci(f, K + 1, .90), events=f["events"], episodes=f["G"])
+
+
 def customers(j, G, D, L, ep, F):
     """The model's unit: customers restored per hour. Stage-level hazard weighted by the customers of the stage (capped at the 99% point), with the
     neighbours' backlog in jobs, and in customers."""
@@ -321,6 +332,17 @@ def save(tag, part, R):
     (RES / f"tf2_ukpn_{tag}_{part}.json").write_text(json.dumps(R, indent=1) + "\n")
 
 
+def simside(world, *reps):
+    """The boundary contrast for both flows in simulated worlds; '-area': the mechanism is confined to the licence area."""
+    global near
+    j, wx = load(("2021-22",)); G0 = grid(j, wx); D = dist(G0["ll"]); real = near; same = G0["area"][:, None] == G0["area"][None]
+    for r in reps:
+        if world.endswith("-area"):
+            near = lambda D_: real(D_) * same  # noqa: E731
+        G, L, ep = simulate(world.replace("-area", ""), G0["ll"], G0["area"], np.random.default_rng(SEED + 200 + int(r))); near = real; F = features(G, D); fm = lambda q: "%+.3f [%+.3f, %+.3f]" % tuple(q["share"])  # noqa: E731
+        print(f"simulated {world} #{r}: other-side share, repair {fm(side(G, D, repair_rows(G, F, L, ep), F[3]))} | new damage {fm(side(G, D, damage_rows(G, F, L, ep, D, False), F[3]))}", flush=True)
+
+
 def simperm(world, *reps):
     """Size and power of the two permutation criteria in the simulated worlds."""
     j, wx = load(("2021-22",)); G0 = grid(j, wx); D = dist(G0["ll"])
@@ -339,7 +361,7 @@ def design():
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if a[0] in ("design", "sim", "simperm"):
-        {"design": design, "sim": sim, "simperm": simperm}[a[0]](*a[1:])
+    if a[0] in ("design", "sim", "simperm", "simside"):
+        {"design": design, "sim": sim, "simperm": simperm, "simside": simside}[a[0]](*a[1:])
     else:
         {"repair": repair, "damage": damage, "profile": profile, "border": border, "customers": weighted}[a[1]]({"dev": DEV, "locked": LOCK, "all": DEV + LOCK}[a[0]], a[0])

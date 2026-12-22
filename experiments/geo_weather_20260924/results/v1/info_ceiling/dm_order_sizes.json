@@ -1,0 +1,62 @@
+{
+ "extreme storm, 18-21 Feb 2022": {
+  "1": {
+   "faults": 316,
+   "customers": 316.0,
+   "median_hours_to_repair": 80.52500000000009,
+   "median_hours_out_per_customer": 75.85
+  },
+  "2-20": {
+   "faults": 417,
+   "customers": 2957.0,
+   "median_hours_to_repair": 79.88333333333321,
+   "median_hours_out_per_customer": 53.61666666666667
+  },
+  "21-200": {
+   "faults": 300,
+   "customers": 22517.0,
+   "median_hours_to_repair": 48.183333333333394,
+   "median_hours_out_per_customer": 10.466666666666667
+  },
+  "> 200": {
+   "faults": 301,
+   "customers": 246087.0,
+   "median_hours_to_repair": 41.70000000000073,
+   "median_hours_out_per_customer": 2.3833333333333333
+  }
+ },
+ "other days": {
+  "1": {
+   "faults": 4428,
+   "customers": 4428.0,
+   "median_hours_to_repair": 4.5666666666656965,
+   "median_hours_out_per_customer": 4.533333333333333
+  },
+  "2-20": {
+   "faults": 2892,
+   "customers": 19702.0,
+   "median_hours_to_repair": 5.0500000000014325,
+   "median_hours_out_per_customer": 3.2666666666666666
+  },
+  "21-200": {
+   "faults": 1935,
+   "customers": 146672.0,
+   "median_hours_to_repair": 5.1833333333343035,
+   "median_hours_out_per_customer": 1.6666666666666667
+  },
+  "> 200": {
+   "faults": 1343,
+   "customers": 795362.0,
+   "median_hours_to_repair": 5.966666666667152,
+   "median_hours_out_per_customer": 0.7
+  }
+ },
+ "sizes in the storm, quantiles": [
+  1.0,
+  2.0,
+  14.0,
+  155.75,
+  613.5000000000002,
+  2322.380000000001
+ ]
+}

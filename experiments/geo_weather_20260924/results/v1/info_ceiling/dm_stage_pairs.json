@@ -1,0 +1,54 @@
+{
+ "crews by customers served; chosen on 2018-21, measured on 2022-25": {
+  "nearest partner": 0.273157768017514,
+  "largest partner": 0.295292321527652,
+  "largest gain on past storms": 0.40400552604047246,
+  "average partner": 0.3266183191089246,
+  "best partner": 0.5081956711666995,
+  "past storms minus nearest": [
+   0.13084775802295845,
+   0.08622735051929149,
+   0.17885704027314334
+  ],
+  "rank correlation of the gain across periods": 0.3747607664579776
+ },
+ "crews by customers served; chosen on 2022-25, measured on 2018-21": {
+  "nearest partner": 0.27456611522997576,
+  "largest partner": 0.2959639792911094,
+  "largest gain on past storms": 0.42888009310771735,
+  "average partner": 0.33165472034329224,
+  "best partner": 0.5157136574045951,
+  "past storms minus nearest": [
+   0.1543139778777416,
+   0.10515083319744599,
+   0.186463243935698
+  ],
+  "rank correlation of the gain across periods": 0.3747607664579776
+ },
+ "crews split as well as possible; chosen on 2018-21, measured on 2022-25": {
+  "nearest partner": 0.20922169016276312,
+  "largest partner": 0.22237243139327423,
+  "largest gain on past storms": 0.28689179103704904,
+  "average partner": 0.2509217319165038,
+  "best partner": 0.37714074278466136,
+  "past storms minus nearest": [
+   0.07767010087428591,
+   0.047304180340235646,
+   0.09188920006577542
+  ],
+  "rank correlation of the gain across periods": 0.4164794588448394
+ },
+ "crews split as well as possible; chosen on 2022-25, measured on 2018-21": {
+  "nearest partner": 0.20389662619858517,
+  "largest partner": 0.2239249731570962,
+  "largest gain on past storms": 0.31432601321714726,
+  "average partner": 0.2574310384097778,
+  "best partner": 0.3965071571224561,
+  "past storms minus nearest": [
+   0.11042938701856209,
+   0.06717826946611195,
+   0.11955591277791427
+  ],
+  "rank correlation of the gain across periods": 0.4164794588448394
+ }
+}
