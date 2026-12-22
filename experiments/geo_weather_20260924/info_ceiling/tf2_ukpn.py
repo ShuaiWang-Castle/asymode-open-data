@@ -7,7 +7,7 @@ Repair: discrete-time hazard of a job's end, ages 1-120 h. Damage: new jobs per 
 calendar-hour effects and the same six regressors, on loaded area-hours (open jobs of the licence area >= 2 x its median).
 Calm hours (damage only): no weather-coded incident at any other site within 50 km from 3 h before to 3 h after the hour.
 
-usage: python tf2_ukpn.py design | sim <world> <rep> | dev|locked|all repair|damage|profile
+usage: python tf2_ukpn.py design | sim <world> <rep> | simperm <world> <reps> | dev|locked|all repair|damage|profile
 """
 from __future__ import annotations
 
@@ -39,7 +39,8 @@ def load(years):
     d["n1"] = d.n.where(d.reint != "Y", 0); d["ch"] = d.n * np.minimum((d.e - d.s).dt.total_seconds() / 3600, AGE_MAX); d["cause"] = d.cause.astype(str).str.lstrip("0")
     j = d.groupby("inc").agg(s=("s", "min"), e=("e", "max"), n=("n1", "sum"), ch=("ch", "sum"), dmg=("dmg", "max"), area=("area", "first"), xy=("xy", "first"),
                              mei=("mei", "first"), cause=("cause", "first"), yr=("yr", "first")).reset_index()
-    return j[(j.dmg == 1) & (j.n > 0)].reset_index(drop=True), j[j.cause.isin(WEATHER)].reset_index(drop=True)
+    jobs = j[(j.dmg == 1) & (j.n > 0)].reset_index(drop=True); jobs.attrs["stages"] = d.loc[d.inc.isin(set(jobs.inc)) & (d.n > 0), ["inc", "s", "e", "n", "xy", "mei"]].reset_index(drop=True)
+    return jobs, j[j.cause.isin(WEATHER)].reset_index(drop=True)
 
 
 def counts(a, hs, J, T):
@@ -107,18 +108,19 @@ class Absorb:
         return out
 
 
-def ppml(y, X, a, h, cl, it=40):
-    """Poisson pseudo-likelihood with site and hour effects and an episode-cluster sandwich."""
+def ppml(y, X, a, h, cl, it=40, v=None):
+    """Poisson pseudo-likelihood with site and hour effects and an episode-cluster sandwich; v: weights (customers)."""
+    v = np.ones(len(y)) if v is None else v.astype(float); y = y * v
     while True:                                                                      # drop sites and hours without an event
         k = (np.bincount(h, y, h.max() + 1)[h] > 0) & (np.bincount(a, y, a.max() + 1)[a] > 0)
         if k.all():
             break
-        y, X, a, h, cl = y[k], X[k], a[k], h[k], cl[k]
+        y, X, a, h, cl, v = y[k], X[k], a[k], h[k], cl[k], v[k]
     ua, a = np.unique(a, return_inverse=True); uh, h = np.unique(h, return_inverse=True); nA, nH = len(ua), len(uh)
-    X = X.astype(float) - X.mean(0); sd = X.std(0); sd[sd == 0] = 1; X = X / sd; mu = .5 * (y + y.mean()); eta = np.log(mu); b0 = np.full(X.shape[1], np.inf)
+    X = X.astype(float) - X.mean(0); sd = X.std(0); sd[sd == 0] = 1; X = X / sd; off = np.log(v); mu = .5 * (y + v * y.sum() / v.sum()); eta = np.log(mu); b0 = np.full(X.shape[1], np.inf)
     for _ in range(it):
-        z = eta + (y - mu) / mu; R = Absorb(mu, a, h, nA, nH)(np.column_stack([z, X])); Xt = R[:, 1:]; Xw = Xt * mu[:, None]
-        H = Xw.T @ Xt; b = np.linalg.pinv(H, 1e-9, True) @ (Xw.T @ R[:, 0]); eta = np.clip(z - (R[:, 0] - Xt @ b), -25, 8); mu = np.exp(eta)
+        z = eta - off + (y - mu) / mu; R = Absorb(mu, a, h, nA, nH)(np.column_stack([z, X])); Xt = R[:, 1:]; Xw = Xt * mu[:, None]
+        H = Xw.T @ Xt; b = np.linalg.pinv(H, 1e-9, True) @ (Xw.T @ R[:, 0]); eta = off + np.clip(z - (R[:, 0] - Xt @ b), -25, 8); mu = np.exp(eta)
         if np.abs(b - b0).max() < 1e-5:
             break
         b0 = b
@@ -135,7 +137,7 @@ def damage_rows(G, F, L, ep, D, calm=True, new=None):
     a, h = np.nonzero(L & calm_hours(G, D) if calm else L); return (G["new"] if new is None else new)[a, h].astype(float), np.column_stack([np.log1p(f[a, h]) for f in F]), a, h, ep[h]
 
 
-def repair_rows(G, F, L, ep, j=None, sel=None, start=None):
+def repair_rows(G, F, L, ep, j=None, sel=None, start=None, idx=False):
     """sel: jobs kept; start: a field read at the start hour of each job and added as a control (severity)."""
     t1 = np.ceil(G["hs"] + 1).astype(int); t2 = np.minimum(np.ceil(G["he"]).astype(int) - 1, np.floor(G["hs"] + AGE_MAX).astype(int)); t2 = np.minimum(t2, G["T"] - 1)
     k = np.maximum(t2 - t1 + 1, 0); i = np.repeat(np.arange(len(k)), k); h = np.arange(k.sum()) - np.repeat(np.cumsum(k) - k, k) + np.repeat(t1, k); a = G["a"][i]
@@ -143,26 +145,61 @@ def repair_rows(G, F, L, ep, j=None, sel=None, start=None):
     X = [np.log1p(np.maximum(f[a, h] - (q == 3) * (np.floor(G["hs"][i]) + 1 + OLD <= h), 0)) for q, f in enumerate(F)]     # own backlog without the job itself
     X[0] = np.log1p(np.maximum(F[0][a, h] - (np.floor(G["hs"][i]) >= h - 3), 0)); g = np.digitize(age, AGE_BINS); C = [(g == q) for q in range(2, len(AGE_BINS) + 1)]
     if j is not None:
-        mei = j.mei.astype(str).str.lstrip("0"); code = pd.Categorical(mei, mei.value_counts().index[:15]).codes[i]; c = np.digitize(j.n.to_numpy(float), [2, 21, 201])[i]
+        mei = j.mei.astype(str).str.lstrip("0"); code = mei.value_counts().index[:15].get_indexer(mei)[i]; c = np.digitize(j.n.to_numpy(float), [2, 21, 201])[i]
         C += [code == q for q in range(1, 15)] + [code == -1] + [c == q for q in (1, 2, 3)]
     C = [x.astype(float) for x in C if 20 < x.sum() < len(x) - 20]
     if start is not None:
         C.append(np.log1p(start[a, np.floor(G["hs"][i]).astype(int)]))
-    return y, np.column_stack(X + C), a, h, ep[h]
+    rows = (y, np.column_stack(X + C), a, h, ep[h]); return (rows, i) if idx else rows
+
+
+def boundary(G, D, rows, old, keep=None):
+    """How much does an open job across a licence-area boundary count, relative to one on the same side within the same 50 km? The load is
+    B_same + phi B_other. No boundary (phi = 1): the share z1 = B_other / (1 + B_same + B_other) has no effect beyond log(1 + B_same + B_other);
+    its coefficient is beta (phi - 1). No effect across the boundary (phi = 0): z0 = B_other / (1 + B_same) beyond log(1 + B_same); beta phi."""
+    y, X, a, h, cl = rows; A = near(D); same = G["area"][:, None] == G["area"][None]
+    if keep is not None:                                                             # drop the sites of one licence area, as jobs and as neighbours
+        A = A * keep[:, None] * keep[None]; m = keep[a]; y, X, a, h, cl = y[m], X[m], a[m], h[m], cl[m]
+    s_, o_ = ((A * same) @ old)[a, h].astype(float), ((A * ~same) @ old)[a, h].astype(float); Z = np.delete(X, KEY, 1); K = Z.shape[1]; out = {}
+    for name, x, z in (("no boundary (phi = 1)", np.log1p(s_ + o_), o_ / (1 + s_ + o_)), ("nothing across (phi = 0)", np.log1p(s_), o_ / (1 + s_))):
+        f = ppml(y, np.column_stack([Z, x, z]), a, h, cl); out[name] = dict(load=ci(f, K), extra=ci(f, K + 1), events=f["events"], episodes=f["G"])
+    dev = []
+    for phi in np.arange(0, 1.51, .1):
+        f = ppml(y, np.column_stack([Z, np.log1p(s_ + phi * o_)]), a, h, cl); dev.append(2 * float((np.where(f["y"] > 0, f["y"] * np.log(np.maximum(f["y"], 1e-300) / f["mu"]), 0) - (f["y"] - f["mu"])).sum()))
+    out["phi_best"] = float(np.arange(0, 1.51, .1)[int(np.argmin(dev))]); out["deviance_minus_best"] = [round(v - min(dev), 2) for v in dev]; return out
+
+
+def customers(j, G, D, L, ep, F):
+    """The model's unit: customers restored per hour. Stage-level hazard weighted by the customers of the stage (capped at the 99% point), with the
+    neighbours' backlog in jobs, and in customers."""
+    st = j.attrs["stages"]; t0 = G["t0"]; site = j.drop_duplicates("inc").set_index("inc"); a = pd.Series(G["a"], index=j.inc).reindex(st.inc).to_numpy(); hr = lambda c: ((st[c] - t0) / pd.Timedelta(hours=1)).to_numpy()  # noqa: E731
+    H = dict(G, hs=np.maximum(hr("s"), 0), he=hr("e"), a=a); n = np.minimum(st.n.to_numpy(float), np.quantile(st.n, .99)); jj = pd.DataFrame(dict(mei=st.mei.astype(str), n=st.n))
+    rows, w = repair_rows(H, F, L, ep, jj, idx=True); f = ppml(*rows, v=n[w]); out = {"customers, backlog in jobs": rec(f)}
+    s0 = np.floor(H["hs"]).astype(int) + 1; en = np.minimum(np.ceil(H["he"]).astype(int), s0 + AGE_MAX); s0 = s0 + OLD; d = np.zeros((G["J"], G["T"] + AGE_MAX + 8)); m = en > s0
+    np.add.at(d, (a[m], s0[m]), st.n.to_numpy(float)[m]); np.add.at(d, (a[m], en[m]), -st.n.to_numpy(float)[m]); C = near(D) @ np.maximum(np.cumsum(d, 1)[:, :G["T"]], 0).astype(np.float32)
+    y, X, aa, h, cl = rows; X = X.copy(); X[:, KEY] = np.log1p(C[aa, h]); out["customers, backlog in customers"] = rec(ppml(y, X, aa, h, cl, v=n[w])); return out
 
 
 def permuted(G, D, rows, field, B, rng, group):
-    """One-step key coefficient for the real ring (first value) and for rings built after permuting the coordinates of the sites within
-    `group` (all sites, or each licence area); weights and the other regressors fixed at the fit without the key regressor."""
+    """One-step key coefficient [column 0], its episode-cluster score statistic [1] and the residual spread of the ring [2], for the real ring
+    (first row) and for rings built after permuting the coordinates of the sites within `group` (all sites, or each licence area);
+    weights and the other regressors fixed at the fit without the key regressor."""
     y, X, a, h, cl = rows; f = ppml(y, np.delete(X, KEY, 1), a, h, cl); ab = Absorb(f["mu"], f["a"], f["h"], len(f["ua"]), len(f["uh"])); w = f["mu"]
-    Z = ab(np.column_stack([f["X"], (f["y"] - w) / w])); r, Z = Z[:, -1], Z[:, :-1]; ZZ = np.linalg.pinv((Z * w[:, None]).T @ Z, 1e-9, True); A0 = near(D); out = []
+    Z = ab(np.column_stack([f["X"], (f["y"] - w) / w])); r, Z = Z[:, -1], Z[:, :-1]; ZZ = np.linalg.pinv((Z * w[:, None]).T @ Z, 1e-9, True); A0 = near(D); out = []; c = np.unique(f["cl"], return_inverse=True)[1]
     for q in range(B + 1):
         p = np.arange(G["J"])
         for u in np.unique(group) if q else ():
             m = np.flatnonzero(group == u); p[m] = rng.permutation(m)
         x = np.log1p((A0[np.ix_(p, p)][f["ua"]] @ field[:, f["uh"]])[f["a"], f["h"]]).astype(float)[:, None]; x = ab(x - x.mean()); x = x - Z @ (ZZ @ ((Z * w[:, None]).T @ x))
-        out.append(float((w * x[:, 0] * r).sum() / (w * x[:, 0] ** 2).sum()))
+        q_ = np.bincount(c, w * x[:, 0] * r); v = (w * x[:, 0] ** 2).sum(); out.append((q_.sum() / v, q_.sum() / np.sqrt((q_ ** 2).sum()), np.sqrt(v / w.sum())))
     return np.array(out)
+
+
+def ranks(q, sign):
+    """Rank of the real ring among the permuted ones, one-sided in the direction `sign`: raw coefficient (as registered) and score statistic."""
+    p = [float((1 + (sign * q[1:, k] >= sign * q[0, k]).sum()) / len(q)) for k in (0, 1)]
+    return dict(coefficient=round(float(q[0, 0]), 3), coefficient_null_mean=round(float(q[1:, 0].mean()), 3), p_coefficient=p[0], statistic=round(float(q[0, 1]), 2),
+                statistic_null_mean=round(float(q[1:, 1].mean()), 2), p_statistic=p[1], ring_spread_real=round(float(q[0, 2]), 3), ring_spread_null=round(float(q[1:, 2].mean()), 3))
 
 
 def ci(f, k=KEY, level=.95):
@@ -213,8 +250,7 @@ def repair(years, tag):
     j, G, L, ep, med, D, F = prepare(years); R = {}; line = lambda n: print(f"{n}: " + "%+.3f [%+.3f, %+.3f]" % tuple(R[n]["key"]) + f", events {R[n]['events']:.0f}, episodes {R[n]['episodes']:.1f}", flush=True)  # noqa: E731
     rows = repair_rows(G, F, L, ep, j); f = ppml(*rows); R["primary"] = rec(f); show("repair, loaded hours", f)
     for name, grp in (("permuted over all sites", np.zeros(G["J"], int)), ("permuted within licence areas", G["area"])):
-        q = permuted(G, D, rows, F[KEY], NPERM, np.random.default_rng(SEED), grp); R[name] = dict(real=float(q[0]), null_mean=float(q[1:].mean()), null_q05=float(np.quantile(q[1:], .05)), p=float((1 + (q[1:] <= q[0]).sum()) / (NPERM + 1)))
-        print(name, {k: round(v, 3) for k, v in R[name].items()}, flush=True)
+        R[name] = ranks(permuted(G, D, rows, F[KEY], NPERM, np.random.default_rng(SEED), grp), -1); print(name, R[name], flush=True)
     n = j.n.to_numpy(float); cause = j.cause.to_numpy(str)
     R["severity control"] = rec(ppml(*repair_rows(G, F, L, ep, j, start=F[KEY]))); line("severity control")
     R["calm hours"] = rec(ppml(*repair_rows(G, F, L & calm_hours(G, D), ep, j))); line("calm hours")
@@ -231,11 +267,27 @@ def repair(years, tag):
     save(tag, "repair", R)
 
 
+def border(years, tag):
+    j, G, L, ep, med, D, F = prepare(years); rows = repair_rows(G, F, L, ep, j); R = {}
+    for name, keep in (("all areas", None), ("without the London area", (G["area"] != "LPN"))):
+        R[name] = boundary(G, D, rows, F[3], keep); q = R[name]
+        for k in ("no boundary (phi = 1)", "nothing across (phi = 0)"):
+            print(f"{name}, {k}: load " + "%+.3f [%+.3f, %+.3f]" % tuple(q[k]["load"]) + ", extra " + "%+.3f [%+.3f, %+.3f]" % tuple(q[k]["extra"]) + f", events {q[k]['events']:.0f}", flush=True)
+        print(f"{name}: best phi {q['phi_best']:.1f}; deviance above the best for phi = 0, 0.1, ...", q["deviance_minus_best"], flush=True)
+    save(tag, "border", R)
+
+
+def weighted(years, tag):
+    j, G, L, ep, med, D, F = prepare(years); R = customers(j, G, D, L, ep, F)
+    for k, v in R.items():
+        print(f"{k}: " + "%+.3f [%+.3f, %+.3f]" % tuple(v["key"]) + f", stages ending weighted {v['events']:.0f}, episodes {v['episodes']:.1f}", flush=True)
+    save(tag, "customers", R)
+
+
 def damage(years, tag):
     j, G, L, ep, med, D, F = prepare(years); R = {}
     rows = damage_rows(G, F, L, ep, D, True); f = ppml(*rows); R["primary"] = rec(f); show("new damage, calm loaded hours", f); print("90% interval", [round(v, 3) for v in ci(f, level=.90)])
-    q = permuted(G, D, rows, F[KEY], NPERM, np.random.default_rng(SEED), np.zeros(G["J"], int)); R["permuted over all sites"] = dict(real=float(q[0]), null_mean=float(q[1:].mean()), null_q95=float(np.quantile(q[1:], .95)), p_larger=float((1 + (q[1:] >= q[0]).sum()) / (NPERM + 1)))
-    print("permuted over all sites", {k: round(v, 3) for k, v in R["permuted over all sites"].items()}, flush=True)
+    R["permuted over all sites"] = ranks(permuted(G, D, rows, F[KEY], NPERM, np.random.default_rng(SEED), np.zeros(G["J"], int)), 1); print("permuted over all sites", R["permuted over all sites"], flush=True)
     f = ppml(*damage_rows(G, F, L, ep, D, False)); R["all loaded hours"] = rec(f); show("new damage, all loaded hours", f)
     m = np.isin(j.cause.to_numpy(str), list(AGEING)); f = ppml(*damage_rows(G, F, L, ep, D, False, counts(G["a"][m], G["hs"][m], G["J"], G["T"]))); R["damage not coded as weather, all loaded hours"] = rec(f); show("damage not coded as weather, all loaded hours", f)
     save(tag, "damage", R)
@@ -269,6 +321,14 @@ def save(tag, part, R):
     (RES / f"tf2_ukpn_{tag}_{part}.json").write_text(json.dumps(R, indent=1) + "\n")
 
 
+def simperm(world, *reps):
+    """Size and power of the two permutation criteria in the simulated worlds."""
+    j, wx = load(("2021-22",)); G0 = grid(j, wx); D = dist(G0["ll"])
+    for r in reps:
+        G, L, ep = simulate(world, G0["ll"], G0["area"], np.random.default_rng(SEED + 100 + int(r))); F = features(G, D)
+        q = ranks(permuted(G, D, repair_rows(G, F, L, ep), F[KEY], 100, np.random.default_rng(SEED), np.zeros(G["J"], int)), -1); print(f"simulated {world} #{r}:", q, flush=True)
+
+
 def design():
     for name, yrs in (("dev", DEV), ("locked", LOCK)):
         j, wx = load(yrs); G = grid(j, wx); L, ep, med = loaded(G); D = dist(G["ll"]); new = G["new"].sum(0); size = np.array([new[ep == i].sum() for i in range(ep.max() + 1)])
@@ -279,7 +339,7 @@ def design():
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if a[0] in ("design", "sim"):
-        {"design": design, "sim": sim}[a[0]](*a[1:])
+    if a[0] in ("design", "sim", "simperm"):
+        {"design": design, "sim": sim, "simperm": simperm}[a[0]](*a[1:])
     else:
-        {"repair": repair, "damage": damage, "profile": profile}[a[1]]({"dev": DEV, "locked": LOCK, "all": DEV + LOCK}[a[0]], a[0])
+        {"repair": repair, "damage": damage, "profile": profile, "border": border, "customers": weighted}[a[1]]({"dev": DEV, "locked": LOCK, "all": DEV + LOCK}[a[0]], a[0])
