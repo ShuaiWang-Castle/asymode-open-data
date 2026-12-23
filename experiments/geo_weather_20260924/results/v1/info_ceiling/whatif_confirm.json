@@ -1,0 +1,1068 @@
+{
+ "worlds": {
+  "largest first": {
+   "true": [
+    5.6,
+    8.5,
+    12.0,
+    23.0,
+    10.3,
+    3.1
+   ],
+   "models": {
+    "none-w": {
+     "crews_exchange": 6.899240958757819,
+     "crews_alternatives": {
+      "no effect": 8.699965967945559,
+      "faster": 28.17725809298537
+     },
+     "best_alternative": "no effect",
+     "predicted": [
+      7.3,
+      13.0,
+      21.3,
+      25.9,
+      11.4,
+      0.0
+     ],
+     "all_plans": 5.562374914095622,
+     "error_by_plan": [
+      3.7,
+      6.28,
+      10.72,
+      5.16,
+      4.2,
+      3.32
+     ],
+     "forecast_error": 4.576757545191946
+    },
+    "own-w": {
+     "crews_exchange": 7.310484467427952,
+     "crews_alternatives": {
+      "no effect": 8.699965967945559,
+      "faster": 29.392556715836204,
+      "inside the load": 5.500057213632998
+     },
+     "best_alternative": "inside the load",
+     "predicted": [
+      8.5,
+      14.7,
+      23.4,
+      26.8,
+      11.6,
+      0.0
+     ],
+     "all_plans": 5.833562806624192,
+     "error_by_plan": [
+      3.58,
+      6.61,
+      11.74,
+      5.52,
+      4.23,
+      3.32
+     ],
+     "forecast_error": 4.574080388036852
+    },
+    "contagion": {
+     "crews_exchange": 9.58510165714595,
+     "crews_alternatives": {
+      "no effect": 8.699965967945559,
+      "faster": 31.822881415165146
+     },
+     "best_alternative": "no effect",
+     "predicted": [
+      9.2,
+      16.2,
+      26.2,
+      27.3,
+      12.0,
+      0.0
+     ],
+     "all_plans": 7.0962001414810585,
+     "error_by_plan": [
+      4.94,
+      8.78,
+      15.03,
+      6.01,
+      4.49,
+      3.32
+     ],
+     "forecast_error": 4.494148375222713
+    },
+    "frozen-w": {
+     "crews_exchange": 6.648107345292432,
+     "crews_alternatives": {
+      "no effect": 8.699965967945559,
+      "faster": 29.2628482868949,
+      "inside the load": 5.955610848334862
+     },
+     "best_alternative": "inside the load",
+     "predicted": [
+      8.0,
+      13.9,
+      22.3,
+      26.4,
+      11.8,
+      1.8
+     ],
+     "all_plans": 5.276711356505639,
+     "error_by_plan": [
+      3.33,
+      5.98,
+      10.64,
+      5.21,
+      4.14,
+      2.36
+     ],
+     "forecast_error": 4.539231411733772
+    },
+    "shared-w": {
+     "crews_exchange": 8.318929390081973,
+     "crews_alternatives": {
+      "no effect": 8.699965967945559,
+      "faster": 30.175821905204614,
+      "inside the load": 3.735136796028921
+     },
+     "best_alternative": "inside the load",
+     "predicted": [
+      9.5,
+      16.1,
+      25.2,
+      27.6,
+      12.2,
+      2.1
+     ],
+     "all_plans": 6.215477190690558,
+     "error_by_plan": [
+      3.99,
+      7.7,
+      13.26,
+      6.03,
+      4.24,
+      2.07
+     ],
+     "forecast_error": 4.5481516818790775
+    },
+    "loglinear": {
+     "crews_exchange": 13.670031336546048,
+     "crews_alternatives": {
+      "no effect": 8.699965967945559,
+      "faster": 25.748853400968468
+     },
+     "best_alternative": "no effect",
+     "predicted": [
+      12.3,
+      21.3,
+      33.5,
+      29.9,
+      13.9,
+      8.3
+     ],
+     "all_plans": 9.988166701050266,
+     "error_by_plan": [
+      6.73,
+      12.74,
+      21.54,
+      7.6,
+      4.87,
+      6.45
+     ],
+     "forecast_error": null
+    },
+    "boost": {
+     "crews_exchange": 10.92113665511553,
+     "crews_alternatives": {
+      "no effect": 8.699965967945559,
+      "faster": 25.748853400968468
+     },
+     "best_alternative": "no effect",
+     "predicted": [
+      5.7,
+      10.6,
+      18.5,
+      24.6,
+      11.8,
+      7.5
+     ],
+     "all_plans": 9.022098298078157,
+     "error_by_plan": [
+      7.37,
+      10.57,
+      14.82,
+      7.3,
+      5.39,
+      8.67
+     ],
+     "forecast_error": null
+    }
+   }
+  },
+  "oldest first": {
+   "true": [
+    18.6,
+    31.0,
+    46.4,
+    32.6,
+    15.5,
+    7.6
+   ],
+   "models": {
+    "none-w": {
+     "crews_exchange": 14.697786973873917,
+     "crews_alternatives": {
+      "no effect": 32.02352117886406,
+      "faster": 15.090954243508964
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      10.2,
+      18.1,
+      29.9,
+      28.1,
+      12.1,
+      0.0
+     ],
+     "all_plans": 10.504317135088947,
+     "error_by_plan": [
+      9.48,
+      14.8,
+      19.82,
+      6.24,
+      4.89,
+      7.8
+     ],
+     "forecast_error": 15.362863323092055
+    },
+    "own-w": {
+     "crews_exchange": 10.118445546769692,
+     "crews_alternatives": {
+      "no effect": 32.02352117886406,
+      "faster": 13.67079941468313,
+      "inside the load": 22.856035228646014
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      13.4,
+      23.3,
+      37.0,
+      30.7,
+      12.9,
+      0.0
+     ],
+     "all_plans": 8.019918765008393,
+     "error_by_plan": [
+      6.58,
+      10.25,
+      13.52,
+      5.21,
+      4.75,
+      7.8
+     ],
+     "forecast_error": 14.647160628352365
+    },
+    "contagion": {
+     "crews_exchange": 8.09475309494307,
+     "crews_alternatives": {
+      "no effect": 32.02352117886406,
+      "faster": 8.233970927916092
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      16.7,
+      28.9,
+      45.5,
+      33.3,
+      14.8,
+      0.0
+     ],
+     "all_plans": 7.075979913418333,
+     "error_by_plan": [
+      5.83,
+      8.43,
+      10.02,
+      5.65,
+      4.72,
+      7.8
+     ],
+     "forecast_error": 14.734745080124659
+    },
+    "frozen-w": {
+     "crews_exchange": 8.20157685972515,
+     "crews_alternatives": {
+      "no effect": 32.02352117886406,
+      "faster": 16.302573918577792,
+      "inside the load": 19.730159129568218
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      15.5,
+      26.3,
+      40.7,
+      32.4,
+      14.5,
+      7.1
+     ],
+     "all_plans": 6.739374359708007,
+     "error_by_plan": [
+      5.39,
+      8.36,
+      10.86,
+      5.06,
+      3.85,
+      6.92
+     ],
+     "forecast_error": 14.275496223210089
+    },
+    "shared-w": {
+     "crews_exchange": 8.45435962331698,
+     "crews_alternatives": {
+      "no effect": 32.02352117886406,
+      "faster": 12.320303208695677,
+      "inside the load": 20.091225918359726
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      14.5,
+      25.0,
+      39.3,
+      31.6,
+      14.0,
+      5.9
+     ],
+     "all_plans": 6.60914545336847,
+     "error_by_plan": [
+      5.59,
+      8.65,
+      11.12,
+      5.01,
+      4.05,
+      5.23
+     ],
+     "forecast_error": 14.049353358585893
+    },
+    "loglinear": {
+     "crews_exchange": 6.795382611061457,
+     "crews_alternatives": {
+      "no effect": 32.02352117886406,
+      "faster": 5.527954934022166
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      15.9,
+      27.0,
+      41.6,
+      32.7,
+      15.3,
+      12.6
+     ],
+     "all_plans": 6.376832342119577,
+     "error_by_plan": [
+      4.54,
+      6.85,
+      9.0,
+      5.77,
+      4.05,
+      8.06
+     ],
+     "forecast_error": null
+    },
+    "boost": {
+     "crews_exchange": 15.407832437228855,
+     "crews_alternatives": {
+      "no effect": 32.02352117886406,
+      "faster": 5.527954934022166
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      13.7,
+      23.2,
+      38.4,
+      31.0,
+      14.4,
+      14.0
+     ],
+     "all_plans": 13.032243365180987,
+     "error_by_plan": [
+      11.51,
+      16.97,
+      17.74,
+      9.29,
+      7.47,
+      15.21
+     ],
+     "forecast_error": null
+    }
+   }
+  },
+  "no outside help": {
+   "true": [
+    16.5,
+    28.1,
+    43.0,
+    33.6,
+    15.6,
+    8.3
+   ],
+   "models": {
+    "none-w": {
+     "crews_exchange": 13.245767844993491,
+     "crews_alternatives": {
+      "no effect": 29.18682372916895,
+      "faster": 9.107196637375555
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      10.0,
+      17.7,
+      28.9,
+      28.0,
+      11.7,
+      0.0
+     ],
+     "all_plans": 10.320679660507887,
+     "error_by_plan": [
+      8.03,
+      13.07,
+      18.64,
+      7.58,
+      6.12,
+      8.48
+     ],
+     "forecast_error": 16.054229373437412
+    },
+    "own-w": {
+     "crews_exchange": 7.393713391373257,
+     "crews_alternatives": {
+      "no effect": 29.18682372916895,
+      "faster": 10.110447525411217,
+      "inside the load": 11.16825263108263
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      16.8,
+      28.3,
+      42.7,
+      33.4,
+      13.2,
+      0.0
+     ],
+     "all_plans": 7.0287507822558615,
+     "error_by_plan": [
+      5.04,
+      7.44,
+      9.7,
+      5.97,
+      5.54,
+      8.48
+     ],
+     "forecast_error": 14.73617130617369
+    },
+    "contagion": {
+     "crews_exchange": 7.8513489972279045,
+     "crews_alternatives": {
+      "no effect": 29.18682372916895,
+      "faster": 18.786954984763295
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      20.0,
+      33.9,
+      51.6,
+      36.0,
+      16.5,
+      0.0
+     ],
+     "all_plans": 7.4366856855694605,
+     "error_by_plan": [
+      4.97,
+      7.79,
+      10.79,
+      6.3,
+      6.28,
+      8.48
+     ],
+     "forecast_error": 12.515121657038843
+    },
+    "frozen-w": {
+     "crews_exchange": 6.729057862111909,
+     "crews_alternatives": {
+      "no effect": 29.18682372916895,
+      "faster": 7.589938364674664,
+      "inside the load": 10.21812156512805
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      18.6,
+      31.0,
+      46.6,
+      34.8,
+      15.5,
+      12.0
+     ],
+     "all_plans": 6.665354877235166,
+     "error_by_plan": [
+      4.75,
+      6.79,
+      8.65,
+      5.92,
+      5.05,
+      8.83
+     ],
+     "forecast_error": 13.359059811275989
+    },
+    "shared-w": {
+     "crews_exchange": 6.11570347395032,
+     "crews_alternatives": {
+      "no effect": 29.18682372916895,
+      "faster": 11.741456882206561,
+      "inside the load": 6.225743644615639
+     },
+     "best_alternative": "inside the load",
+     "predicted": [
+      19.7,
+      32.7,
+      48.5,
+      35.7,
+      16.0,
+      13.6
+     ],
+     "all_plans": 6.24933271644538,
+     "error_by_plan": [
+      4.52,
+      6.25,
+      7.58,
+      5.86,
+      5.29,
+      7.99
+     ],
+     "forecast_error": 13.138986055205953
+    },
+    "loglinear": {
+     "crews_exchange": 5.927058438990598,
+     "crews_alternatives": {
+      "no effect": 29.18682372916895,
+      "faster": 6.229275151617184
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      15.9,
+      27.0,
+      41.6,
+      32.7,
+      14.9,
+      11.4
+     ],
+     "all_plans": 5.751912195494343,
+     "error_by_plan": [
+      3.94,
+      5.7,
+      8.14,
+      5.53,
+      5.27,
+      5.93
+     ],
+     "forecast_error": null
+    },
+    "boost": {
+     "crews_exchange": 11.308753393696746,
+     "crews_alternatives": {
+      "no effect": 29.18682372916895,
+      "faster": 6.229275151617184
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      16.8,
+      30.3,
+      47.8,
+      33.5,
+      15.5,
+      16.5
+     ],
+     "all_plans": 10.876961371218425,
+     "error_by_plan": [
+      9.19,
+      11.76,
+      12.98,
+      8.36,
+      7.69,
+      15.28
+     ],
+     "forecast_error": null
+    }
+   }
+  },
+  "half the crews": {
+   "true": [
+    15.3,
+    25.3,
+    37.4,
+    30.8,
+    14.1,
+    6.4
+   ],
+   "models": {
+    "none-w": {
+     "crews_exchange": 11.636281809570352,
+     "crews_alternatives": {
+      "no effect": 26.009133141773766,
+      "faster": 8.335422278795996
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      8.3,
+      14.8,
+      24.4,
+      26.6,
+      11.5,
+      0.0
+     ],
+     "all_plans": 8.80328616232751,
+     "error_by_plan": [
+      7.81,
+      11.71,
+      15.39,
+      6.13,
+      5.28,
+      6.5
+     ],
+     "forecast_error": 11.988272999793715
+    },
+    "own-w": {
+     "crews_exchange": 6.185972330293414,
+     "crews_alternatives": {
+      "no effect": 26.009133141773766,
+      "faster": 9.375018966479763,
+      "inside the load": 14.221012284091787
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      12.6,
+      21.5,
+      33.4,
+      30.1,
+      12.4,
+      0.0
+     ],
+     "all_plans": 5.745210154070636,
+     "error_by_plan": [
+      4.25,
+      6.13,
+      8.18,
+      4.57,
+      4.85,
+      6.5
+     ],
+     "forecast_error": 11.391627628866134
+    },
+    "contagion": {
+     "crews_exchange": 7.57940146762717,
+     "crews_alternatives": {
+      "no effect": 26.009133141773766,
+      "faster": 17.39916604093406
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      15.6,
+      26.7,
+      41.8,
+      32.5,
+      14.5,
+      0.0
+     ],
+     "all_plans": 6.665151298439496,
+     "error_by_plan": [
+      4.91,
+      7.43,
+      10.39,
+      5.63,
+      5.13,
+      6.5
+     ],
+     "forecast_error": 10.5370297831666
+    },
+    "frozen-w": {
+     "crews_exchange": 4.202396721771497,
+     "crews_alternatives": {
+      "no effect": 26.009133141773766,
+      "faster": 8.06975446674247,
+      "inside the load": 11.46648501392469
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      14.5,
+      24.6,
+      37.8,
+      31.6,
+      14.3,
+      8.7
+     ],
+     "all_plans": 4.7606386722825915,
+     "error_by_plan": [
+      2.99,
+      4.06,
+      5.55,
+      4.35,
+      4.4,
+      7.2
+     ],
+     "forecast_error": 10.734403916495461
+    },
+    "shared-w": {
+     "crews_exchange": 3.6173823189063046,
+     "crews_alternatives": {
+      "no effect": 26.009133141773766,
+      "faster": 10.939552140406482,
+      "inside the load": 8.26999606401272
+     },
+     "best_alternative": "inside the load",
+     "predicted": [
+      15.2,
+      25.5,
+      38.7,
+      32.1,
+      14.4,
+      8.8
+     ],
+     "all_plans": 4.2533697961581005,
+     "error_by_plan": [
+      2.52,
+      3.45,
+      4.88,
+      4.53,
+      4.19,
+      5.95
+     ],
+     "forecast_error": 10.49746099893588
+    },
+    "loglinear": {
+     "crews_exchange": 4.799457658167049,
+     "crews_alternatives": {
+      "no effect": 26.009133141773766,
+      "faster": 8.563428503225282
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      16.2,
+      27.5,
+      42.3,
+      33.0,
+      15.2,
+      11.2
+     ],
+     "all_plans": 5.221802841339155,
+     "error_by_plan": [
+      2.95,
+      4.47,
+      6.98,
+      4.95,
+      4.59,
+      7.39
+     ],
+     "forecast_error": null
+    },
+    "boost": {
+     "crews_exchange": 12.012413566610128,
+     "crews_alternatives": {
+      "no effect": 26.009133141773766,
+      "faster": 8.563428503225282
+     },
+     "best_alternative": "faster",
+     "predicted": [
+      11.6,
+      20.5,
+      34.6,
+      29.3,
+      13.9,
+      11.5
+     ],
+     "all_plans": 10.58937159856767,
+     "error_by_plan": [
+      9.14,
+      12.92,
+      13.97,
+      7.77,
+      6.64,
+      13.09
+     ],
+     "forecast_error": null
+    }
+   }
+  },
+  "twice the crews": {
+   "true": [
+    7.6,
+    12.1,
+    16.8,
+    25.2,
+    11.4,
+    3.2
+   ],
+   "models": {
+    "none-w": {
+     "crews_exchange": 9.049824907890452,
+     "crews_alternatives": {
+      "no effect": 12.15428094593606,
+      "faster": 21.927229156039513
+     },
+     "best_alternative": "no effect",
+     "predicted": [
+      9.1,
+      15.9,
+      25.8,
+      27.2,
+      11.9,
+      0.0
+     ],
+     "all_plans": 6.903704190723679,
+     "error_by_plan": [
+      5.16,
+      8.61,
+      13.38,
+      5.81,
+      4.81,
+      3.66
+     ],
+     "forecast_error": 4.844999522947746
+    },
+    "own-w": {
+     "crews_exchange": 9.014713463787235,
+     "crews_alternatives": {
+      "no effect": 12.15428094593606,
+      "faster": 22.875874258121218,
+      "inside the load": 9.484937386618196
+     },
+     "best_alternative": "inside the load",
+     "predicted": [
+      10.4,
+      18.0,
+      28.4,
+      28.3,
+      12.2,
+      0.0
+     ],
+     "all_plans": 6.911375603502595,
+     "error_by_plan": [
+      4.84,
+      8.44,
+      13.76,
+      5.92,
+      4.85,
+      3.66
+     ],
+     "forecast_error": 4.829183214127054
+    },
+    "contagion": {
+     "crews_exchange": 11.29554669048088,
+     "crews_alternatives": {
+      "no effect": 12.15428094593606,
+      "faster": 26.277914661926744
+     },
+     "best_alternative": "no effect",
+     "predicted": [
+      11.5,
+      20.1,
+      32.0,
+      29.2,
+      12.7,
+      0.0
+     ],
+     "all_plans": 8.220950803133384,
+     "error_by_plan": [
+      6.05,
+      10.61,
+      17.22,
+      6.6,
+      5.18,
+      3.66
+     ],
+     "forecast_error": 4.731124782569341
+    },
+    "frozen-w": {
+     "crews_exchange": 8.362153159213964,
+     "crews_alternatives": {
+      "no effect": 12.15428094593606,
+      "faster": 23.204813345900774,
+      "inside the load": 8.563174469801629
+     },
+     "best_alternative": "inside the load",
+     "predicted": [
+      10.4,
+      17.9,
+      28.3,
+      28.3,
+      12.5,
+      2.7
+     ],
+     "all_plans": 6.397534701135317,
+     "error_by_plan": [
+      4.4,
+      7.8,
+      12.89,
+      5.68,
+      4.63,
+      2.98
+     ],
+     "forecast_error": 4.747350170622977
+    },
+    "shared-w": {
+     "crews_exchange": 9.47488567778036,
+     "crews_alternatives": {
+      "no effect": 12.15428094593606,
+      "faster": 23.71014877368737,
+      "inside the load": 7.603167006492677
+     },
+     "best_alternative": "inside the load",
+     "predicted": [
+      11.4,
+      19.5,
+      30.3,
+      29.1,
+      12.7,
+      2.1
+     ],
+     "all_plans": 6.977472866820619,
+     "error_by_plan": [
+      4.99,
+      8.86,
+      14.58,
+      6.11,
+      4.75,
+      2.57
+     ],
+     "forecast_error": 4.766645874007832
+    },
+    "loglinear": {
+     "crews_exchange": 11.225439060206822,
+     "crews_alternatives": {
+      "no effect": 12.15428094593606,
+      "faster": 22.290163523345935
+     },
+     "best_alternative": "no effect",
+     "predicted": [
+      12.3,
+      21.2,
+      33.5,
+      29.9,
+      13.8,
+      8.3
+     ],
+     "all_plans": 8.599386054055062,
+     "error_by_plan": [
+      5.81,
+      10.46,
+      17.4,
+      6.63,
+      4.94,
+      6.35
+     ],
+     "forecast_error": null
+    },
+    "boost": {
+     "crews_exchange": 11.068866729648041,
+     "crews_alternatives": {
+      "no effect": 12.15428094593606,
+      "faster": 22.290163523345935
+     },
+     "best_alternative": "no effect",
+     "predicted": [
+      7.9,
+      14.1,
+      23.2,
+      26.3,
+      12.3,
+      9.0
+     ],
+     "all_plans": 9.501165613042565,
+     "error_by_plan": [
+      7.79,
+      11.1,
+      14.32,
+      7.62,
+      5.81,
+      10.37
+     ],
+     "forecast_error": null
+    }
+   }
+  }
+ },
+ "exchange minus the best alternative, crew plans": {
+  "none-w": [
+   0.42821648430478076,
+   -0.9671564186147973,
+   1.7033069837391182
+  ],
+  "own-w": [
+   -1.6235862614347518,
+   -2.7775830330376627,
+   -0.3636381208098084
+  ],
+  "contagion": [
+   -4.173637392014017,
+   -5.514074133559313,
+   -2.6472059557458896
+  ],
+  "frozen-w": [
+   -2.4675520240032935,
+   -3.485998662956655,
+   -1.387753838990601
+  ],
+  "shared-w": [
+   -0.43461724716193906,
+   -1.2015173546663098,
+   0.3786282106627351
+  ],
+  "loglinear": [
+   0.24849272044514562,
+   -0.7598192302000191,
+   1.3820300354890973
+  ],
+  "boost": [
+   3.9088194559106118,
+   2.5180177185639607,
+   5.191153521527758
+  ],
+  "PRIMARY: mean of the seven forecasters": [
+   -0.5876948948504944,
+   -1.4043008009322355,
+   0.27585997651061217
+  ]
+ },
+ "rival minus shared-w, all six plans, all asked by the exchange": {
+  "none-w": [
+   2.3579128078521023,
+   1.8656697285364892,
+   2.8620379026010423
+  ],
+  "own-w": [
+   0.6468040175957088,
+   0.2837824697725846,
+   1.052210451025739
+  ],
+  "contagion": [
+   1.23803396371172,
+   0.8995887313912453,
+   1.6228452184056557
+  ],
+  "frozen-w": [
+   -0.09303681132328179,
+   -0.3359766423367661,
+   0.15683578680054622
+  ],
+  "shared-w": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "loglinear": [
+   1.1266604221150545,
+   0.7462383647061096,
+   1.569109189188824
+  ],
+  "boost": [
+   4.543408444520934,
+   3.742248521439758,
+   5.331238242073106
+  ]
+ }
+}
