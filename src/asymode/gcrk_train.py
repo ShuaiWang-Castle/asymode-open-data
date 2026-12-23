@@ -39,6 +39,7 @@ REST_ARMS = {"W+Cin+RK": dict(local=True, spatial=True), "W+Cin+RKl": dict(local
              "W+Cin+RKs": dict(local=False, spatial=True),        # restoration kernel (RESTORATION_KERNEL_DESIGN), same warm-up
              "W+Cin+RKu": dict(local=True, spatial=True, side="damage"),   # control: the burden as an added damage hazard
              "W+Cin+RKb": dict(local=True, spatial=True, side="both"),     # S1: both channels open (restoration theta_b, damage theta_u)
+             "W+Cin+QL": dict(local=True, spatial=True, side="queue"),     # QL: the load is the storm's accumulated damage, own and around (F["queue"])
              "W+Cin+RK+GS": dict(local=True, spatial=True),      # GRAN: restoration kernel + granular out-stock (F["onset"])
              "W+Cin+RK+WS": dict(local=True, spatial=True),      # WS: restoration kernel + region-shaped Weibull hazard (F["wz"], F["m0"])
              "W+Cin+RK+RF": dict(local=True, spatial=True),      # RF: restoration kernel + gamma-frailty slowing of the residual stock (F["fz"], F["m0"])
@@ -198,6 +199,14 @@ def make_batch(F: dict, idx: np.ndarray, st: dict, nodes: bool = False) -> dict:
             b[k] = torch.from_numpy(np.ascontiguousarray(F[k][idx].astype(np.float32)))
     if "burden" in F:                # regional outage fractions before the origin, physical units (no standardisation)
         b["burden"] = torch.from_numpy(np.ascontiguousarray(F["burden"][idx].astype(np.float32)))
+    if "queue" in F:                 # QL: largest outage so far (own, rings) and the edges among the batch's county-events
+        q = F["queue"]; row = np.full(len(F["y0"]), -1, np.int64); row[idx] = np.arange(len(idx))
+        ds, sr = row[q["dst"]], row[q["src"]]; ok = (ds >= 0) & (sr >= 0)
+        ds, sr, rg, ew = ds[ok], sr[ok], q["ring"][ok].astype(np.int64), q["w"][ok].astype(np.float64)
+        tot = np.bincount(ds * 3 + rg, ew, minlength=3 * len(idx))       # weights of a ring sum to one over the edges present
+        b["queue"] = dict(m0=torch.from_numpy(q["m0"][idx].astype(np.float32)), base=torch.from_numpy(q["base"][idx].astype(np.float32)),
+                          dst=torch.from_numpy(ds), src=torch.from_numpy(sr), ring=torch.from_numpy(rg),
+                          w=torch.from_numpy((ew / tot[ds * 3 + rg]).astype(np.float32)))
     if "space" in F:                 # neighbour table of the spatio-temporal GCRK, remapped to the batch's rows
         sp = F["space"]
         row = np.full(len(F["y"]), -1, np.int64); row[idx] = np.arange(len(idx))
@@ -218,7 +227,8 @@ class Engine:
         assert arm in ("W", "GCRK", "GCRK-S", "GCRK-P", "GCRK-K8", "GCRK-slow", "GCRK-open", "GCRK+Cin-open",
                        "W+C", "W+G", "W+Cin", "W+Cin+VH", "GCRK+Cin", "GCRK+Cin-georms", "CRK+Cin", "STGCRK+Cin",
                        *MECH_ARMS, *HAZARD_ARMS, *DOSE_ARMS, *REST_ARMS)
-        assert (arm in REST_ARMS and REST_ARMS[arm]["spatial"]) == ("burden" in F), "the regional burden goes with the spatial restoration arms only"
+        assert (arm in REST_ARMS and REST_ARMS[arm]["spatial"] and arm != "W+Cin+QL") == ("burden" in F), "the regional burden goes with the spatial restoration arms only"
+        assert (arm == "W+Cin+QL") == ("queue" in F), "the shared-load arm needs F['queue'] and only it may have it"
         assert (arm in DOSE_ARMS and DOSE_ARMS[arm]["vuln"]) == ("vuln" in F), "vulnerability goes with the DKV arms only"
         assert (arm in HAZARD_ARMS) == ("phi" in F), "hazard arms need F['phi'] and only they may have it"
         assert (arm == "STGCRK+Cin") == ("space" in F), "the spatio-temporal arm needs F['space'] and only it may have it"
@@ -255,7 +265,7 @@ class Engine:
         if arm in DOSE_ARMS:
             self.model.attach_dose(F["vuln"].shape[-1] if DOSE_ARMS[arm]["vuln"] else 0, DOSE_ARMS[arm]["damage_side"])
         if arm in REST_ARMS:
-            self.model.attach_restoration(F["burden"].shape[-1] if "burden" in F else 0, **REST_ARMS[arm])
+            self.model.attach_restoration(F["burden"].shape[-1] if "burden" in F else 3 if "queue" in F else 0, **REST_ARMS[arm])
         if arm.endswith("+GS"):
             self.model.attach_granular(F["onset"].shape[-1])
         if arm.endswith("+WS"):

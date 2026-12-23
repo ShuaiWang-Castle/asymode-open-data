@@ -116,6 +116,27 @@ def attach_burden(F: dict, data: str, d: int, mode: str) -> dict:
     return F
 
 
+def attach_queue(F: dict, data: str, d: int) -> dict:
+    """QL (notes/QUEUE_LOAD_SCOPE_20261222_ZH.md): what the shared repair load starts from at the origin, and the edges that
+    let it grow with the panel's own simulated damage. m0 = the unit's largest outage in the 72 h before the origin; base =
+    the largest outage fraction so far of the other counties in the three rings (same 72 h, from 24 h before the panel's
+    first origin); edges = pairs of county-events of the same storm within 300 km (info_ceiling/ql.py build). No hour after
+    the origin is read."""
+    import warnings
+    z = np.load(ROOT / "data" / "interim" / "panel_v1" / f"queue_{data}.npz")
+    zb = np.load(ROOT / "data" / "interim" / "panel_v1" / f"burden_{data}.npz")
+    for q in (z, zb):
+        assert np.array_equal(q["fips"], F["fips"]) and np.array_equal(q["system"], F["system"]) and tuple(q["ring_km"]) == RING_KM
+    y, obs = F["y_full"].astype(np.float64), F["obs_full"].astype(bool)
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        m0 = np.nan_to_num(np.nanmax(np.where(obs[:, d:d + 72], y[:, d:d + 72], np.nan), 1), nan=0.0)
+    c1 = int(zb["col_origin"]) + d
+    base = np.nan_to_num(zb["rings"][:, max(c1 - 72, 0):c1]).max(1)
+    F = dict(F); F["queue"] = dict(m0=np.maximum(m0, F["y0"]).astype(np.float32), base=base.astype(np.float32), dst=z["dst"], src=z["src"], ring=z["ring"], w=z["w"])
+    return F
+
+
 ONSET_SEED = 20261212             # GRAN: the permuted-onset null's permutation over county-events
 WSHAPE_SEED = 20261213            # WS: the permuted null's permutation of the shape features over county-events
 RFRAIL_SEED = 20261214            # RF: the permuted null's permutation of the frailty features over county-events
@@ -537,6 +558,9 @@ def main():
         assert a.arm == "W+Cin+RK" and a.burden == "real" and not ro and not a.stack_origins and not a.burden_input and not a.rfrail \
             and not a.wshape and not (a.onset or a.onset_input), "RF control: the RK arm with real burden, single origin"
         F = attach_rfrail_input(F, a.origin_shift)
+    if a.arm == "W+Cin+QL":          # QL (notes/QUEUE_LOAD_SCOPE_20261222_ZH.md): shared load = accumulated damage
+        assert not (a.burden or a.burden_input or a.burden_dyn or ro or a.stack_origins), "QL: single origin, no frozen burden"
+        F = attach_queue(F, a.data, a.origin_shift)
     if a.phi:
         F = attach_phi(F, PANEL[a.data] + a.phi, a.keep)
     if a.hist:                       # notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md, VH1
@@ -622,6 +646,8 @@ def main():
         if e.model.rest is not None:
             rk = e.model.rest
             extra = dict(rest_kappa_l=float(rk.L_SCALE * rk.theta_l.detach()), rest_kappa_b=(rk.B_SCALE * rk.theta_b.detach()).tolist(), burden=a.burden)
+            if rk.side == "queue":       # QL: the own weight is on the accumulated damage, same scale as the rings
+                extra["rest_kappa_l"] = None; extra["queue_kappa"] = [float(rk.B_SCALE * rk.theta_l.detach()), *(rk.B_SCALE * rk.theta_b.detach()).tolist()]
             if rk.side == "both":
                 extra["rest_damage_coef"] = (rk.U_SCALE * rk.theta_u.detach()).tolist()
         if e.model.gran is not None:
