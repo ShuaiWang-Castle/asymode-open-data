@@ -1,0 +1,56 @@
+{
+ "line": {
+  "season_error": [
+   3.84,
+   2.84,
+   4.9
+  ],
+  "signed": [
+   -3.79,
+   -4.87,
+   -2.74
+  ],
+  "line_minus": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "fits_best_in_worlds": 4
+ },
+ "power": {
+  "season_error": [
+   3.67,
+   2.49,
+   4.93
+  ],
+  "signed": [
+   -3.38,
+   -4.77,
+   -2.04
+  ],
+  "line_minus": [
+   0.18,
+   -0.49,
+   0.86
+  ],
+  "fits_best_in_worlds": 15
+ },
+ "log": {
+  "season_error": [
+   12.17,
+   8.72,
+   15.47
+  ],
+  "signed": [
+   -12.01,
+   -15.42,
+   -8.46
+  ],
+  "line_minus": [
+   -8.33,
+   -11.66,
+   -5.1
+  ],
+  "fits_best_in_worlds": 1
+ }
+}
