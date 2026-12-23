@@ -1,0 +1,722 @@
+[
+ {
+  "reports": 20,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.04,
+  "passes, without it": 0.037,
+  "mean estimate, with damage per repair": 0.01,
+  "mean estimate, without it": 0.015
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.037,
+  "passes, without it": 0.037,
+  "mean estimate, with damage per repair": 0.001,
+  "mean estimate, without it": 0.0
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.0,
+  "passes, without it": 0.0,
+  "mean estimate, with damage per repair": 0.207,
+  "mean estimate, without it": 0.3
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.017,
+  "passes, without it": 0.003,
+  "mean estimate, with damage per repair": 0.082,
+  "mean estimate, without it": 0.147
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.0,
+  "passes, without it": 0.0,
+  "mean estimate, with damage per repair": 0.315,
+  "mean estimate, without it": 0.441
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.0,
+  "passes, without it": 0.0,
+  "mean estimate, with damage per repair": 0.145,
+  "mean estimate, without it": 0.231
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.247,
+  "passes, without it": 0.237,
+  "mean estimate, with damage per repair": -0.326,
+  "mean estimate, without it": -0.319
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.463,
+  "passes, without it": 0.467,
+  "mean estimate, with damage per repair": -0.308,
+  "mean estimate, without it": -0.315
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.09,
+  "passes, without it": 0.033,
+  "mean estimate, with damage per repair": -0.119,
+  "mean estimate, without it": 0.007
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.323,
+  "passes, without it": 0.21,
+  "mean estimate, with damage per repair": -0.238,
+  "mean estimate, without it": -0.189
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.04,
+  "passes, without it": 0.027,
+  "mean estimate, with damage per repair": -0.007,
+  "mean estimate, without it": 0.107
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.25,
+  "passes, without it": 0.137,
+  "mean estimate, with damage per repair": -0.185,
+  "mean estimate, without it": -0.106
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.487,
+  "passes, without it": 0.48,
+  "mean estimate, with damage per repair": -0.481,
+  "mean estimate, without it": -0.493
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.773,
+  "passes, without it": 0.74,
+  "mean estimate, with damage per repair": -0.496,
+  "mean estimate, without it": -0.496
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.267,
+  "passes, without it": 0.14,
+  "mean estimate, with damage per repair": -0.309,
+  "mean estimate, without it": -0.2
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.683,
+  "passes, without it": 0.597,
+  "mean estimate, with damage per repair": -0.412,
+  "mean estimate, without it": -0.371
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.193,
+  "passes, without it": 0.103,
+  "mean estimate, with damage per repair": -0.218,
+  "mean estimate, without it": -0.094
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.633,
+  "passes, without it": 0.467,
+  "mean estimate, with damage per repair": -0.369,
+  "mean estimate, without it": -0.291
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.707,
+  "passes, without it": 0.66,
+  "mean estimate, with damage per repair": -0.681,
+  "mean estimate, without it": -0.681
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.94,
+  "passes, without it": 0.913,
+  "mean estimate, with damage per repair": -0.691,
+  "mean estimate, without it": -0.679
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.54,
+  "passes, without it": 0.423,
+  "mean estimate, with damage per repair": -0.489,
+  "mean estimate, without it": -0.396
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.927,
+  "passes, without it": 0.893,
+  "mean estimate, with damage per repair": -0.6,
+  "mean estimate, without it": -0.555
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.487,
+  "passes, without it": 0.307,
+  "mean estimate, with damage per repair": -0.402,
+  "mean estimate, without it": -0.281
+ },
+ {
+  "reports": 20,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.91,
+  "passes, without it": 0.817,
+  "mean estimate, with damage per repair": -0.532,
+  "mean estimate, without it": -0.454
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.03,
+  "passes, without it": 0.033,
+  "mean estimate, with damage per repair": 0.004,
+  "mean estimate, without it": -0.001
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.04,
+  "passes, without it": 0.033,
+  "mean estimate, with damage per repair": -0.003,
+  "mean estimate, without it": 0.0
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.0,
+  "passes, without it": 0.0,
+  "mean estimate, with damage per repair": 0.21,
+  "mean estimate, without it": 0.312
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.003,
+  "passes, without it": 0.003,
+  "mean estimate, with damage per repair": 0.091,
+  "mean estimate, without it": 0.149
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.0,
+  "passes, without it": 0.0,
+  "mean estimate, with damage per repair": 0.305,
+  "mean estimate, without it": 0.421
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.007,
+  "passes, without it": 0.0,
+  "mean estimate, with damage per repair": 0.148,
+  "mean estimate, without it": 0.229
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.4,
+  "passes, without it": 0.34,
+  "mean estimate, with damage per repair": -0.31,
+  "mean estimate, without it": -0.317
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.657,
+  "passes, without it": 0.573,
+  "mean estimate, with damage per repair": -0.305,
+  "mean estimate, without it": -0.303
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.12,
+  "passes, without it": 0.037,
+  "mean estimate, with damage per repair": -0.118,
+  "mean estimate, without it": 0.005
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.47,
+  "passes, without it": 0.3,
+  "mean estimate, with damage per repair": -0.232,
+  "mean estimate, without it": -0.186
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.04,
+  "passes, without it": 0.0,
+  "mean estimate, with damage per repair": -0.001,
+  "mean estimate, without it": 0.12
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.29,
+  "passes, without it": 0.123,
+  "mean estimate, with damage per repair": -0.162,
+  "mean estimate, without it": -0.078
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.677,
+  "passes, without it": 0.597,
+  "mean estimate, with damage per repair": -0.48,
+  "mean estimate, without it": -0.477
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.943,
+  "passes, without it": 0.9,
+  "mean estimate, with damage per repair": -0.496,
+  "mean estimate, without it": -0.491
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.4,
+  "passes, without it": 0.207,
+  "mean estimate, with damage per repair": -0.304,
+  "mean estimate, without it": -0.2
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.847,
+  "passes, without it": 0.703,
+  "mean estimate, with damage per repair": -0.405,
+  "mean estimate, without it": -0.355
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.24,
+  "passes, without it": 0.08,
+  "mean estimate, with damage per repair": -0.187,
+  "mean estimate, without it": -0.061
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.81,
+  "passes, without it": 0.593,
+  "mean estimate, with damage per repair": -0.346,
+  "mean estimate, without it": -0.264
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.9,
+  "passes, without it": 0.84,
+  "mean estimate, with damage per repair": -0.686,
+  "mean estimate, without it": -0.677
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.997,
+  "passes, without it": 0.98,
+  "mean estimate, with damage per repair": -0.68,
+  "mean estimate, without it": -0.681
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.713,
+  "passes, without it": 0.493,
+  "mean estimate, with damage per repair": -0.477,
+  "mean estimate, without it": -0.366
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.983,
+  "passes, without it": 0.96,
+  "mean estimate, with damage per repair": -0.583,
+  "mean estimate, without it": -0.53
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.687,
+  "passes, without it": 0.413,
+  "mean estimate, with damage per repair": -0.378,
+  "mean estimate, without it": -0.252
+ },
+ {
+  "reports": 30,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.977,
+  "passes, without it": 0.93,
+  "mean estimate, with damage per repair": -0.538,
+  "mean estimate, without it": -0.453
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.047,
+  "passes, without it": 0.04,
+  "mean estimate, with damage per repair": 0.002,
+  "mean estimate, without it": 0.006
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.023,
+  "passes, without it": 0.03,
+  "mean estimate, with damage per repair": 0.006,
+  "mean estimate, without it": 0.011
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.003,
+  "passes, without it": 0.0,
+  "mean estimate, with damage per repair": 0.203,
+  "mean estimate, without it": 0.315
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.017,
+  "passes, without it": 0.003,
+  "mean estimate, with damage per repair": 0.081,
+  "mean estimate, without it": 0.141
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.0,
+  "passes, without it": 0.0,
+  "mean estimate, with damage per repair": 0.31,
+  "mean estimate, without it": 0.429
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.0,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.0,
+  "passes, without it": 0.0,
+  "mean estimate, with damage per repair": 0.153,
+  "mean estimate, without it": 0.229
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.45,
+  "passes, without it": 0.413,
+  "mean estimate, with damage per repair": -0.305,
+  "mean estimate, without it": -0.313
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.87,
+  "passes, without it": 0.793,
+  "mean estimate, with damage per repair": -0.327,
+  "mean estimate, without it": -0.327
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.143,
+  "passes, without it": 0.04,
+  "mean estimate, with damage per repair": -0.119,
+  "mean estimate, without it": -0.003
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.623,
+  "passes, without it": 0.377,
+  "mean estimate, with damage per repair": -0.228,
+  "mean estimate, without it": -0.181
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.06,
+  "passes, without it": 0.01,
+  "mean estimate, with damage per repair": -0.004,
+  "mean estimate, without it": 0.116
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.3,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.407,
+  "passes, without it": 0.153,
+  "mean estimate, with damage per repair": -0.162,
+  "mean estimate, without it": -0.086
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.893,
+  "passes, without it": 0.817,
+  "mean estimate, with damage per repair": -0.514,
+  "mean estimate, without it": -0.514
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.99,
+  "passes, without it": 0.977,
+  "mean estimate, with damage per repair": -0.509,
+  "mean estimate, without it": -0.51
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.51,
+  "passes, without it": 0.24,
+  "mean estimate, with damage per repair": -0.295,
+  "mean estimate, without it": -0.189
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.957,
+  "passes, without it": 0.863,
+  "mean estimate, with damage per repair": -0.422,
+  "mean estimate, without it": -0.365
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.33,
+  "passes, without it": 0.117,
+  "mean estimate, with damage per repair": -0.184,
+  "mean estimate, without it": -0.072
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.5,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 0.937,
+  "passes, without it": 0.763,
+  "mean estimate, with damage per repair": -0.353,
+  "mean estimate, without it": -0.278
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.973,
+  "passes, without it": 0.943,
+  "mean estimate, with damage per repair": -0.701,
+  "mean estimate, without it": -0.702
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 0.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 1.0,
+  "passes, without it": 1.0,
+  "mean estimate, with damage per repair": -0.678,
+  "mean estimate, without it": -0.674
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.893,
+  "passes, without it": 0.677,
+  "mean estimate, with damage per repair": -0.497,
+  "mean estimate, without it": -0.381
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 0.5,
+  "spread": 0.55,
+  "passes, with damage per repair": 1.0,
+  "passes, without it": 0.987,
+  "mean estimate, with damage per repair": -0.586,
+  "mean estimate, without it": -0.529
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.35,
+  "passes, with damage per repair": 0.833,
+  "passes, without it": 0.583,
+  "mean estimate, with damage per repair": -0.382,
+  "mean estimate, without it": -0.268
+ },
+ {
+  "reports": 40,
+  "waiting_share": 0.7,
+  "people_follow_difficulty": 1.0,
+  "spread": 0.55,
+  "passes, with damage per repair": 1.0,
+  "passes, without it": 0.99,
+  "mean estimate, with damage per repair": -0.529,
+  "mean estimate, without it": -0.449
+ }
+]
