@@ -7,6 +7,8 @@ leave the second as it was. Weather now = new weather-caused faults of the area 
 Two samples for the curve: all faults on storm-hit equipment, or only those that the weather did not cause. A weather fault starts in bad weather by definition,
 so for the first sample backlog and weather now are tied together; the second has no such link.
 
+The saving is also split: in the two area-storms with most faults (both February 2022, as in dm_line_control.py), and in all others.
+
 usage: python dm_replay_weather.py
 """
 from __future__ import annotations
@@ -19,6 +21,7 @@ import pandas as pd
 import statsmodels.api as sm
 
 from dm_crews import setup as jobs, trim
+from dm_line_control import storms
 from dm_switch import MS, setup
 from probe import RES
 from tf2_ukpn import AGE_MAX, LOAD, ci, ppml
@@ -59,23 +62,23 @@ def switching(X, Wn, hold):
     F = pd.concat([np.log(x.load).rename("load")] + ([np.log1p(x.w).rename("weather")] if hold else []) + [pd.get_dummies(x.area, drop_first=True, prefix="a"), pd.get_dummies(x.mei.where(x.mei.map(x.mei.value_counts()) > 100, "other"), drop_first=True, prefix="k"), pd.get_dummies((x.hod // 3).astype(int), drop_first=True, prefix="h")], axis=1).astype(float); f = sm.OLS(np.log(x.h.clip(lower=.05)), sm.add_constant(F)).fit(cov_type="cluster", cov_kwds=dict(groups=pd.factorize(x.area.astype(str) + x.week.astype(str))[0])); g = lambda k: [float(f.params[k]), *map(float, f.conf_int().loc[k])]; return g("load"), (g("weather") if hold else [0.0, 0.0, 0.0])  # noqa: E731
 
 
-def run(X, Wn, C, gam, slope):
+def run(X, Wn, C, gam, slope, two):
     x = np.log([1.0] + [b[0] for b in C]); y = np.minimum.accumulate(np.log([1.0] + [b[1] for b in C])); v = lambda l: np.exp(np.interp(np.log(np.maximum(l, 1e-3)), x, y)); G, T, sj, sh, sn = X["G"], X["T"], X["sj"], X["sh"], X["sn"]; big = np.zeros(len(X["j"]), bool)  # noqa: E731
     for q, s, e, L, ref, a in X["P"]: big[q] = np.maximum(L[np.floor(s).astype(int)], L[np.minimum(np.floor(s).astype(int) + 1, T - 1)]) >= LOAD
-    H0 = G["he"] - G["hs"]; last = sh >= .98 * H0[sj]; bs = big[sj]; out = {}
+    H0 = G["he"] - G["hs"]; last = sh >= .98 * H0[sj]; bs = big[sj]; top = two[sj][bs]; out, rest, part = {}, {}, {}
     def one(m):
         E, F = H0.copy(), np.ones(len(H0))
         for q, s, e, L, ref, a in X["P"]:
             g = np.exp(gam * np.log1p(Wn[a])); V = np.r_[0, np.cumsum(v(L) * g)]; k = np.arange(T + 1); w = np.interp(e, k, V) - np.interp(s, k, V); mt = np.where(L >= LOAD, m, 1.0); end, L1 = replay(s, w, np.ones(len(q)), T, ref, v, mt, g); E[q] = np.where(np.isnan(end), e, end) - s; i = np.minimum(np.floor(s).astype(int) + 1, T - 1); F[q] = (np.maximum(L1[i] / mt[i], 1.0) / np.maximum(L[i], 1.0)) ** slope
-        k = E / np.maximum(H0, 1e-9); return float((sn[bs] * np.where(last, sh * k[sj], np.minimum(sh * F[sj], np.maximum(E[sj], 0)))[bs]).sum())
+        k = E / np.maximum(H0, 1e-9); w = sn[bs] * np.where(last, sh * k[sj], np.minimum(sh * F[sj], np.maximum(E[sj], 0)))[bs]; return float(w.sum()), float(w[top].sum())
     b = one(1.0)
-    for m in MS: out[f"crews x {m}"] = 1 - one(m) / b
-    return out
+    for m in MS: a = one(m); nm = f"crews x {m}"; out[nm] = 1 - a[0] / b[0]; rest[nm] = 1 - (a[0] - a[1]) / (b[0] - b[1]); part[nm] = (b[1] - a[1]) / (b[0] - a[0])  # noqa: E702
+    return dict(saves=out, saves_without_the_two_largest=rest, part_of_the_saving_in_the_two_largest=part, part_of_the_hours_in_the_two_largest=b[1] / b[0])
 
 
 def case(a):
-    nm, hold, c = a; X = setup(); S = jobs(lambda ep, L: (ep >= 0)[None] | (np.arange(len(ep)) % 6 == 0)[None]); Wn = weather(X, c); sl, sw = switching(X, Wn, hold); out = {}
-    for kind in ("all", "other"): C, gam = curve(S, Wn, hold, kind); out[f"{'all faults' if kind == 'all' else 'faults the weather did not cause'} | {nm}"] = dict(curve=C, weather_on_repair=gam, switching_slope=sl, weather_on_switching=sw, saves=run(X, Wn, C, gam[0], sl[0]))
+    nm, hold, c = a; X = setup(); Q, of, _ = storms(X); two = np.isin(of, Q.faults.nlargest(2).index); S = jobs(lambda ep, L: (ep >= 0)[None] | (np.arange(len(ep)) % 6 == 0)[None]); Wn = weather(X, c); sl, sw = switching(X, Wn, hold); out = {}
+    for kind in ("all", "other"): C, gam = curve(S, Wn, hold, kind); out[f"{'all faults' if kind == 'all' else 'faults the weather did not cause'} | {nm}"] = dict(curve=C, weather_on_repair=gam, switching_slope=sl, weather_on_switching=sw, **run(X, Wn, C, gam[0], sl[0], two))
     return out
 
 

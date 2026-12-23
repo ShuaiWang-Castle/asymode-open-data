@@ -63,7 +63,18 @@
    "crews x 1.25": 0.08190445017761105,
    "crews x 1.5": 0.15488711930286292,
    "crews x 2.0": 0.25591741366332155
-  }
+  },
+  "saves_without_the_two_largest": {
+   "crews x 1.25": 0.05338912497427173,
+   "crews x 1.5": 0.09453851152118131,
+   "crews x 2.0": 0.1550111673568123
+  },
+  "part_of_the_saving_in_the_two_largest": {
+   "crews x 1.25": 0.7175978373929959,
+   "crews x 1.5": 0.7355666834012572,
+   "crews x 2.0": 0.7375866876494799
+  },
+  "part_of_the_hours_in_the_two_largest": 0.5667658185362403
  },
  "faults the weather did not cause | backlog alone": {
   "curve": [
@@ -117,7 +128,18 @@
    "crews x 1.25": 0.049409377538796595,
    "crews x 1.5": 0.08715711019156791,
    "crews x 2.0": 0.14244434862756417
-  }
+  },
+  "saves_without_the_two_largest": {
+   "crews x 1.25": 0.059295990170551205,
+   "crews x 1.5": 0.10428561823085247,
+   "crews x 2.0": 0.16955633028657946
+  },
+  "part_of_the_saving_in_the_two_largest": {
+   "crews x 1.25": 0.4800716659061999,
+   "crews x 1.5": 0.48161892215963087,
+   "crews x 2.0": 0.4843009546951144
+  },
+  "part_of_the_hours_in_the_two_largest": 0.5667610022453675
  },
  "all faults | weather within 3 h held fixed": {
   "curve": [
@@ -183,7 +205,18 @@
    "crews x 1.25": 0.054977256613536696,
    "crews x 1.5": 0.10831065557550745,
    "crews x 2.0": 0.1845822428729177
-  }
+  },
+  "saves_without_the_two_largest": {
+   "crews x 1.25": 0.026292908684483307,
+   "crews x 1.5": 0.04751724855475514,
+   "crews x 2.0": 0.08029042263659525
+  },
+  "part_of_the_saving_in_the_two_largest": {
+   "crews x 1.25": 0.7928128092297256,
+   "crews x 1.5": 0.8099414401522933,
+   "crews x 2.0": 0.8115565014578421
+  },
+  "part_of_the_hours_in_the_two_largest": 0.5667811617686375
  },
  "faults the weather did not cause | weather within 3 h held fixed": {
   "curve": [
@@ -237,7 +270,18 @@
    "crews x 1.25": 0.026046342456114147,
    "crews x 1.5": 0.046413773240102874,
    "crews x 2.0": 0.07737920321051361
-  }
+  },
+  "saves_without_the_two_largest": {
+   "crews x 1.25": 0.0347711998661715,
+   "crews x 1.5": 0.06169007847807961,
+   "crews x 2.0": 0.10238940347851666
+  },
+  "part_of_the_saving_in_the_two_largest": {
+   "crews x 1.25": 0.4216404429456167,
+   "crews x 1.5": 0.4241711340093844,
+   "crews x 2.0": 0.42673458078271775
+  },
+  "part_of_the_hours_in_the_two_largest": 0.5667635530616042
  },
  "all faults | weather within 12 h held fixed": {
   "curve": [
@@ -303,7 +347,18 @@
    "crews x 1.25": 0.04095964695418275,
    "crews x 1.5": 0.08305527373623833,
    "crews x 2.0": 0.14527669417312605
-  }
+  },
+  "saves_without_the_two_largest": {
+   "crews x 1.25": 0.017023526498030073,
+   "crews x 1.5": 0.030943826019290133,
+   "crews x 2.0": 0.053775996140909554
+  },
+  "part_of_the_saving_in_the_two_largest": {
+   "crews x 1.25": 0.8199476400316711,
+   "crews x 1.5": 0.8385967451854651,
+   "crews x 2.0": 0.8396392765421785
+  },
+  "part_of_the_hours_in_the_two_largest": 0.5667829989031021
  },
  "faults the weather did not cause | weather within 12 h held fixed": {
   "curve": [
@@ -357,6 +412,17 @@
    "crews x 1.25": 0.020227702513400225,
    "crews x 1.5": 0.03631917264159534,
    "crews x 2.0": 0.06106484077991714
-  }
+  },
+  "saves_without_the_two_largest": {
+   "crews x 1.25": 0.02729569679572974,
+   "crews x 1.5": 0.048935605450068476,
+   "crews x 2.0": 0.08234084733348723
+  },
+  "part_of_the_saving_in_the_two_largest": {
+   "crews x 1.25": 0.41537260432858053,
+   "crews x 1.5": 0.4162585205856704,
+   "crews x 2.0": 0.41580795628392936
+  },
+  "part_of_the_hours_in_the_two_largest": 0.5667570192721573
  }
 }
