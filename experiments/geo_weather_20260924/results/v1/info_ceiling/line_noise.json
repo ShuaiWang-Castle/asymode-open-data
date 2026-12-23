@@ -1,0 +1,83 @@
+{
+ "past_storms": {
+  "10": {
+   "mean_error": 4.8,
+   "spread": 4.76,
+   "p90": 9.48
+  },
+  "20": {
+   "mean_error": 4.2,
+   "spread": 3.66,
+   "p90": 8.26
+  },
+  "40": {
+   "mean_error": 3.78,
+   "spread": 2.37,
+   "p90": 6.34
+  },
+  "80": {
+   "mean_error": 3.87,
+   "spread": 1.33,
+   "p90": 5.19
+  },
+  "120": {
+   "mean_error": 3.84,
+   "spread": 0.0,
+   "p90": 3.84
+  }
+ },
+ "worlds": 20,
+ "share_still_to_come": 0.5029803099966432,
+ "cases": {
+  "size known | forecast": {
+   "season_error": 3.84,
+   "signed_error": -3.79,
+   "budget_missed": 0.96
+  },
+  "size known | actual": {
+   "season_error": 3.84,
+   "signed_error": -3.79,
+   "budget_missed": 0.96
+  },
+  "one factor per storm, 0.3 | forecast": {
+   "season_error": 5.27,
+   "signed_error": -5.19,
+   "budget_missed": 1.32
+  },
+  "one factor per storm, 0.3 | actual": {
+   "season_error": 3.76,
+   "signed_error": -3.69,
+   "budget_missed": 0.96
+  },
+  "one factor per storm, 0.6 | forecast": {
+   "season_error": 9.0,
+   "signed_error": -8.98,
+   "budget_missed": 3.19
+  },
+  "one factor per storm, 0.6 | actual": {
+   "season_error": 3.48,
+   "signed_error": -3.33,
+   "budget_missed": 0.96
+  },
+  "one factor per storm, 1.0 | forecast": {
+   "season_error": 15.26,
+   "signed_error": -15.21,
+   "budget_missed": 8.45
+  },
+  "one factor per storm, 1.0 | actual": {
+   "season_error": 3.18,
+   "signed_error": -2.53,
+   "budget_missed": 0.96
+  },
+  "one factor per pool, 0.6 | forecast": {
+   "season_error": 8.85,
+   "signed_error": -8.84,
+   "budget_missed": 3.28
+  },
+  "one factor per pool, 0.6 | actual": {
+   "season_error": 3.38,
+   "signed_error": -3.22,
+   "budget_missed": 0.96
+  }
+ }
+}
