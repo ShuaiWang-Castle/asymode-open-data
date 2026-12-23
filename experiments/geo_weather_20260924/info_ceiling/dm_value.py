@@ -8,7 +8,9 @@ Counties are compared with themselves across storms (county effects, season x ho
   shape   one saturating load, 1 + k0 own + k1 neighbours, against logs: does one pair of constants give the slowdown at every storm size?
 Limits: if large storms are also harder to repair, the value is overstated; if outside help grows with the storm, it is understated.
 
-usage: python dm_value.py value | later | shape | build_old | replicate
+  later   the same from 12 and 24 h after the peak on; passed: only where the storm is over at the county's peak
+
+usage: python dm_value.py value | later | passed | shape | build_old | replicate
 """
 from __future__ import annotations
 
@@ -41,18 +43,18 @@ def build_old():
 
 def replicate():
     """Registered (notes/SCALING_TEST_SCOPE_20261222_ZH.md): the reading on 2014-2017, constants of the one load frozen at their 2018-2025 values."""
-    SRC[0] = OLD; out = value(); E = episodes(); E = E[E.b1 >= .1]; d = {}
-    for nm, m in (("neighbours at least 3%", E.b1 >= 3), ("0.1-1%", E.b1 < 1)):
-        S = E[m]; S = S[S.groupby("cty").cty.transform("size") > 1]; L = lambda v: np.log(np.maximum(v, .01)); V = fast_demean(np.c_[np.log(S.H), L(S.own), L(S.b0), L(S.b1), L(S.b2), L(S.b3)], [np.unique(S.cty, return_inverse=True)[1], np.unique(S.clock, return_inverse=True)[1]], None); b, C, _ = ols(V[:, 0], V[:, 1:], S.cl.to_numpy()); d[nm] = (float(b.sum()), float(np.ones(5) @ C @ np.ones(5)))  # noqa: E731
-    v = d["neighbours at least 3%"][0] - d["0.1-1%"][0]; s = np.sqrt(d["neighbours at least 3%"][1] + d["0.1-1%"][1]); out["R1, large minus small storms"] = [v, v - 1.96 * s, v + 1.96 * s]; w = np.array([out[n]["share_of_customer_hours"] for n, *_ in BINS]); q = np.array([out[n]["all_damage"] for n, *_ in BINS]); se = (q[:, 2] - q[:, 0]) / 1.96; c = np.clip(q[:, 0], 0, 1); g = float(np.sqrt(((w * se) ** 2).sum())); out["R2, waiting share"] = [float((w * c).sum()), float((w * c).sum() - 1.96 * g), float((w * c).sum() + 1.96 * g)]
+    SRC[0] = OLD; out = value(); out["R1, large minus small storms"] = gap(); out["R4, large minus small storms once the storm has passed"] = gap(True); print("once the storm has passed:"); out["passed"] = value(0, False, True)
+    w = np.array([out[n]["share_of_customer_hours"] for n, *_ in BINS]); q = np.array([out[n]["all_damage"] for n, *_ in BINS]); se = (q[:, 2] - q[:, 0]) / 1.96; c = np.clip(q[:, 0], 0, 1); g = float(np.sqrt(((w * se) ** 2).sum())); out["R2, waiting share"] = [float((w * c).sum()), float((w * c).sum() - 1.96 * g), float((w * c).sum() + 1.96 * g)]
     E = episodes(); load = .01 * E.own + .3 * E.b1; el = load / (1 + load); out["R3, one load with frozen constants"] = [dict(neighbours=n, measured=out[n]["all_damage"], predicted=float(el[(E.b1 >= lo) & (E.b1 < hi)].mean())) for n, lo, hi in BINS]
-    print("R1, large minus small storms: %.2f [%.2f, %.2f]" % tuple(out["R1, large minus small storms"])); print("R2, waiting share: %.0f%% [%.0f, %.0f]" % tuple(100 * x for x in out["R2, waiting share"])); print("R3, frozen one-load prediction / measured: " + " | ".join(f"{r['neighbours']}: {r['predicted']:.2f} / {r['measured'][0]:.2f} [{r['measured'][1]:.2f}, {r['measured'][2]:.2f}]" for r in out["R3, one load with frozen constants"])); return out
+    for k in ("R1, large minus small storms", "R4, large minus small storms once the storm has passed"): print(k + ": %.2f [%.2f, %.2f]" % tuple(out[k]))
+    print("R2, waiting share: %.0f%% [%.0f, %.0f]" % tuple(100 * x for x in out["R2, waiting share"])); print("R3, frozen one-load prediction / measured: " + " | ".join(f"{r['neighbours']}: {r['predicted']:.2f} / {r['measured'][0]:.2f} [{r['measured'][1]:.2f}, {r['measured'][2]:.2f}]" for r in out["R3, one load with frozen constants"])); return out
 
 
-def episodes(start=0):
-    """start: hours after the county's peak from which the time out is measured (new damage has mostly stopped later on)."""
-    cust = county_table()[3]; A = pd.read_parquet(SRC[0], columns=["ep", "clA", "tabs", "dy", "ls", "since", "cty", "r0", "r1", "r2", "r3"]).sort_values(["ep", "since"], kind="stable"); A = A[A.since >= start]; A["f"] = np.exp(A.ls) - EPS; g = A.groupby("ep")
-    E = pd.DataFrame(dict(cl=g.clA.first(), cty=g.cty.first().astype(int), own=100 * g.f.first(), t=g.tabs.first(), sum=g.f.sum(), n=g.size(), fall=-g.dy.sum(), **{f"b{k}": np.expm1(g[f"r{k}"].max()) for k in range(4)})); E = E[E.fall > 0].copy()
+def episodes(start=0, over=False):
+    """start: hours after the county's peak from which the time out is measured. over: keep only episodes in which the storm has passed at the county's
+    peak: neither the county nor the area within 150 km rises again by more than 5%."""
+    cust = county_table()[3]; A = pd.read_parquet(SRC[0], columns=["ep", "clA", "tabs", "dy", "ls", "since", "cty", "r0", "r1", "r2", "r3"]).sort_values(["ep", "since"], kind="stable"); A = A[A.since >= start]; A["f"] = np.exp(A.ls) - EPS; A["up"] = (A.f - A.groupby("ep").f.shift(1)).clip(lower=0); g = A.groupby("ep"); rise = lambda k: np.expm1(g[f"r{k}"].max()) / np.maximum(np.expm1(g[f"r{k}"].first()), .05) - 1  # noqa: E731
+    E = pd.DataFrame(dict(cl=g.clA.first(), cty=g.cty.first().astype(int), own=100 * g.f.first(), t=g.tabs.first(), sum=g.f.sum(), n=g.size(), fall=-g.dy.sum(), passed=(g.up.sum() / g.f.first() < .05) & (rise(0) < .05) & (rise(1) < .05), **{f"b{k}": np.expm1(g[f"r{k}"].max()) for k in range(4)})); E = E[(E.fall > 0) & (E.passed | (not over))].copy()
     E["H"] = 3 * E["sum"] / (E.own / 100); E["W"] = cust[E.cty] * 3 * E["sum"]; ts = T_ABS0 + pd.to_timedelta(E.t, unit="h"); E["clock"] = (ts.dt.quarter * 8 + ts.dt.hour // 3).to_numpy(); return E.reset_index(drop=True)
 
 
@@ -60,8 +62,8 @@ def ols(y, X, cl):
     Mi = np.linalg.pinv(X.T @ X); b = Mi @ (X.T @ y); e = y - X @ b; k = np.unique(cl, return_inverse=True)[1]; U = np.zeros((k.max() + 1, X.shape[1])); np.add.at(U, k, X * e[:, None]); return b, Mi @ (U.T @ U) @ Mi, 1 - (e ** 2).sum() / (y ** 2).sum()
 
 
-def value(start=0, full=True):
-    E = episodes(start); out = {}; L = lambda v: np.log(np.maximum(v, .01))  # noqa: E731
+def value(start=0, full=True, over=False):
+    E = episodes(start, over); out = {}; L = lambda v: np.log(np.maximum(v, .01))  # noqa: E731
     tot = E.W.sum(); eta, var, miss, w = [], [], [], []
     for nm, lo, hi in BINS:
         S = E[(E.b1 >= lo) & (E.b1 < hi)]; share = float(S.W.sum() / tot); S = S[S.groupby("cty").cty.transform("size") > 1]; V = fast_demean(np.c_[np.log(S.H), L(S.own), L(S.b0), L(S.b1), L(S.b2), L(S.b3)], [np.unique(S.cty, return_inverse=True)[1], np.unique(S.clock, return_inverse=True)[1]], None); b, C, _ = ols(V[:, 0], V[:, 1:], S.cl.to_numpy())
@@ -80,6 +82,19 @@ def later():
     for h in (12, 24):
         print(f"from {h} h after the peak on"); out[f"from {h} h"] = value(h, False)
     return out
+
+
+def gap(over=False):
+    """Elasticity where the neighbours are at least 3% out minus where they are 0.1-1% out."""
+    E = episodes(over=over); d = []
+    for m in (E.b1 >= 3, (E.b1 >= .1) & (E.b1 < 1)):
+        S = E[m]; S = S[S.groupby("cty").cty.transform("size") > 1]; L = lambda v: np.log(np.maximum(v, .01)); V = fast_demean(np.c_[np.log(S.H), L(S.own), L(S.b0), L(S.b1), L(S.b2), L(S.b3)], [np.unique(S.cty, return_inverse=True)[1], np.unique(S.clock, return_inverse=True)[1]], None); b, C, _ = ols(V[:, 0], V[:, 1:], S.cl.to_numpy()); d.append((float(b.sum()), float(np.ones(5) @ C @ np.ones(5))))  # noqa: E731
+    v = d[0][0] - d[1][0]; s = float(np.sqrt(d[0][1] + d[1][1])); return [v, v - 1.96 * s, v + 1.96 * s]
+
+
+def passed():
+    """The same reading in episodes in which the storm has passed at the county's peak."""
+    out = value(0, False, True); out["large minus small storms"] = gap(True); print("large minus small storms: %.2f [%.2f, %.2f]" % tuple(out["large minus small storms"])); return out
 
 
 def shape():
