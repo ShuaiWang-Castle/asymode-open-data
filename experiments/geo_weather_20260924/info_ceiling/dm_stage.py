@@ -12,7 +12,7 @@ match   all states paired at once (minimum total waiting, partners within 800 km
         worst-case margin (every storm may hit each state harder by a share of its customers; margin set by leaving one past year out), and in hindsight
 law     the pace of recovery on the neighbours' outage with county effects, own peak and season-hour held
 scale   constant returns: at the same share of customers out, do regions with more customers (and so more crews) recover at the same pace?
-usage: python dm_stage.py split | pairs | match | law | scale
+usage: python dm_stage.py split | pairs | match | match_old | law | scale
 """
 from __future__ import annotations
 
@@ -30,8 +30,8 @@ from dm_utility import fast_demean
 from probe import RES, ROOT
 
 
-def storms():
-    fips, la, lo, cust = county_table(); A = pd.read_parquet(BSTEPS, columns=["ep", "clA", "tabs", "dy", "ls", "since", "cty", "r0", "r1", "r2"]).sort_values(["ep", "since"], kind="stable"); g = A.groupby("ep"); E = pd.DataFrame(dict(cl=g.clA.first(), cty=g.cty.first().astype(int), share=np.exp(g.ls.first()) - EPS, t=g.tabs.first(), n=g.size(), fall=-g.dy.sum(), r1=g.r1.max()))
+def storms(path=BSTEPS):
+    fips, la, lo, cust = county_table(); A = pd.read_parquet(path, columns=["ep", "clA", "tabs", "dy", "ls", "since", "cty", "r0", "r1", "r2"]).sort_values(["ep", "since"], kind="stable"); g = A.groupby("ep"); E = pd.DataFrame(dict(cl=g.clA.first(), cty=g.cty.first().astype(int), share=np.exp(g.ls.first()) - EPS, t=g.tabs.first(), n=g.size(), fall=-g.dy.sum(), r1=g.r1.max()))
     E["out"] = E.share.clip(0, 1) * cust[E.cty]; E["state"] = [fips[c][:2] for c in E.cty]; E["year"] = (T_ABS0 + pd.to_timedelta(E.t, unit="h")).dt.year.to_numpy(); return E, fips, la, lo, cust
 
 
@@ -73,20 +73,26 @@ def pairs():
     return out
 
 
-def match():
+def match_old():
+    """Registered (notes/SHARING_PAIRS_SCOPE_20261222_ZH.md): states paired on the storms of 2018-2025, waiting measured on the storms of 2014-2017."""
+    from congestion_structure import EVIDENCE_CACHE
+    E, *rest = storms(); O = storms(EVIDENCE_CACHE / "scaling_steps_2014_2017.parquet")[0]; O["cl"] += E.cl.max() + 1; return match((pd.concat([E, O], ignore_index=True), *rest), lambda yr: [("paired on 2018-25, measured on 2014-17", yr >= 2018)])
+
+
+def match(data=None, folds=lambda yr: [("paired on 2018-21, measured on 2022-25", yr <= 2021), ("paired on 2022-25, measured on 2018-21", yr >= 2022)]):
     from scipy.optimize import Bounds, LinearConstraint, milp
-    E, fips, la, lo, cust = storms(); P, yr = matrix(E); X = P.to_numpy(); st = np.array([f[:2] for f in fips]); la_, lo_ = [np.array([np.average(v[st == s], weights=cust[st == s]) for s in P.index]) for v in (la, lo)]; D = haversine(la_, lo_, la_, lo_); n = cust_sum(P, st, cust); I, J = np.triu_indices(len(D), 1); near = D[I, J] <= 800; I, J = I[near], J[near]; k = len(n); A = np.zeros((k, len(I) + k)); A[I, np.arange(len(I))] = 1; A[J, np.arange(len(I))] = 1; A[np.arange(k), len(I) + np.arange(k)] = 1; out = {}
+    E, fips, la, lo, cust = data or storms(); P, yr = matrix(E); X = P.to_numpy(); st = np.array([f[:2] for f in fips]); la_, lo_ = [np.array([np.average(v[st == s], weights=cust[st == s]) for s in P.index]) for v in (la, lo)]; D = haversine(la_, lo_, la_, lo_); n = cust_sum(P, st, cust); I, J = np.triu_indices(len(D), 1); near = D[I, J] <= 800; I, J = I[near], J[near]; k = len(n); A = np.zeros((k, len(I) + k)); A[I, np.arange(len(I))] = 1; A[J, np.arange(len(I))] = 1; A[np.arange(k), len(I) + np.arange(k)] = 1; out = {}
     solve = lambda c: np.round(milp(c / c.max(), constraints=LinearConstraint(A, 1, 1), integrality=np.ones(len(c)), bounds=Bounds(0, 1)).x).astype(bool)  # noqa: E731
     share = np.sqrt(np.mean((X.sum(0) / n.sum()) ** 2))                      # typical storm, share of all customers out
     def cost(Z, w=None, e=0.0):
         W = np.ones(Z.shape[1]) if w is None else w; s2 = (Z ** 2) @ W / W.sum(); c2 = s2[I] + s2[J] + 2 * np.array([(Z[a] * Z[b]) @ W for a, b in zip(I, J)]) / W.sum(); r = e * share; return np.r_[(np.sqrt(np.maximum(c2, 0)) + r * np.hypot(n[I], n[J])) ** 2 / (n[I] + n[J]), (np.sqrt(s2) + r * n) ** 2 / n]
-    for nm, tr in (("paired on 2018-21, measured on 2022-25", yr <= 2021), ("paired on 2022-25, measured on 2018-21", yr >= 2022)):
+    for nm, tr in folds(yr):
         grid = (0, .3, 1, 3, 10, 30); cv = []
         for e in grid: cv.append(sum(cost(X[:, tr & (yr == y)])[solve(cost(X[:, tr & (yr != y)], e=e))].sum() * (tr & (yr == y)).sum() for y in np.unique(yr[tr])))
         e = grid[int(np.argmin(cv))]; far = np.r_[D[I, J], np.full(k, 1e4)]; plans = {"nearest": solve(far), "past storms": solve(cost(X[:, tr])), "past storms, worst case": solve(cost(X[:, tr], e=e))}; Z = X[:, ~tr]; c = cost(Z); alone = c[len(I):].sum(); best = c[solve(c)].sum(); r = {p: float(1 - c[x].sum() / alone) for p, x in plans.items()}; r["hindsight"] = float(1 - best / alone); rng = np.random.default_rng(11); B = []
         for _ in range(300):
             cb = cost(Z, rng.multinomial(Z.shape[1], np.ones(Z.shape[1]) / Z.shape[1]).astype(float)); B.append([1 - cb[x].sum() / cb[len(I):].sum() for x in plans.values()])
-        B = np.array(B); q = lambda a, b: [float(r[a] - r[b]), *np.quantile(B[:, list(plans).index(a)] - B[:, list(plans).index(b)], [.025, .975]).tolist()]; r["past storms minus nearest"] = q("past storms", "nearest"); r["worst case minus nearest"] = q("past storms, worst case", "nearest"); r["worst case minus past storms"] = q("past storms, worst case", "past storms"); r["margin"] = e; out[nm] = r; f = lambda v: f"{v[0]:+.1%} [{v[1]:+.1%}, {v[2]:+.1%}]"  # noqa: E731
+        B = np.array(B); q = lambda a, b: [float(r[a] - r[b]), *np.quantile(B[:, list(plans).index(a)] - B[:, list(plans).index(b)], [.025, .975]).tolist()]; r["past storms minus nearest"] = q("past storms", "nearest"); r["worst case minus nearest"] = q("past storms, worst case", "nearest"); r["worst case minus past storms"] = q("past storms, worst case", "past storms"); r["margin"] = e; r["storms measured"] = int(Z.shape[1]); r["pairs"] = {p: [[P.index[a], P.index[b]] for a, b in zip(I[x[:len(I)]], J[x[:len(I)]])] for p, x in plans.items()}; out[nm] = r; f = lambda v: f"{v[0]:+.1%} [{v[1]:+.1%}, {v[2]:+.1%}]"  # noqa: E731
         print(f"{nm}: waiting saved over no sharing: " + " | ".join(f"{p} {r[p]:.1%}" for p in (*plans, "hindsight")) + f" | past - nearest {f(r['past storms minus nearest'])} | worst case - nearest {f(r['worst case minus nearest'])} | worst case - past {f(r['worst case minus past storms'])} | margin {e}", flush=True)
     return out
 
