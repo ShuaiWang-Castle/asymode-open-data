@@ -1,0 +1,599 @@
+{
+ "primary load": "poles",
+ "PRIMARY: poles and workers": {
+  "pairs": 47,
+  "storms": 22,
+  "load": [
+   0.24727644816543112,
+   -0.03787226768283082,
+   0.4400234544410063
+  ],
+  "workers": [
+   -0.08270646053876334,
+   -0.2795431306878433,
+   0.2501602820616139
+  ],
+  "sum": [
+   0.1645699876266678,
+   0.023930737000998948,
+   0.29382722634836733
+  ],
+  "rank_correlation_with_load_per_worker": [
+   0.35280171698411955,
+   -0.0011746556091990852,
+   0.6467551244576397
+  ],
+  "r2": 0.23419103289863896
+ },
+ "customers and workers, all usable pairs": {
+  "pairs": 63,
+  "storms": 27,
+  "load": [
+   -0.034317809942221826,
+   -0.2761984587667759,
+   0.29017405035053584
+  ],
+  "workers": [
+   0.16613033484231285,
+   -0.18249612026858272,
+   0.43964818053950894
+  ],
+  "sum": [
+   0.13181252490009102,
+   -0.05362420798510979,
+   0.3084464859310507
+  ],
+  "rank_correlation_with_load_per_worker": [
+   -0.09552875043651288,
+   -0.3371396752778501,
+   0.16510518553905754
+  ],
+  "r2": 0.03782300019469431
+ },
+ "customers and workers, the pairs with poles": {
+  "pairs": 47,
+  "storms": 22,
+  "load": [
+   -0.14356968635199047,
+   -0.3604179718529585,
+   0.10546138565870966
+  ],
+  "workers": [
+   0.26241834233007794,
+   -0.019226939381774073,
+   0.4851811523803748
+  ],
+  "sum": [
+   0.11884865597808747,
+   -0.1294310861518124,
+   0.2905516856528439
+  ],
+  "rank_correlation_with_load_per_worker": [
+   -0.24466547525976234,
+   -0.498974142949732,
+   0.02229660257356802
+  ],
+  "r2": 0.0932004861306055
+ },
+ "poles, without the weakest numbers": {
+  "pairs": 33,
+  "storms": 19,
+  "load": [
+   0.23843345989928053,
+   -0.10370424833642714,
+   0.4565898123567604
+  ],
+  "workers": [
+   -0.1138092443465318,
+   -0.3113182774092008,
+   0.2803403439200482
+  ],
+  "sum": [
+   0.12462421555274873,
+   -0.13669467591967605,
+   0.31955454330379296
+  ],
+  "rank_correlation_with_load_per_worker": [
+   0.33366768832451316,
+   -0.11870268987505717,
+   0.6988390096190178
+  ],
+  "r2": 0.19713979451889307
+ },
+ "customers, without the weakest numbers": {
+  "pairs": 48,
+  "storms": 23,
+  "load": [
+   -0.044544342914105806,
+   -0.36919962815060287,
+   0.35215952886982216
+  ],
+  "workers": [
+   0.09243529834426589,
+   -0.35770680623455253,
+   0.46848078031041773
+  ],
+  "sum": [
+   0.04789095543016009,
+   -0.3119649219120118,
+   0.3224673702500666
+  ],
+  "rank_correlation_with_load_per_worker": [
+   -0.041452766405814745,
+   -0.33971334255833213,
+   0.2364613833014793
+  ],
+  "r2": 0.0070594821331529944
+ },
+ "poles, partial worker counts included": {
+  "pairs": 50,
+  "storms": 22,
+  "load": [
+   0.25078575839671813,
+   0.014529847974058242,
+   0.42493970999772346
+  ],
+  "workers": [
+   -0.10379104880823166,
+   -0.3082929080819002,
+   0.17118379943909706
+  ],
+  "sum": [
+   0.14699470958848648,
+   0.0027085260894195435,
+   0.2672697780489239
+  ],
+  "rank_correlation_with_load_per_worker": [
+   0.377014149360284,
+   0.02233239053517715,
+   0.6263642320989957
+  ],
+  "r2": 0.21982968898445987
+ },
+ "pairs": [
+  {
+   "id": 1,
+   "hours_out": 21.02,
+   "county_episodes": 4,
+   "used": true
+  },
+  {
+   "id": 2,
+   "hours_out": 37.52,
+   "county_episodes": 34,
+   "used": true
+  },
+  {
+   "id": 3,
+   "hours_out": 36.68,
+   "county_episodes": 9,
+   "used": true
+  },
+  {
+   "id": 4,
+   "hours_out": 18.88,
+   "county_episodes": 36,
+   "used": true
+  },
+  {
+   "id": 5,
+   "hours_out": 30.22,
+   "county_episodes": 18,
+   "used": true
+  },
+  {
+   "id": 6,
+   "hours_out": 15.24,
+   "county_episodes": 6,
+   "used": true
+  },
+  {
+   "id": 7,
+   "hours_out": 27.04,
+   "county_episodes": 3,
+   "used": true
+  },
+  {
+   "id": 8,
+   "hours_out": 59.53,
+   "county_episodes": 2,
+   "used": true
+  },
+  {
+   "id": 9,
+   "hours_out": 56.67,
+   "county_episodes": 16,
+   "used": true
+  },
+  {
+   "id": 10,
+   "hours_out": 61.63,
+   "county_episodes": 12,
+   "used": true
+  },
+  {
+   "id": 11,
+   "hours_out": 63.84,
+   "county_episodes": 2,
+   "used": true
+  },
+  {
+   "id": 12,
+   "hours_out": 30.3,
+   "county_episodes": 120,
+   "used": true
+  },
+  {
+   "id": 13,
+   "hours_out": 46.09,
+   "county_episodes": 9,
+   "used": true
+  },
+  {
+   "id": 14,
+   "hours_out": 25.88,
+   "county_episodes": 10,
+   "used": true
+  },
+  {
+   "id": 15,
+   "hours_out": 25.32,
+   "county_episodes": 2,
+   "used": false
+  },
+  {
+   "id": 16,
+   "hours_out": 30.55,
+   "county_episodes": 4,
+   "used": false
+  },
+  {
+   "id": 18,
+   "hours_out": 35.36,
+   "county_episodes": 5,
+   "used": false
+  },
+  {
+   "id": 19,
+   "hours_out": 19.86,
+   "county_episodes": 61,
+   "used": true
+  },
+  {
+   "id": 20,
+   "hours_out": 54.26,
+   "county_episodes": 35,
+   "used": true
+  },
+  {
+   "id": 21,
+   "hours_out": 78.27,
+   "county_episodes": 5,
+   "used": true
+  },
+  {
+   "id": 22,
+   "hours_out": 19.35,
+   "county_episodes": 75,
+   "used": true
+  },
+  {
+   "id": 23,
+   "hours_out": 28.19,
+   "county_episodes": 44,
+   "used": true
+  },
+  {
+   "id": 24,
+   "hours_out": 24.96,
+   "county_episodes": 48,
+   "used": true
+  },
+  {
+   "id": 25,
+   "hours_out": 40.34,
+   "county_episodes": 14,
+   "used": true
+  },
+  {
+   "id": 26,
+   "hours_out": 29.69,
+   "county_episodes": 4,
+   "used": true
+  },
+  {
+   "id": 27,
+   "hours_out": 61.74,
+   "county_episodes": 3,
+   "used": true
+  },
+  {
+   "id": 28,
+   "hours_out": 61.22,
+   "county_episodes": 6,
+   "used": false
+  },
+  {
+   "id": 29,
+   "hours_out": 65.99,
+   "county_episodes": 2,
+   "used": true
+  },
+  {
+   "id": 30,
+   "hours_out": 91.53,
+   "county_episodes": 18,
+   "used": true
+  },
+  {
+   "id": 31,
+   "hours_out": 47.81,
+   "county_episodes": 21,
+   "used": true
+  },
+  {
+   "id": 32,
+   "hours_out": 28.49,
+   "county_episodes": 22,
+   "used": true
+  },
+  {
+   "id": 33,
+   "hours_out": 50.57,
+   "county_episodes": 15,
+   "used": true
+  },
+  {
+   "id": 34,
+   "hours_out": 43.42,
+   "county_episodes": 2,
+   "used": true
+  },
+  {
+   "id": 35,
+   "hours_out": 123.23,
+   "county_episodes": 8,
+   "used": false
+  },
+  {
+   "id": 36,
+   "hours_out": 62.21,
+   "county_episodes": 10,
+   "used": true
+  },
+  {
+   "id": 37,
+   "hours_out": 52.09,
+   "county_episodes": 6,
+   "used": true
+  },
+  {
+   "id": 38,
+   "hours_out": 32.78,
+   "county_episodes": 18,
+   "used": true
+  },
+  {
+   "id": 39,
+   "hours_out": 17.99,
+   "county_episodes": 24,
+   "used": true
+  },
+  {
+   "id": 40,
+   "hours_out": 34.93,
+   "county_episodes": 9,
+   "used": false
+  },
+  {
+   "id": 41,
+   "hours_out": 84.93,
+   "county_episodes": 16,
+   "used": true
+  },
+  {
+   "id": 42,
+   "hours_out": 27.16,
+   "county_episodes": 20,
+   "used": true
+  },
+  {
+   "id": 43,
+   "hours_out": 56.85,
+   "county_episodes": 11,
+   "used": true
+  },
+  {
+   "id": 44,
+   "hours_out": 8.21,
+   "county_episodes": 3,
+   "used": false
+  },
+  {
+   "id": 45,
+   "hours_out": 36.65,
+   "county_episodes": 34,
+   "used": true
+  },
+  {
+   "id": 46,
+   "hours_out": 19.44,
+   "county_episodes": 52,
+   "used": true
+  },
+  {
+   "id": 47,
+   "hours_out": 21.45,
+   "county_episodes": 39,
+   "used": true
+  },
+  {
+   "id": 48,
+   "hours_out": 100.04,
+   "county_episodes": 13,
+   "used": true
+  },
+  {
+   "id": 49,
+   "hours_out": 50.53,
+   "county_episodes": 15,
+   "used": true
+  },
+  {
+   "id": 50,
+   "hours_out": 24.07,
+   "county_episodes": 30,
+   "used": false
+  },
+  {
+   "id": 51,
+   "hours_out": 78.64,
+   "county_episodes": 12,
+   "used": true
+  },
+  {
+   "id": 52,
+   "hours_out": 36.08,
+   "county_episodes": 6,
+   "used": true
+  },
+  {
+   "id": 53,
+   "hours_out": 10.0,
+   "county_episodes": 2,
+   "used": true
+  },
+  {
+   "id": 54,
+   "hours_out": 13.77,
+   "county_episodes": 33,
+   "used": true
+  },
+  {
+   "id": 55,
+   "hours_out": 7.75,
+   "county_episodes": 1,
+   "used": true
+  },
+  {
+   "id": 56,
+   "hours_out": 13.15,
+   "county_episodes": 9,
+   "used": true
+  },
+  {
+   "id": 57,
+   "hours_out": 22.16,
+   "county_episodes": 9,
+   "used": true
+  },
+  {
+   "id": 58,
+   "hours_out": 5.1,
+   "county_episodes": 58,
+   "used": false
+  },
+  {
+   "id": 59,
+   "hours_out": 50.62,
+   "county_episodes": 8,
+   "used": true
+  },
+  {
+   "id": 60,
+   "hours_out": 69.59,
+   "county_episodes": 4,
+   "used": false
+  },
+  {
+   "id": 61,
+   "hours_out": 56.37,
+   "county_episodes": 5,
+   "used": true
+  },
+  {
+   "id": 62,
+   "hours_out": 25.29,
+   "county_episodes": 43,
+   "used": true
+  },
+  {
+   "id": 63,
+   "hours_out": 51.51,
+   "county_episodes": 4,
+   "used": true
+  },
+  {
+   "id": 64,
+   "hours_out": 27.31,
+   "county_episodes": 23,
+   "used": true
+  },
+  {
+   "id": 65,
+   "hours_out": 32.7,
+   "county_episodes": 12,
+   "used": true
+  },
+  {
+   "id": 66,
+   "hours_out": 14.59,
+   "county_episodes": 4,
+   "used": true
+  },
+  {
+   "id": 68,
+   "hours_out": 28.97,
+   "county_episodes": 5,
+   "used": true
+  },
+  {
+   "id": 69,
+   "hours_out": 69.78,
+   "county_episodes": 51,
+   "used": true
+  },
+  {
+   "id": 70,
+   "hours_out": 59.05,
+   "county_episodes": 92,
+   "used": true
+  },
+  {
+   "id": 71,
+   "hours_out": 40.3,
+   "county_episodes": 9,
+   "used": true
+  },
+  {
+   "id": 72,
+   "hours_out": 43.27,
+   "county_episodes": 10,
+   "used": false
+  },
+  {
+   "id": 73,
+   "hours_out": 50.97,
+   "county_episodes": 33,
+   "used": true
+  },
+  {
+   "id": 74,
+   "hours_out": 41.41,
+   "county_episodes": 13,
+   "used": true
+  },
+  {
+   "id": 75,
+   "hours_out": 31.56,
+   "county_episodes": 7,
+   "used": true
+  },
+  {
+   "id": 76,
+   "hours_out": 40.5,
+   "county_episodes": 2,
+   "used": true
+  }
+ ]
+}
