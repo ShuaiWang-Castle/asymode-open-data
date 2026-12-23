@@ -57,7 +57,7 @@ if __name__ == "__main__":
     print(f"{len(rows)} plans (today's crews, m up to 2). Mean absolute error of the share of days saved, storms of 1,000 / 5,000 / 15,000 outages:")
     for k in ("line", "faster", "nothing"): print(f"  {k:8s}" + " / ".join(f"{v:5.1f}" for v in out["per_storm"][k]) + f" | three storms together {out['season'][k]:.1f}")
     print("  line, signed " + " / ".join(f"{v:+.1f}" for v in out["per_storm"]["signed"]) + f" | together {out['season']['signed']:+.1f} | waiting share " + " / ".join(f"{100 * v:.0f}%" for v in out["waiting_share"]))
-    H = out["hurricane"] = dict(source="Walsh et al. 2020, doi 10.3390/su12166502, Tables A1 and A2", main=hurricane(OUT), outages_as_printed_in_A1=hurricane(OUT_A1), without_the_plan_of_3_9_times=None); keep = M < 3; saved = OUT, T0, T1, M
+    H = out["hurricane"] = dict(source="Walsh et al. 2020, doi 10.3390/su12166502, Tables A1 and A2", main=hurricane(OUT), outages_as_printed_in_A1=hurricane(OUT_A1), without_the_plan_of_3_9_times=None, points=dict(crews_2012=739, outages=OUT.tolist(), hours_with_the_crews_of_2012=T0.tolist(), times_crews=M.tolist(), hours_with_more_crews=T1.tolist())); keep = M < 3
     H["without_the_plan_of_3_9_times"] = float(np.abs((lambda a, t, k: 100 * (1 - (t + k * a / M) / (t + k * a)))(OUT / 1e4, H["main"]["tau_hours"], H["main"]["kappa_hours_per_10000_outages"]) - 100 * (1 - T1 / T0))[keep].mean())
     for nm in ("main", "outages_as_printed_in_A1"):
         h = H[nm]; f = lambda v: f"{v[0]:.1f} [{v[1]:.1f}, {v[2]:.1f}]"  # noqa: E731
