@@ -1,0 +1,663 @@
+{
+ "re107": {
+  "source": "Oregon Public Utility Commission, eDockets",
+  "docket": "RE 107",
+  "content": "Pacific Power, major event reports",
+  "url": "https://edocs.puc.state.or.us/efdocs/{folder}/{file}",
+  "megabytes": 54.0,
+  "files": [
+   {
+    "number": 56,
+    "folder": "HAQ",
+    "file": "re107haq345059038.pdf",
+    "bytes": 1342239,
+    "event": "2026-02-17"
+   },
+   {
+    "number": 55,
+    "folder": "HAQ",
+    "file": "re107haq343393058.pdf",
+    "bytes": 1012051,
+    "event": "2025-12-16/19"
+   },
+   {
+    "number": 54,
+    "folder": "HAQ",
+    "file": "re107haq341972037.pdf",
+    "bytes": 969018,
+    "event": "2025-10-25/26"
+   },
+   {
+    "number": 53,
+    "folder": "HAQ",
+    "file": "re107haq340730027.pdf",
+    "bytes": 1000464,
+    "event": "2025-09-01/02"
+   },
+   {
+    "number": 52,
+    "folder": "HAQ",
+    "file": "re107haq335565115.pdf",
+    "bytes": 790027,
+    "event": "2025-02-02/07"
+   },
+   {
+    "number": 51,
+    "folder": "HAQ",
+    "file": "re107haq334603054.pdf",
+    "bytes": 649634,
+    "event": "2024-12-17/19"
+   },
+   {
+    "number": 50,
+    "folder": "HAQ",
+    "file": "re107haq331150025.pdf",
+    "bytes": 733520,
+    "event": "2024-07-22/24"
+   },
+   {
+    "number": 49,
+    "folder": "HAQ",
+    "file": "re107haq330817118.pdf",
+    "bytes": 723836,
+    "event": "2024-07-07/08"
+   },
+   {
+    "number": 48,
+    "folder": "HAQ",
+    "file": "re107haq327842033.pdf",
+    "bytes": 1444566,
+    "event": "2024-03-01/05"
+   },
+   {
+    "number": 47,
+    "folder": "HAQ",
+    "file": "re107haq327768116.pdf",
+    "bytes": 598159,
+    "event": "2024-02-03/04 (amended)"
+   },
+   {
+    "number": 46,
+    "folder": "HAQ",
+    "file": "re107haq327121023.pdf",
+    "bytes": 1055410,
+    "event": "2024-02-03/04"
+   },
+   {
+    "number": 45,
+    "folder": "HAQ",
+    "file": "re107haq327055054.pdf",
+    "bytes": 2438729,
+    "event": "2024-01-13/19"
+   },
+   {
+    "number": 44,
+    "folder": "HAQ",
+    "file": "re107haq123249.pdf",
+    "bytes": 1129893,
+    "event": "2023-02-22/24"
+   },
+   {
+    "number": 43,
+    "folder": "HAQ",
+    "file": "re107haq123145.pdf",
+    "bytes": 912038,
+    "event": "2023-03-02/03"
+   },
+   {
+    "number": 42,
+    "folder": "HAQ",
+    "file": "re107haq163730.pdf",
+    "bytes": 6190572,
+    "event": "2022-12-26/30"
+   },
+   {
+    "number": 41,
+    "folder": "HAQ",
+    "file": "re107haq15250.pdf",
+    "bytes": 540692,
+    "event": "2022-09-09/10"
+   },
+   {
+    "number": 40,
+    "folder": "HAQ",
+    "file": "re107haq15419.pdf",
+    "bytes": 2818068,
+    "event": "2021-12-25/29"
+   },
+   {
+    "number": 39,
+    "folder": "HAQ",
+    "file": "re107haq10338.pdf",
+    "bytes": 1735038,
+    "event": "2021-03-28/29"
+   },
+   {
+    "number": 38,
+    "folder": "HAQ",
+    "file": "re107haq153421.pdf",
+    "bytes": 1729509,
+    "event": "2021-02-11/20"
+   },
+   {
+    "number": 37,
+    "folder": "HAQ",
+    "file": "re107haq10351.pdf",
+    "bytes": 1019835,
+    "event": "2021-02-08"
+   },
+   {
+    "number": 36,
+    "folder": "HAQ",
+    "file": "re107haq15550.pdf",
+    "bytes": 4011373,
+    "event": "2020 (filed 2020-11-02)"
+   },
+   {
+    "number": 35,
+    "folder": "HAQ",
+    "file": "re107haq143027.pdf",
+    "bytes": 992638,
+    "event": "2020-05-30/06-02"
+   },
+   {
+    "number": 34,
+    "folder": "HAQ",
+    "file": "re107haq145045.pdf",
+    "bytes": 669024,
+    "event": "2020-02-23"
+   },
+   {
+    "number": 33,
+    "folder": "HAQ",
+    "file": "re107haq131812.pdf",
+    "bytes": 826276,
+    "event": "2020-02-23"
+   },
+   {
+    "number": 32,
+    "folder": "HAQ",
+    "file": "re107haq164013.pdf",
+    "bytes": 828319,
+    "event": "2020-01-11/20"
+   },
+   {
+    "number": 31,
+    "folder": "HAQ",
+    "file": "re107haq145346.pdf",
+    "bytes": 783171,
+    "event": "2019-08-09/10"
+   },
+   {
+    "number": 30,
+    "folder": "HAQ",
+    "file": "re107haq93940.pdf",
+    "bytes": 888547,
+    "event": "2019-02-24/03-05"
+   },
+   {
+    "number": 29,
+    "folder": "HAQ",
+    "file": "re107haq82455.pdf",
+    "bytes": 589033,
+    "event": "2018-12-14/15"
+   },
+   {
+    "number": 28,
+    "folder": "HAQ",
+    "file": "re107haq103129.pdf",
+    "bytes": 1220977,
+    "event": "2018-03-29"
+   },
+   {
+    "number": 27,
+    "folder": "HAQ",
+    "file": "re107haq155635.pdf",
+    "bytes": 1165652,
+    "event": "2017-12-29/31"
+   },
+   {
+    "number": 26,
+    "folder": "HAQ",
+    "file": "re107haq113823.pdf",
+    "bytes": 674135,
+    "event": "2017-09-10/11"
+   },
+   {
+    "number": 25,
+    "folder": "HAQ",
+    "file": "re107haq154449.pdf",
+    "bytes": 375113,
+    "event": "2017-05-22/23"
+   },
+   {
+    "number": 24,
+    "folder": "HAQ",
+    "file": "re107haq154124.pdf",
+    "bytes": 365650,
+    "event": "2017-05-21"
+   },
+   {
+    "number": 23,
+    "folder": "HAQ",
+    "file": "re107haq15916.pdf",
+    "bytes": 628160,
+    "event": "2017-02-20/21"
+   },
+   {
+    "number": 22,
+    "folder": "HAQ",
+    "file": "re107haq145926.pdf",
+    "bytes": 565360,
+    "event": "2017-01-02/12 (revised)"
+   },
+   {
+    "number": 21,
+    "folder": "HAQ",
+    "file": "re107haq152720.pdf",
+    "bytes": 569851,
+    "event": "2017-01-02/12"
+   },
+   {
+    "number": 20,
+    "folder": "HAQ",
+    "file": "re107haq111817.pdf",
+    "bytes": 639104,
+    "event": "2016-10-13/15"
+   },
+   {
+    "number": 19,
+    "folder": "HAQ",
+    "file": "re107haq153129.pdf",
+    "bytes": 738198,
+    "event": "2016-04-13/15"
+   },
+   {
+    "number": 18,
+    "folder": "HAQ",
+    "file": "re107haq144151.pdf",
+    "bytes": 447526,
+    "event": "2016-01-16/17"
+   },
+   {
+    "number": 17,
+    "folder": "HAQ",
+    "file": "re107haq9417.pdf",
+    "bytes": 527005,
+    "event": "2016-01-01"
+   },
+   {
+    "number": 16,
+    "folder": "HAQ",
+    "file": "re107haq85841.pdf",
+    "bytes": 1146370,
+    "event": "2015-12-08/20"
+   },
+   {
+    "number": 15,
+    "folder": "HAQ",
+    "file": "re107haq94754.pdf",
+    "bytes": 418151,
+    "event": "2015-12-13/15"
+   },
+   {
+    "number": 14,
+    "folder": "HAQ",
+    "file": "re107haq144034.pdf",
+    "bytes": 438168,
+    "event": "2015-07-04"
+   },
+   {
+    "number": 13,
+    "folder": "HAQ",
+    "file": "re107haq143841.pdf",
+    "bytes": 542283,
+    "event": "2015-07-06/07"
+   },
+   {
+    "number": 12,
+    "folder": "HAQ",
+    "file": "re107haq143532.pdf",
+    "bytes": 520788,
+    "event": "2015-07-07/09"
+   },
+   {
+    "number": 11,
+    "folder": "HAQ",
+    "file": "re107haq92212.pdf",
+    "bytes": 337238,
+    "event": "2014-12-11/12"
+   },
+   {
+    "number": 10,
+    "folder": "HAQ",
+    "file": "re107haq164825.pdf",
+    "bytes": 567210,
+    "event": "2015-02-05/10"
+   },
+   {
+    "number": 9,
+    "folder": "HAH",
+    "file": "re107hah85843.pdf",
+    "bytes": 173046,
+    "event": "replacement page of number 8"
+   },
+   {
+    "number": 8,
+    "folder": "HAQ",
+    "file": "re107haq102229.pdf",
+    "bytes": 314266,
+    "event": "2014-10-25/27"
+   },
+   {
+    "number": 7,
+    "folder": "HAQ",
+    "file": "re107haq16424.pdf",
+    "bytes": 662514,
+    "event": "2014-02-07/12"
+   },
+   {
+    "number": 6,
+    "folder": "HAQ",
+    "file": "re107haq104255.pdf",
+    "bytes": 714920,
+    "event": "2013-09-28/29"
+   },
+   {
+    "number": 5,
+    "folder": "HAQ",
+    "file": "re107haq84152.pdf",
+    "bytes": 627653,
+    "event": "2013-09-05"
+   },
+   {
+    "number": 4,
+    "folder": "HAQ",
+    "file": "re107haq104617.pdf",
+    "bytes": 326749,
+    "event": "2013-08-25"
+   },
+   {
+    "number": 3,
+    "folder": "HAQ",
+    "file": "re107haq7576.pdf",
+    "bytes": 580509,
+    "event": "filed 2013-09-10"
+   },
+   {
+    "number": 1,
+    "folder": "RPA",
+    "file": "re107rpa9589.pdf",
+    "bytes": 317773,
+    "event": "filed 2013-03-22"
+   }
+  ]
+ },
+ "re112": {
+  "source": "Oregon Public Utility Commission, eDockets",
+  "docket": "RE 112",
+  "content": "Portland General Electric, major event exclusions (no crew counts)",
+  "url": "https://edocs.puc.state.or.us/efdocs/{folder}/{file}",
+  "megabytes": 68.7,
+  "files": [
+   {
+    "number": 44,
+    "folder": "HAQ",
+    "file": "re112haq343544115.pdf",
+    "bytes": 2469647
+   },
+   {
+    "number": 43,
+    "folder": "HAQ",
+    "file": "re112haq335960026.pdf",
+    "bytes": 1781762
+   },
+   {
+    "number": 42,
+    "folder": "HAQ",
+    "file": "re112haq328114033.pdf",
+    "bytes": 4105034
+   },
+   {
+    "number": 41,
+    "folder": "HAQ",
+    "file": "re112haq327083054.pdf",
+    "bytes": 4466317
+   },
+   {
+    "number": 40,
+    "folder": "HAQ",
+    "file": "re112haq326865054.pdf",
+    "bytes": 2336448
+   },
+   {
+    "number": 39,
+    "folder": "HAQ",
+    "file": "re112haq153842.pdf",
+    "bytes": 1313767
+   },
+   {
+    "number": 38,
+    "folder": "HAQ",
+    "file": "re112haq151049.pdf",
+    "bytes": 920973
+   },
+   {
+    "number": 37,
+    "folder": "HAQ",
+    "file": "re112haq161244.pdf",
+    "bytes": 706736
+   },
+   {
+    "number": 36,
+    "folder": "HAQ",
+    "file": "re112haq16938.pdf",
+    "bytes": 1308208
+   },
+   {
+    "number": 35,
+    "folder": "HAQ",
+    "file": "re112haq163218.pdf",
+    "bytes": 953438
+   },
+   {
+    "number": 34,
+    "folder": "HAQ",
+    "file": "re112haq11159.pdf",
+    "bytes": 929855
+   },
+   {
+    "number": 33,
+    "folder": "HAQ",
+    "file": "re112haq152456.pdf",
+    "bytes": 742902
+   },
+   {
+    "number": 32,
+    "folder": "HAQ",
+    "file": "re112haq115844.pdf",
+    "bytes": 342274
+   },
+   {
+    "number": 31,
+    "folder": "HAQ",
+    "file": "re112haq11449.pdf",
+    "bytes": 771865
+   },
+   {
+    "number": 30,
+    "folder": "HAQ",
+    "file": "re112haq12421.pdf",
+    "bytes": 765695
+   },
+   {
+    "number": 29,
+    "folder": "HAQ",
+    "file": "re112haq102824.pdf",
+    "bytes": 779103
+   },
+   {
+    "number": 28,
+    "folder": "HAQ",
+    "file": "re112haq152455.pdf",
+    "bytes": 818679
+   },
+   {
+    "number": 27,
+    "folder": "HAQ",
+    "file": "re112haq113827.pdf",
+    "bytes": 378205
+   },
+   {
+    "number": 26,
+    "folder": "HAQ",
+    "file": "re112haq105253.pdf",
+    "bytes": 4589801
+   },
+   {
+    "number": 25,
+    "folder": "HAQ",
+    "file": "re112haq103622.pdf",
+    "bytes": 622081
+   },
+   {
+    "number": 24,
+    "folder": "HAQ",
+    "file": "re112haq135734.pdf",
+    "bytes": 1292156
+   },
+   {
+    "number": 23,
+    "folder": "HAQ",
+    "file": "re112haq153152.pdf",
+    "bytes": 900918
+   },
+   {
+    "number": 22,
+    "folder": "HAQ",
+    "file": "re112haq115553.pdf",
+    "bytes": 1265263
+   },
+   {
+    "number": 21,
+    "folder": "HAQ",
+    "file": "re112haq13019.pdf",
+    "bytes": 984921
+   },
+   {
+    "number": 20,
+    "folder": "HAQ",
+    "file": "re112haq121916.pdf",
+    "bytes": 801949
+   },
+   {
+    "number": 19,
+    "folder": "HAQ",
+    "file": "re112haq134337.pdf",
+    "bytes": 3100595
+   },
+   {
+    "number": 18,
+    "folder": "HAQ",
+    "file": "re112haq144039.pdf",
+    "bytes": 1009845
+   },
+   {
+    "number": 17,
+    "folder": "HAQ",
+    "file": "re112haq93915.pdf",
+    "bytes": 3432977
+   },
+   {
+    "number": 16,
+    "folder": "HAQ",
+    "file": "re112haq161639.pdf",
+    "bytes": 1663345
+   },
+   {
+    "number": 15,
+    "folder": "HAQ",
+    "file": "re112haq161250.pdf",
+    "bytes": 725465
+   },
+   {
+    "number": 14,
+    "folder": "HAQ",
+    "file": "re112haq112712.pdf",
+    "bytes": 867345
+   },
+   {
+    "number": 13,
+    "folder": "HAQ",
+    "file": "re112haq103121.pdf",
+    "bytes": 2720076
+   },
+   {
+    "number": 12,
+    "folder": "HAQ",
+    "file": "re112haq10747.pdf",
+    "bytes": 2173773
+   },
+   {
+    "number": 11,
+    "folder": "HAQ",
+    "file": "re112haq12385.pdf",
+    "bytes": 2204072
+   },
+   {
+    "number": 10,
+    "folder": "HAQ",
+    "file": "re112haq164555.pdf",
+    "bytes": 549077
+   },
+   {
+    "number": 9,
+    "folder": "HAQ",
+    "file": "re112haq112312.pdf",
+    "bytes": 2799880
+   },
+   {
+    "number": 8,
+    "folder": "HAQ",
+    "file": "re112haq152726.pdf",
+    "bytes": 854564
+   },
+   {
+    "number": 7,
+    "folder": "HAQ",
+    "file": "re112haq10340.pdf",
+    "bytes": 3071542
+   },
+   {
+    "number": 6,
+    "folder": "HAQ",
+    "file": "re112haq8469.pdf",
+    "bytes": 3058861
+   },
+   {
+    "number": 5,
+    "folder": "HAQ",
+    "file": "re112haq14046.pdf",
+    "bytes": 141820
+   },
+   {
+    "number": 4,
+    "folder": "HAQ",
+    "file": "re112haq162520.pdf",
+    "bytes": 908581
+   },
+   {
+    "number": 3,
+    "folder": "HAH",
+    "file": "re112hah1468.pdf",
+    "bytes": 1807179
+   },
+   {
+    "number": 1,
+    "folder": "RPA",
+    "file": "re112rpa132424.pdf",
+    "bytes": 1293542
+   }
+  ]
+ }
+}

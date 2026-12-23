@@ -4,13 +4,14 @@ sustained interruptions N (repairs), customers interrupted A, customer-minutes l
 
 The work is split so that nobody sees outcome and crews side by side before the table is frozen:
   power              what a set of n reports could detect (simulation, no data)
+  fetch  re107       downloads the reports listed in data_provenance/regulator_reports_files.json to data/raw/reg_reports/ (not in the repository)
   table  <dir>       parses N, A, customer-minutes and dates of every pdf; prints only whether they agree with each other, never the values
   people <dir>       prints the passages on people and material with every other number hidden; the counts go by hand into results/.../reg_crews_people.json
   freeze <dir>       joins both, applies the rules of the note, writes results/.../reg_crews_table.json (committed before the reading); prints counts only
   smoke              the reading on made-up storms (checks the code)
   read               the registered readings, once
 
-usage: python reg_crews.py power | smoke | read;   python -I reg_crews.py table|people|freeze <dir>
+usage: python reg_crews.py power | fetch <docket> | smoke | read;   python -I reg_crews.py table|people|freeze <dir>
 """
 from __future__ import annotations
 
@@ -26,7 +27,17 @@ RES = Path(__file__).resolve().parents[1] / "results" / "v1" / "info_ceiling"
 MIN_N, MIN_REPORTS = 20, 20                                                              # smallest storm (interruptions) and smallest number of storms for a reading
 
 
-# ---------------------------------------------------------------- reading the reports
+# ---------------------------------------------------------------- getting and reading the reports
+def fetch(docket):
+    import ssl, time, urllib.request, certifi  # noqa: E401
+    root = Path(__file__).resolve().parents[3]; L = json.loads((root / "experiments/geo_weather_20260924/data_provenance/regulator_reports_files.json").read_text())[docket]; to = root / "data" / "raw" / "reg_reports" / docket; to.mkdir(parents=True, exist_ok=True); ctx = ssl.create_default_context(cafile=certifi.where())
+    for f in L["files"]:
+        q = to / f["file"]
+        if q.exists() and q.stat().st_size == f["bytes"]: continue
+        b = urllib.request.urlopen(L["url"].format(**f), timeout=60, context=ctx).read(); assert b[:5] == b"%PDF-" and len(b) == f["bytes"], f["file"]; q.write_bytes(b); time.sleep(1)
+    print(docket, sum((to / f["file"]).exists() for f in L["files"]), "of", len(L["files"]), "files present")
+
+
 def text(path):
     from pypdf import PdfReader
     r = PdfReader(str(path))
@@ -142,6 +153,7 @@ def power(R=300, B=300):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "power": power()
+    elif a[0] == "fetch": fetch(a[1])
     elif a[0] == "table": table(a[1])
     elif a[0] == "people": people(a[1])
     elif a[0] == "freeze": freeze(a[1])
