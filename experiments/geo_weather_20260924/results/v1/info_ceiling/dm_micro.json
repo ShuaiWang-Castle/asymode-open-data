@@ -1,0 +1,120 @@
+{
+ "February 2022, area 1": {
+  "faults": 746,
+  "customers": 147159.0,
+  "a": 9.810911029192008,
+  "largest_gap_between_curve_and_exponential": 0.04088420413938276,
+  "repairs_per_hour": 6.197916666666667,
+  "predicted_share_back_per_hour": 0.0815110039986769,
+  "net_decline_per_hour": 0.03740756155079132,
+  "gross_share_back_per_hour": 0.08825531852048765,
+  "daytime": {
+   "predicted": 0.12274598249212522,
+   "recorded": 0.11993312833985133
+  }
+ },
+ "February 2022, area 3": {
+  "faults": 588,
+  "customers": 124718.0,
+  "a": 13.11302165202761,
+  "largest_gap_between_curve_and_exponential": 0.120255607412174,
+  "repairs_per_hour": 2.8541666666666665,
+  "predicted_share_back_per_hour": 0.06365093418111475,
+  "net_decline_per_hour": 0.02607085368097942,
+  "gross_share_back_per_hour": 0.05005077687906772,
+  "daytime": {
+   "predicted": 0.08781041284839919,
+   "recorded": 0.07160457344498959
+  }
+ },
+ "customer-hours per customer hit": {
+  "all": [
+   0.055280393165694976,
+   -0.0799620105200921,
+   0.18407044485375765
+  ],
+  "below_200_faults": [
+   -0.04579599111694879,
+   -0.14726044936797525,
+   0.06975052037672147
+  ],
+  "n": 108,
+  "n_below": 92
+ },
+ "hours per fault": {
+  "all": [
+   0.17125241296206986,
+   0.07025294592464862,
+   0.27746087513684775
+  ],
+  "below_200_faults": [
+   0.11653679884745786,
+   0.05647634327779793,
+   0.17858447513479853
+  ],
+  "n": 108,
+  "n_below": 92
+ },
+ "by number of faults": [
+  {
+   "faults": "8-25",
+   "area_periods": 19,
+   "hours_per_customer": 1.5253959763969986,
+   "hours_per_fault": 6.571452145214494
+  },
+  {
+   "faults": "25-50",
+   "area_periods": 32,
+   "hours_per_customer": 1.7535938142949195,
+   "hours_per_fault": 7.860017050298394
+  },
+  {
+   "faults": "50-100",
+   "area_periods": 21,
+   "hours_per_customer": 1.5745977472856383,
+   "hours_per_fault": 8.193028948488715
+  },
+  {
+   "faults": "100-200",
+   "area_periods": 20,
+   "hours_per_customer": 1.8894677126068857,
+   "hours_per_fault": 8.456464022540104
+  },
+  {
+   "faults": "200-400",
+   "area_periods": 14,
+   "hours_per_customer": 1.7040026196310316,
+   "hours_per_fault": 7.793146036916408
+  },
+  {
+   "faults": "400-2000",
+   "area_periods": 2,
+   "hours_per_customer": 10.599410408076723,
+   "hours_per_fault": 51.63087918015102
+  }
+ ],
+ "extra hours per customer per 100 more faults": {
+  "all": [
+   0.9412573501304483,
+   -0.04931859448946478,
+   1.762967876210738
+  ],
+  "without the largest storm": [
+   -0.01177358419691216,
+   -0.08508182878592754,
+   0.07175369415167923
+  ]
+ },
+ "extra hours per fault per 100 more faults": {
+  "all": [
+   4.778901784363603,
+   -0.07163012932570012,
+   8.137294562526318
+  ],
+  "without the largest storm": [
+   0.0877574491880746,
+   -0.2811077617071313,
+   0.6388731763088876
+  ]
+ }
+}
