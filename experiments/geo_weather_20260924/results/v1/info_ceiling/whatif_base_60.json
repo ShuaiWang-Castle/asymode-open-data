@@ -1,0 +1,505 @@
+{
+ "none": {
+  "error_pp": {
+   "crews x 1.25": 8.39,
+   "crews x 1.5": 14.52,
+   "crews x 2": 23.6,
+   "20% fewer faults everywhere": 8.81,
+   "40% fewer faults in one county per pool": 5.26,
+   "pools share crews": 5.44
+  },
+  "mean_error_pp": 11.002912766253061,
+  "predicted": {
+   "crews x 1.25": 19.9,
+   "crews x 1.5": 33.8,
+   "crews x 2": 51.9,
+   "20% fewer faults everywhere": 19.6,
+   "40% fewer faults in one county per pool": 8.1,
+   "pools share crews": 0.0
+  },
+  "reading": [
+   "faster repairs",
+   "faster repairs",
+   "faster repairs",
+   "as modelled",
+   "as modelled",
+   "as modelled"
+  ],
+  "spillover_predicted_over_true": 0.0,
+  "forecast_error": 0.000665655689384014,
+  "difference_by_plan_pp": {
+   "crews x 1.25": [
+    1.4583104082675138,
+    -0.47234890388994594,
+    3.6115661252699502
+   ],
+   "crews x 1.5": [
+    3.2677429660039845,
+    0.18366958007331546,
+    6.813479282897907
+   ],
+   "crews x 2": [
+    7.364825520876077,
+    2.8169998426974225,
+    12.564764157848643
+   ],
+   "20% fewer faults everywhere": [
+    3.074520409920125,
+    2.0040877865318882,
+    4.088314463855523
+   ],
+   "40% fewer faults in one county per pool": [
+    1.1270296685470365,
+    0.65755359238453,
+    1.5296114362307518
+   ],
+   "pools share crews": [
+    2.6446052075709545,
+    1.4486377975555162,
+    3.8265902318175726
+   ]
+  }
+ },
+ "own": {
+  "error_pp": {
+   "crews x 1.25": 9.28,
+   "crews x 1.5": 15.17,
+   "crews x 2": 22.12,
+   "20% fewer faults everywhere": 7.1,
+   "40% fewer faults in one county per pool": 4.89,
+   "pools share crews": 5.44
+  },
+  "mean_error_pp": 10.667539748359927,
+  "predicted": {
+   "crews x 1.25": 2.6,
+   "crews x 1.5": 4.3,
+   "crews x 2": 6.5,
+   "20% fewer faults everywhere": 21.7,
+   "40% fewer faults in one county per pool": 8.6,
+   "pools share crews": 0.0
+  },
+  "reading": [
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled"
+  ],
+  "spillover_predicted_over_true": 0.0,
+  "forecast_error": 0.0006669166674298059,
+  "difference_by_plan_pp": {
+   "crews x 1.25": [
+    2.3472490558664783,
+    1.7947930994379497,
+    2.9241521660207788
+   ],
+   "crews x 1.5": [
+    3.9136314671276895,
+    2.989742372507784,
+    4.893260280228598
+   ],
+   "crews x 2": [
+    5.890026948372828,
+    4.4912255518483875,
+    7.366979299634513
+   ],
+   "20% fewer faults everywhere": [
+    1.3731078679777455,
+    0.8332631479406793,
+    1.885036232637725
+   ],
+   "40% fewer faults in one county per pool": [
+    0.7561755269112456,
+    0.44541497529086643,
+    1.0509954012489544
+   ],
+   "pools share crews": [
+    2.6446052075709545,
+    1.4486377975555162,
+    3.8265902318175726
+   ]
+  }
+ },
+ "contagion": {
+  "error_pp": {
+   "crews x 1.25": 11.79,
+   "crews x 1.5": 19.36,
+   "crews x 2": 28.41,
+   "20% fewer faults everywhere": 8.95,
+   "40% fewer faults in one county per pool": 5.37,
+   "pools share crews": 5.44
+  },
+  "mean_error_pp": 13.219541997820437,
+  "predicted": {
+   "crews x 1.25": 0.0,
+   "crews x 1.5": 0.0,
+   "crews x 2": 0.0,
+   "20% fewer faults everywhere": 19.5,
+   "40% fewer faults in one county per pool": 8.0,
+   "pools share crews": 0.0
+  },
+  "reading": [
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled"
+  ],
+  "spillover_predicted_over_true": 0.8601810303831059,
+  "forecast_error": 0.0006394019769615167,
+  "difference_by_plan_pp": {
+   "crews x 1.25": [
+    4.859907863257743,
+    3.7189174412309165,
+    5.9550488066678895
+   ],
+   "crews x 1.5": [
+    8.104381872681277,
+    6.181117064706306,
+    9.941112531670363
+   ],
+   "crews x 2": [
+    12.179484397490148,
+    9.258144769128815,
+    14.949150572069723
+   ],
+   "20% fewer faults everywhere": [
+    3.214407669346104,
+    2.0606539212988917,
+    4.32684034320583
+   ],
+   "40% fewer faults in one county per pool": [
+    1.2340225602436816,
+    0.7336795448195569,
+    1.6673565564064705
+   ],
+   "pools share crews": [
+    2.6446052075709545,
+    1.4486377975555162,
+    3.8265902318175726
+   ]
+  }
+ },
+ "twin": {
+  "error_pp": {
+   "crews x 1.25": 11.79,
+   "crews x 1.5": 19.36,
+   "crews x 2": 28.41,
+   "20% fewer faults everywhere": 5.73,
+   "40% fewer faults in one county per pool": 4.14,
+   "pools share crews": 5.44
+  },
+  "mean_error_pp": 12.478137019841766,
+  "predicted": {
+   "crews x 1.25": 0.0,
+   "crews x 1.5": 0.0,
+   "crews x 2": 0.0,
+   "20% fewer faults everywhere": 23.6,
+   "40% fewer faults in one county per pool": 9.7,
+   "pools share crews": 0.0
+  },
+  "reading": [
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled"
+  ],
+  "spillover_predicted_over_true": 0.727309876908693,
+  "forecast_error": 0.0006447134224299432,
+  "difference_by_plan_pp": {
+   "crews x 1.25": [
+    4.859907863257743,
+    3.7189174412309165,
+    5.9550488066678895
+   ],
+   "crews x 1.5": [
+    8.104381872681277,
+    6.181117064706306,
+    9.941112531670363
+   ],
+   "crews x 2": [
+    12.179484397490148,
+    9.258144769128815,
+    14.949150572069723
+   ],
+   "20% fewer faults everywhere": [
+    3.110547812333309e-07,
+    -5.104334933327164e-07,
+    1.1060174183290407e-06
+   ],
+   "40% fewer faults in one county per pool": [
+    5.066284735074673e-08,
+    -6.594721542548089e-07,
+    9.225829497492008e-07
+   ],
+   "pools share crews": [
+    2.6446052075709545,
+    1.4486377975555162,
+    3.8265902318175726
+   ]
+  }
+ },
+ "frozen": {
+  "error_pp": {
+   "crews x 1.25": 7.58,
+   "crews x 1.5": 12.33,
+   "crews x 2": 17.85,
+   "20% fewer faults everywhere": 6.11,
+   "40% fewer faults in one county per pool": 4.13,
+   "pools share crews": 4.61
+  },
+  "mean_error_pp": 8.769361245824472,
+  "predicted": {
+   "crews x 1.25": 4.3,
+   "crews x 1.5": 7.2,
+   "crews x 2": 10.8,
+   "20% fewer faults everywhere": 23.1,
+   "40% fewer faults in one county per pool": 9.8,
+   "pools share crews": 6.4
+  },
+  "reading": [
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled"
+  ],
+  "spillover_predicted_over_true": 1.0917256554934296,
+  "forecast_error": 0.0006334103668353779,
+  "difference_by_plan_pp": {
+   "crews x 1.25": [
+    0.6489363455197538,
+    -0.13686308159879496,
+    1.436134666606317
+   ],
+   "crews x 1.5": [
+    1.0759305463957682,
+    -0.23949487566986707,
+    2.3956917345406787
+   ],
+   "crews x 2": [
+    1.614410964301352,
+    -0.35327947529035275,
+    3.589283882293437
+   ],
+   "20% fewer faults everywhere": [
+    0.38297446075945074,
+    -0.14208937758191384,
+    0.8466465100295479
+   ],
+   "40% fewer faults in one county per pool": [
+    -0.003909110994057883,
+    -0.2489905317967339,
+    0.2764036138445258
+   ],
+   "pools share crews": [
+    1.8173818526319825,
+    0.7190076314465549,
+    2.9896774943481286
+   ]
+  }
+ },
+ "shared": {
+  "error_pp": {
+   "crews x 1.25": 6.93,
+   "crews x 1.5": 11.26,
+   "crews x 2": 16.23,
+   "20% fewer faults everywhere": 5.73,
+   "40% fewer faults in one county per pool": 4.14,
+   "pools share crews": 2.8
+  },
+  "mean_error_pp": 7.84674040272212,
+  "predicted": {
+   "crews x 1.25": 5.0,
+   "crews x 1.5": 8.4,
+   "crews x 2": 12.7,
+   "20% fewer faults everywhere": 23.6,
+   "40% fewer faults in one county per pool": 9.7,
+   "pools share crews": 4.3
+  },
+  "reading": [
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled"
+  ],
+  "spillover_predicted_over_true": 0.72730976399456,
+  "forecast_error": 0.0006447134251165276
+ },
+ "boost": {
+  "error_pp": {
+   "crews x 1.25": 9.95,
+   "crews x 1.5": 14.29,
+   "crews x 2": 16.63,
+   "20% fewer faults everywhere": 8.69,
+   "40% fewer faults in one county per pool": 5.95,
+   "pools share crews": 10.84
+  },
+  "mean_error_pp": 11.05793527043469,
+  "predicted": {
+   "crews x 1.25": 8.0,
+   "crews x 1.5": 14.5,
+   "crews x 2": 25.7,
+   "20% fewer faults everywhere": 26.4,
+   "40% fewer faults in one county per pool": 12.0,
+   "pools share crews": 11.7
+  },
+  "reading": [
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled"
+  ],
+  "spillover_predicted_over_true": 2.851661080431881,
+  "forecast_error": null,
+  "difference_by_plan_pp": {
+   "crews x 1.25": [
+    3.023721165856255,
+    0.7182700014119557,
+    5.421496757940181
+   ],
+   "crews x 1.5": [
+    3.0295368511299436,
+    -1.0690082929622091,
+    7.342769491993294
+   ],
+   "crews x 2": [
+    0.39653708578910624,
+    -4.312821864664855,
+    5.9981190605430585
+   ],
+   "20% fewer faults everywhere": [
+    2.9624718362317544,
+    1.252116953437939,
+    4.73278394052555
+   ],
+   "40% fewer faults in one county per pool": [
+    1.813902769796176,
+    0.5891257532969407,
+    3.169968186663521
+   ],
+   "pools share crews": [
+    8.040999497472061,
+    6.432159133406599,
+    9.807313295326281
+   ]
+  }
+ },
+ "loglinear": {
+  "error_pp": {
+   "crews x 1.25": 3.83,
+   "crews x 1.5": 6.23,
+   "crews x 2": 10.2,
+   "20% fewer faults everywhere": 5.26,
+   "40% fewer faults in one county per pool": 3.82,
+   "pools share crews": 7.49
+  },
+  "mean_error_pp": 6.138238228204849,
+  "predicted": {
+   "crews x 1.25": 13.7,
+   "crews x 1.5": 23.5,
+   "crews x 2": 36.8,
+   "20% fewer faults everywhere": 31.0,
+   "40% fewer faults in one county per pool": 13.3,
+   "pools share crews": 11.3
+  },
+  "reading": [
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled",
+   "as modelled"
+  ],
+  "spillover_predicted_over_true": 3.102501382518623,
+  "forecast_error": null,
+  "difference_by_plan_pp": {
+   "crews x 1.25": [
+    -3.099358515414629,
+    -4.059119636104516,
+    -1.9928562159855494
+   ],
+   "crews x 1.5": [
+    -5.0285387912639194,
+    -6.8144099670699525,
+    -2.914639825130994
+   ],
+   "crews x 2": [
+    -6.0316744493350125,
+    -8.945101368284652,
+    -2.3648731899117794
+   ],
+   "20% fewer faults everywhere": [
+    -0.46701016620415253,
+    -1.8279179158069987,
+    1.0291273149035878
+   ],
+   "40% fewer faults in one county per pool": [
+    -0.32209702311016714,
+    -1.0357913713021625,
+    0.49239722590240914
+   ],
+   "pools share crews": [
+    4.697665898224309,
+    3.30140374727114,
+    6.223028024095777
+   ]
+  }
+ },
+ "true": {
+  "crews x 1.25": 11.8,
+  "crews x 1.5": 19.4,
+  "crews x 2": 28.4,
+  "20% fewer faults everywhere": 27.5,
+  "40% fewer faults in one county per pool": 11.9,
+  "pools share crews": 5.3
+ },
+ "test_storms": 200,
+ "effective_test_storms": 39.5919840770491,
+ "difference_pp": {
+  "none": [
+   3.156172363530949,
+   1.734136664199577,
+   4.747971862266732
+  ],
+  "own": [
+   2.8207993456378238,
+   2.091733241766256,
+   3.5567323410483227
+  ],
+  "contagion": [
+   5.372801595098317,
+   3.979590705914445,
+   6.688920848183753
+  ],
+  "twin": [
+   4.631396617119624,
+   3.479083398264468,
+   5.711503701626035
+  ],
+  "frozen": [
+   0.9226208431023749,
+   0.28327222328188184,
+   1.6067440857302855
+  ],
+  "boost": [
+   3.21119486771255,
+   0.9618501141686565,
+   5.64752641129316
+  ],
+  "loglinear": [
+   -1.7085021745172613,
+   -2.8988579709736264,
+   -0.24135880792881736
+  ]
+ }
+}
