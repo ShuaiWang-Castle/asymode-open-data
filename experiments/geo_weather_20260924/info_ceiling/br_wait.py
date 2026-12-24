@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import heapq
 import json
+import unicodedata
 import sys
 
 import numpy as np
@@ -184,7 +185,7 @@ def real(tag: str, out: str = "") -> dict:
         Z = np.load(base / f"{i:03d}.npz"); q = {k: Z[z].astype(float) for k, z in (("t", "start"), ("wait", "prep"), ("travel", "travel"), ("repair", "work"))}; q["t"] /= 60; m = (q["wait"] >= 0) & (q["travel"] >= 0) & (q["repair"] >= 0) & (q["t"] >= 0) & (q["t"] < 8784)
         if m.sum() >= 5000 and (q["t"][m].max() >= 354 * 24 or not I.get("stops_in_the_middle")): D[a] = {k: v[m] if k == "t" else np.minimum(v[m], np.quantile(v[m], .999)) for k, v in q.items()}
     def stack(L): return {k: np.concatenate([D[a][k] for a in L]) for k in ("t", "wait", "travel", "repair")} | {"g": np.repeat(np.arange(len(L)), [len(D[a]["t"]) for a in L])}
-    names = list(D); d = stack(names); d["pair"] = d["g"]; r = readings(d, "P1"); r["utilities"] = len(names); find = lambda n: [a for a in names if a.upper().startswith(n)]; L, pr = [], []
+    names = list(D); d = stack(names); d["pair"] = d["g"]; r = readings(d, "P1"); r["utilities"] = len(names); plain = lambda x: unicodedata.normalize("NFKD", x).encode("ascii", "ignore").decode().upper(); find = lambda n: [a for a in names if plain(a).startswith(plain(n))]; L, pr = [], []
     for x, y in PAIRS:
         u, v = find(x), find(y)
         if len(u) == 1 == len(v): L += [u[0], v[0]]; pr.append(f"{x} / {y}")
