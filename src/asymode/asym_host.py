@@ -154,6 +154,22 @@ def stock_path_queue(u, r, y0, m0, k0, base, val, dst, src):
     return torch.stack(out, 1)
 
 
+def stock_path_open(u, r, y0, k0, kv, base, w, ring, dst, src):
+    """The equation of the paper hour by hour (QO, notes/ONE_EQUATION_SCOPE_20261224_ZH.md), plain autograd:
+        p_s = clip(p_{s-1} + u_s (1 - p_{s-1}) - r_s p_{s-1} / (1 + L_s), 0, 1),   L_s = k0 p_{s-1} + sum_k kv_k b_{k,s-1},
+        b_{k,s} = max(b_{k,-1} + sum_{edges e of ring k into the unit} w_e (p_{s, src(e)} - y0_{src(e)}), 0).
+    The load is the outage still open, own and around. base [B, K] = the rings' recorded outage fractions at the origin; from
+    there they move with the model's own forecasts of the sampled counties (w sums to one over a ring's edges). No edge and
+    k0 = 0 give stock_path_capacity with kl = 0 and kb = base @ kv."""
+    p, b, out = y0, base, []
+    key, flat = dst * base.shape[1] + ring, base.reshape(-1)
+    for s in range(u.shape[1]):
+        p = (p + u[:, s] * (1.0 - p) - r[:, s] * p / (1.0 + k0 * p + b @ kv)).clamp(0.0, 1.0)
+        out.append(p)
+        b = flat.index_add(0, key, w * (p - y0)[src]).clamp_min(0.0).reshape(base.shape)
+    return torch.stack(out, 1)
+
+
 def stock_path_granular(u, r, y0, kl, kb, phi, rho_c, rho_f):
     """Granular out-stock (GRAN, notes/GRANULAR_RESTORATION_SCOPE_20261212_ZH.md): the stock is a coarse part c (few large
     failures) restored at rho_c >= 1 times the host's rate and a fine part f (many small failures) restored at rho_f <= 1
@@ -514,7 +530,7 @@ class RestorationKernel(nn.Module):
 
     def __init__(self, n_rings: int, local: bool = True, spatial: bool = True, side: str = "restoration"):
         super().__init__()
-        assert side in ("restoration", "damage", "both", "queue")       # queue: the load is the accumulated damage (QL)
+        assert side in ("restoration", "damage", "both", "queue", "open")       # queue: the load is the accumulated damage (QL); open: the outage still open, hour by hour (QO)
         self.n_rings, self.local, self.spatial, self.side = n_rings, local, spatial, side
         self.theta_l = nn.Parameter(torch.zeros(()))
         self.theta_b = nn.Parameter(torch.zeros(n_rings))
@@ -843,7 +859,7 @@ class AsymODE(nn.Module):
             u = u - (cap - u) * torch.expm1(-lam_u)
             r = r * torch.exp(-lam_r)
         if self.rest is not None and self.rest.open:
-            kl, kb = self.rest(b.get("burden"), b.get("kz")) if self.rest.side != "queue" else (None, None)
+            kl, kb = self.rest(b.get("burden"), b.get("kz")) if self.rest.side not in ("queue", "open") else (None, None)
             if self.rest.side in ("damage", "both") and self.rest.spatial:
                 cap = U_CAP + BKG_CAP
                 u = u - (cap - u) * torch.expm1(-self.rest.damage_hazard(b["burden"], u.shape[1]))
@@ -851,6 +867,9 @@ class AsymODE(nn.Module):
                 q = b["queue"]; kv = self.rest.B_SCALE * self.rest.theta_b
                 p = stock_path_queue(u, r, b["y0"], q["m0"], self.rest.B_SCALE * self.rest.theta_l, q["base"] @ kv,
                                      kv[q["ring"]] * q["w"], q["dst"], q["src"])
+            elif self.rest.side == "open":
+                q = b["queue"]; sc = self.rest.B_SCALE
+                p = stock_path_open(u, r, b["y0"], sc * self.rest.theta_l, sc * self.rest.theta_b, q["base"], q["w"], q["ring"], q["dst"], q["src"])
             elif self.gran is not None:
                 phi, rho_c, rho_f = self.gran(b["onset"])
                 p = stock_path_granular(u, r, b["y0"], kl, kb, phi, rho_c, rho_f)

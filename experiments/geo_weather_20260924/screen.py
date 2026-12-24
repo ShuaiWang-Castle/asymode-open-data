@@ -137,6 +137,14 @@ def attach_queue(F: dict, data: str, d: int) -> dict:
     return F
 
 
+def attach_open(F: dict, data: str, d: int) -> dict:
+    """QO (notes/ONE_EQUATION_SCOPE_20261224_ZH.md): the edges of attach_queue; the load starts from the rings' outage in the hour
+    before the origin (the same numbers as attach_burden), not from the largest outage so far."""
+    b = attach_burden(F, data, d, "real")["burden"]
+    F = attach_queue(F, data, d); F["queue"] = dict(F["queue"], base=np.nan_to_num(b).astype(np.float32))
+    return F
+
+
 ONSET_SEED = 20261212             # GRAN: the permuted-onset null's permutation over county-events
 WSHAPE_SEED = 20261213            # WS: the permuted null's permutation of the shape features over county-events
 RFRAIL_SEED = 20261214            # RF: the permuted null's permutation of the frailty features over county-events
@@ -592,6 +600,9 @@ def main():
     if a.arm == "W+Cin+QL":          # QL (notes/QUEUE_LOAD_SCOPE_20261222_ZH.md): shared load = accumulated damage
         assert not (a.burden or a.burden_input or a.burden_dyn or ro or a.stack_origins), "QL: single origin, no frozen burden"
         F = attach_queue(F, a.data, a.origin_shift)
+    if a.arm == "W+Cin+QO":          # QO (notes/ONE_EQUATION_SCOPE_20261224_ZH.md): shared load = outage still open, hour by hour
+        assert not (a.burden or a.burden_input or a.burden_dyn or ro or a.stack_origins), "QO: single origin, no frozen burden"
+        F = attach_open(F, a.data, a.origin_shift)
     if a.phi:
         F = attach_phi(F, PANEL[a.data] + a.phi, a.keep)
     if a.hist:                       # notes/RESTORATION_TAIL_AND_WARNING_SCOPE_20261210_ZH.md, VH1
@@ -684,7 +695,7 @@ def main():
         if e.model.rest is not None:
             rk = e.model.rest
             extra = dict(rest_kappa_l=float(rk.L_SCALE * rk.theta_l.detach()), rest_kappa_b=(rk.B_SCALE * rk.theta_b.detach()).tolist(), burden=a.burden)
-            if rk.side == "queue":       # QL: the own weight is on the accumulated damage, same scale as the rings
+            if rk.side in ("queue", "open"):       # QL, QO: the own weight is on the accumulated damage, same scale as the rings
                 extra["rest_kappa_l"] = None; extra["queue_kappa"] = [float(rk.B_SCALE * rk.theta_l.detach()), *(rk.B_SCALE * rk.theta_b.detach()).tolist()]
             if rk.side == "both":
                 extra["rest_damage_coef"] = (rk.U_SCALE * rk.theta_u.detach()).tolist()

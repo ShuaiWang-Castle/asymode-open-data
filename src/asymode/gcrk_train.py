@@ -40,6 +40,7 @@ REST_ARMS = {"W+Cin+RK": dict(local=True, spatial=True), "W+Cin+RKl": dict(local
              "W+Cin+RKu": dict(local=True, spatial=True, side="damage"),   # control: the burden as an added damage hazard
              "W+Cin+RKb": dict(local=True, spatial=True, side="both"),     # S1: both channels open (restoration theta_b, damage theta_u)
              "W+Cin+QL": dict(local=True, spatial=True, side="queue"),     # QL: the load is the storm's accumulated damage, own and around (F["queue"])
+             "W+Cin+QO": dict(local=True, spatial=True, side="open"),      # QO: the load is the outage still open, own and around, hour by hour (F["queue"])
              "W+Cin+RK+GS": dict(local=True, spatial=True),      # GRAN: restoration kernel + granular out-stock (F["onset"])
              "W+Cin+RK+WS": dict(local=True, spatial=True),      # WS: restoration kernel + region-shaped Weibull hazard (F["wz"], F["m0"])
              "W+Cin+RK+RF": dict(local=True, spatial=True),      # RF: restoration kernel + gamma-frailty slowing of the residual stock (F["fz"], F["m0"])
@@ -227,8 +228,8 @@ class Engine:
         assert arm in ("W", "GCRK", "GCRK-S", "GCRK-P", "GCRK-K8", "GCRK-slow", "GCRK-open", "GCRK+Cin-open",
                        "W+C", "W+G", "W+Cin", "W+Cin+VH", "GCRK+Cin", "GCRK+Cin-georms", "CRK+Cin", "STGCRK+Cin",
                        *MECH_ARMS, *HAZARD_ARMS, *DOSE_ARMS, *REST_ARMS)
-        assert (arm in REST_ARMS and REST_ARMS[arm]["spatial"] and arm != "W+Cin+QL") == ("burden" in F), "the regional burden goes with the spatial restoration arms only"
-        assert (arm == "W+Cin+QL") == ("queue" in F), "the shared-load arm needs F['queue'] and only it may have it"
+        assert (arm in REST_ARMS and REST_ARMS[arm]["spatial"] and arm not in ("W+Cin+QL", "W+Cin+QO")) == ("burden" in F), "the regional burden goes with the spatial restoration arms only"
+        assert (arm in ("W+Cin+QL", "W+Cin+QO")) == ("queue" in F), "the shared-load arms need F['queue'] and only it may have it"
         assert (arm in DOSE_ARMS and DOSE_ARMS[arm]["vuln"]) == ("vuln" in F), "vulnerability goes with the DKV arms only"
         assert (arm in HAZARD_ARMS) == ("phi" in F), "hazard arms need F['phi'] and only they may have it"
         assert (arm == "STGCRK+Cin") == ("space" in F), "the spatio-temporal arm needs F['space'] and only it may have it"
