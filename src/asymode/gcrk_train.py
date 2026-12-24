@@ -41,6 +41,7 @@ REST_ARMS = {"W+Cin+RK": dict(local=True, spatial=True), "W+Cin+RKl": dict(local
              "W+Cin+RKb": dict(local=True, spatial=True, side="both"),     # S1: both channels open (restoration theta_b, damage theta_u)
              "W+Cin+QL": dict(local=True, spatial=True, side="queue"),     # QL: the load is the storm's accumulated damage, own and around (F["queue"])
              "W+Cin+QO": dict(local=True, spatial=True, side="open"),      # QO: the load is the outage still open, own and around, hour by hour (F["queue"])
+             "W+Cin+QOb": dict(local=True, spatial=True, side="open both"),      # control of QO: both networks read the same inputs, the load also adds to the damage
              "W+Cin+RK+GS": dict(local=True, spatial=True),      # GRAN: restoration kernel + granular out-stock (F["onset"])
              "W+Cin+RK+WS": dict(local=True, spatial=True),      # WS: restoration kernel + region-shaped Weibull hazard (F["wz"], F["m0"])
              "W+Cin+RK+RF": dict(local=True, spatial=True),      # RF: restoration kernel + gamma-frailty slowing of the residual stock (F["fz"], F["m0"])
@@ -228,8 +229,8 @@ class Engine:
         assert arm in ("W", "GCRK", "GCRK-S", "GCRK-P", "GCRK-K8", "GCRK-slow", "GCRK-open", "GCRK+Cin-open",
                        "W+C", "W+G", "W+Cin", "W+Cin+VH", "GCRK+Cin", "GCRK+Cin-georms", "CRK+Cin", "STGCRK+Cin",
                        *MECH_ARMS, *HAZARD_ARMS, *DOSE_ARMS, *REST_ARMS)
-        assert (arm in REST_ARMS and REST_ARMS[arm]["spatial"] and arm not in ("W+Cin+QL", "W+Cin+QO")) == ("burden" in F), "the regional burden goes with the spatial restoration arms only"
-        assert (arm in ("W+Cin+QL", "W+Cin+QO")) == ("queue" in F), "the shared-load arms need F['queue'] and only it may have it"
+        assert (arm in REST_ARMS and REST_ARMS[arm]["spatial"] and arm not in ("W+Cin+QL", "W+Cin+QO", "W+Cin+QOb")) == ("burden" in F), "the regional burden goes with the spatial restoration arms only"
+        assert (arm in ("W+Cin+QL", "W+Cin+QO", "W+Cin+QOb")) == ("queue" in F), "the shared-load arms need F['queue'] and only it may have it"
         assert (arm in DOSE_ARMS and DOSE_ARMS[arm]["vuln"]) == ("vuln" in F), "vulnerability goes with the DKV arms only"
         assert (arm in HAZARD_ARMS) == ("phi" in F), "hazard arms need F['phi'] and only they may have it"
         assert (arm == "STGCRK+Cin") == ("space" in F), "the spatio-temporal arm needs F['space'] and only it may have it"
@@ -311,7 +312,7 @@ class Engine:
         elif arm == "W+G":
             self.model.attach_level(F["geo"].shape[-1], "geo")
         if F.get("sir"):                 # control: SIR-type damage (screen.py --asym-off)
-            assert arm in ("W+Cin", "W+Cin+RK"), "the SIR control goes with the plain host or the restoration kernel"
+            assert arm in ("W+Cin", "W+Cin+RK", "W+Cin+QO"), "the SIR control goes with the plain host or the restoration kernel"
             self.model.attach_sir()
         host, rec = self.model.parameter_groups()
         groups = [dict(params=host, lr=LR_HOST), dict(params=rec, lr=LR_RECOVERY)]

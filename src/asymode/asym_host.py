@@ -170,6 +170,22 @@ def stock_path_open(u, r, y0, k0, kv, base, w, ring, dst, src):
     return torch.stack(out, 1)
 
 
+def stock_path_open_off(u, r, y0, k0, kv, base, w, ring, dst, src, eps=None, ku=None, cap=1.0):
+    """Controls of stock_path_open (notes/ONE_EQUATION_SCOPE_20261224_ZH.md): the same load in the repair flow, and
+      eps  no populations: damage 10 u_s (p_{s-1} + eps) (1 - p_{s-1}), as in stock_path_sir
+      ku   no inputs: the load around also adds to the damage hazard, u_s <- cap - (cap - u_s) exp(-sum_k ku_k b_{k,s-1})
+    eps = None and ku = 0 give stock_path_open."""
+    p, b, out = y0, base, []
+    key, flat = dst * base.shape[1] + ring, base.reshape(-1)
+    for s in range(u.shape[1]):
+        us = u[:, s] if ku is None else cap - (cap - u[:, s]) * torch.exp(-(b @ ku))
+        hit = us * (1.0 - p) if eps is None else SIR_GAIN * us * (p + eps) * (1.0 - p)
+        p = (p + hit - r[:, s] * p / (1.0 + k0 * p + b @ kv)).clamp(0.0, 1.0)
+        out.append(p)
+        b = flat.index_add(0, key, w * (p - y0)[src]).clamp_min(0.0).reshape(base.shape)
+    return torch.stack(out, 1)
+
+
 def stock_path_granular(u, r, y0, kl, kb, phi, rho_c, rho_f):
     """Granular out-stock (GRAN, notes/GRANULAR_RESTORATION_SCOPE_20261212_ZH.md): the stock is a coarse part c (few large
     failures) restored at rho_c >= 1 times the host's rate and a fine part f (many small failures) restored at rho_f <= 1
@@ -530,11 +546,11 @@ class RestorationKernel(nn.Module):
 
     def __init__(self, n_rings: int, local: bool = True, spatial: bool = True, side: str = "restoration"):
         super().__init__()
-        assert side in ("restoration", "damage", "both", "queue", "open")       # queue: the load is the accumulated damage (QL); open: the outage still open, hour by hour (QO)
+        assert side in ("restoration", "damage", "both", "queue", "open", "open both")       # queue: the load is the accumulated damage (QL); open: the outage still open, hour by hour (QO); open both: control of QO, the load also adds to the damage
         self.n_rings, self.local, self.spatial, self.side = n_rings, local, spatial, side
         self.theta_l = nn.Parameter(torch.zeros(()))
         self.theta_b = nn.Parameter(torch.zeros(n_rings))
-        if side == "both":     # S1 (notes/S1_CHANNEL_RECOVERY_SCOPE_20261215_ZH.md): both channels open, separate damage-side weights
+        if side in ("both", "open both"):     # S1 (notes/S1_CHANNEL_RECOVERY_SCOPE_20261215_ZH.md): both channels open, separate damage-side weights
             self.theta_u = nn.Parameter(torch.zeros(n_rings))
         self.open = False
         self.mod = None
@@ -554,7 +570,7 @@ class RestorationKernel(nn.Module):
     @torch.no_grad()
     def project_(self) -> None:
         self.theta_l.clamp_(min=0.0); self.theta_b.clamp_(min=0.0)
-        if self.side == "both":
+        if self.side in ("both", "open both"):
             self.theta_u.clamp_(min=0.0)
         if not self.local:
             self.theta_l.zero_()
@@ -859,7 +875,7 @@ class AsymODE(nn.Module):
             u = u - (cap - u) * torch.expm1(-lam_u)
             r = r * torch.exp(-lam_r)
         if self.rest is not None and self.rest.open:
-            kl, kb = self.rest(b.get("burden"), b.get("kz")) if self.rest.side not in ("queue", "open") else (None, None)
+            kl, kb = self.rest(b.get("burden"), b.get("kz")) if self.rest.side not in ("queue", "open", "open both") else (None, None)
             if self.rest.side in ("damage", "both") and self.rest.spatial:
                 cap = U_CAP + BKG_CAP
                 u = u - (cap - u) * torch.expm1(-self.rest.damage_hazard(b["burden"], u.shape[1]))
@@ -867,6 +883,11 @@ class AsymODE(nn.Module):
                 q = b["queue"]; kv = self.rest.B_SCALE * self.rest.theta_b
                 p = stock_path_queue(u, r, b["y0"], q["m0"], self.rest.B_SCALE * self.rest.theta_l, q["base"] @ kv,
                                      kv[q["ring"]] * q["w"], q["dst"], q["src"])
+            elif self.rest.side == "open both" or (self.rest.side == "open" and self.seed_raw is not None):
+                q = b["queue"]; sc = self.rest.B_SCALE
+                p = stock_path_open_off(u, r, b["y0"], sc * self.rest.theta_l, sc * self.rest.theta_b, q["base"], q["w"], q["ring"], q["dst"], q["src"],
+                                        eps=None if self.seed_raw is None else F.softplus(self.seed_raw),
+                                        ku=self.rest.U_SCALE * self.rest.theta_u if self.rest.side == "open both" else None, cap=U_CAP + BKG_CAP)
             elif self.rest.side == "open":
                 q = b["queue"]; sc = self.rest.B_SCALE
                 p = stock_path_open(u, r, b["y0"], sc * self.rest.theta_l, sc * self.rest.theta_b, q["base"], q["w"], q["ring"], q["dst"], q["src"])

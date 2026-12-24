@@ -560,7 +560,7 @@ def main():
         F = dict(F); F["xr"] = np.concatenate([F["xr"], extra], -1); F["xr_extra"] = extra.shape[-1]
     if a.asym_off:
         assert not ro and not a.stack_origins and not a.burden_input and not a.burden_dyn, "asymmetry controls: single origin"
-        assert a.arm in {"population": ("W+Cin", "W+Cin+RK"), "inputs": ("W+Cin+RKb",), "all": ("W+Cin",)}[a.asym_off]
+        assert a.arm in {"population": ("W+Cin", "W+Cin+RK", "W+Cin+QO"), "inputs": ("W+Cin+RKb", "W+Cin+QOb"), "all": ("W+Cin",)}[a.asym_off]
         F = asym_off(F, a.asym_off, attach_burden(F, a.data, a.origin_shift, "real")["burden"] if a.asym_off == "all" else None)
     if a.onset or a.onset_input:     # GRAN (notes/GRANULAR_RESTORATION_SCOPE_20261212_ZH.md)
         assert not ro and not a.stack_origins and not a.burden_input and not (a.onset and a.onset_input), "GRAN: single origin, one onset mode"
@@ -600,7 +600,7 @@ def main():
     if a.arm == "W+Cin+QL":          # QL (notes/QUEUE_LOAD_SCOPE_20261222_ZH.md): shared load = accumulated damage
         assert not (a.burden or a.burden_input or a.burden_dyn or ro or a.stack_origins), "QL: single origin, no frozen burden"
         F = attach_queue(F, a.data, a.origin_shift)
-    if a.arm == "W+Cin+QO":          # QO (notes/ONE_EQUATION_SCOPE_20261224_ZH.md): shared load = outage still open, hour by hour
+    if a.arm in ("W+Cin+QO", "W+Cin+QOb"):          # QO (notes/ONE_EQUATION_SCOPE_20261224_ZH.md): shared load = outage still open, hour by hour
         assert not (a.burden or a.burden_input or a.burden_dyn or ro or a.stack_origins), "QO: single origin, no frozen burden"
         F = attach_open(F, a.data, a.origin_shift)
     if a.phi:
@@ -695,9 +695,9 @@ def main():
         if e.model.rest is not None:
             rk = e.model.rest
             extra = dict(rest_kappa_l=float(rk.L_SCALE * rk.theta_l.detach()), rest_kappa_b=(rk.B_SCALE * rk.theta_b.detach()).tolist(), burden=a.burden)
-            if rk.side in ("queue", "open"):       # QL, QO: the own weight is on the accumulated damage, same scale as the rings
+            if rk.side in ("queue", "open", "open both"):       # QL, QO: the own weight is on the accumulated damage, same scale as the rings
                 extra["rest_kappa_l"] = None; extra["queue_kappa"] = [float(rk.B_SCALE * rk.theta_l.detach()), *(rk.B_SCALE * rk.theta_b.detach()).tolist()]
-            if rk.side == "both":
+            if rk.side in ("both", "open both"):
                 extra["rest_damage_coef"] = (rk.U_SCALE * rk.theta_u.detach()).tolist()
         if e.model.gran is not None:
             gs = e.model.gran
