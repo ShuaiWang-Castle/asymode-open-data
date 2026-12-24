@@ -1,8 +1,8 @@
 """Hourly weather at the pools of info_ceiling/br_panel.py, from the historical service of Open-Meteo.com (CC BY 4.0; ECMWF IFS and ERA5).
 
-    python -I br_weather.py <year tag>     writes data/interim/aneel/<tag>/weather.npz (pool x variable x hour, local time)
-Pools with at least 20 repairs a day; points are the pool positions rounded to one degree, so that both years stay within the free
-daily limit of the service."""
+    python -I br_weather.py <year tag> [points]     writes data/interim/aneel/<tag>/weather.npz (pool x variable x hour, local time)
+Pools with at least 20 repairs a day; points are the pool positions rounded to one degree. With a number of points: those with the most
+repairs, so that the day stays within the free limit of the service; the other pools have no weather."""
 import json, ssl, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -30,7 +30,7 @@ def get(job):
 
 
 if __name__ == "__main__":
-    tag = sys.argv[1]; I = json.load(open(DATA / tag / "pools.json")); P = [(int(tag[3:7]), float(round(i["lat"])), float(round(i["lon"]))) if i["repairs"] >= 20 * 365 else None for i in I]; Q = sorted({p for p in P if p}); RAW.mkdir(parents=True, exist_ok=True); print(len(I), "pools,", len(Q), "points", flush=True)
+    tag = sys.argv[1]; I = json.load(open(DATA / tag / "pools.json")); P = [(int(tag[3:7]), float(round(i["lat"])), float(round(i["lon"]))) if i["repairs"] >= 20 * 365 else None for i in I]; n = {}; [n.__setitem__(p, n.get(p, 0) + i["repairs"]) for p, i in zip(P, I) if p]; Q = sorted(sorted(n, key=lambda p: (-n[p], p))[:int(sys.argv[2]) if len(sys.argv) > 2 else None]); P = [p if p in set(Q) else None for p in P]; RAW.mkdir(parents=True, exist_ok=True); print(len(I), "pools,", len(Q), "points", flush=True)
     with ThreadPoolExecutor(2) as ex: list(ex.map(get, [Q[i:i + 10] for i in range(0, len(Q), 10)]))
     W = {q: np.load(name(*q))["x"] for q in Q}
     e = np.full_like(next(iter(W.values())), np.nan); x = np.stack([W[p] if p else e for p in P]); np.savez(DATA / tag / "weather.npz", x=x, names=np.array(VARS)); print(x.shape, "missing", float(np.isnan(x).mean()))
