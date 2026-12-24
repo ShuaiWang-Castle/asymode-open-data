@@ -1,0 +1,935 @@
+{
+"events": 36,
+"circuits": 2169,
+"primary": {
+"events": 36,
+"crews": [
+-0.4648176044560299,
+-0.889957494024592,
+0.03887721769684829
+],
+"miles": [
+0.5378665570281629,
+0.1930295301890504,
+0.7956683783778561
+],
+"sum90": [
+0.07304895257213301,
+-0.14170630863096081,
+0.2571804350432079
+],
+"sd": 0.6330558275149479
+},
+"checks": {
+"clock hours, night held fixed": {
+"events": 36,
+"crews": [
+0.1303543088750863,
+-0.194480754457752,
+0.5242778942339974
+],
+"miles": [
+0.1716178660210122,
+-0.1330988438835526,
+0.357181764465078
+],
+"sum90": [
+0.3019721748960985,
+0.14762344589263807,
+0.41703725761070953
+],
+"sd": 0.5357780992070202
+},
+"without the year": {
+"events": 36,
+"crews": [
+-0.4957116059021608,
+-0.891421548187619,
+0.005535138191819152
+],
+"miles": [
+0.5971769945376234,
+0.24709946412783318,
+0.8401313074027277
+],
+"sum90": [
+0.10146538863546262,
+-0.089910720254321,
+0.27670936874934876
+],
+"sd": 0.661643312305979
+},
+"people instead of helicopters": {
+"events": 36,
+"crews": [
+-0.07349668370662771,
+-0.3837956643485927,
+0.2408888448147345
+],
+"miles": [
+0.3313187299513532,
+0.044335159638938505,
+0.6150822172446079
+],
+"sum90": [
+0.2578220462447255,
+0.1422457069120886,
+0.38535910232991355
+],
+"sd": 0.6785848163108943
+},
+"people and helicopters, geometric mean": {
+"events": 36,
+"crews": [
+-0.3559833139792877,
+-0.7400972975812714,
+0.17281760165877835
+],
+"miles": [
+0.5032218370368571,
+0.09184780128006195,
+0.799874241420904
+],
+"sum90": [
+0.1472385230575694,
+0.001296546560473919,
+0.30935215756828266
+],
+"sd": 0.6571739239931645
+},
+"every circuit counts once": {
+"events": 36,
+"crews": [
+-0.5639144052085602,
+-0.8698185040468448,
+-0.18830232983918202
+],
+"miles": [
+0.5867145110203656,
+0.33581444841947194,
+0.777031820798067
+],
+"sum90": [
+0.02280010581180547,
+-0.13832435170387536,
+0.1787885450099263
+],
+"sd": 0.5114373456095846
+},
+"median circuit": {
+"events": 36,
+"crews": [
+-0.8369612584140731,
+-1.2346518557078603,
+-0.46808881899364196
+],
+"miles": [
+0.7401637139095408,
+0.5160636257148922,
+0.9553436823433256
+],
+"sum90": [
+-0.09679754450453226,
+-0.28791464476690143,
+0.07208771893734363
+],
+"sd": 0.5180177233574681
+},
+"2021 on, all-clear by circuit": {
+"events": 24,
+"crews": [
+-0.7084210976237457,
+-1.402334583281647,
+-0.17655102934925387
+],
+"miles": [
+0.8174852038777032,
+0.43577469371359784,
+1.20493800631798
+],
+"sum90": [
+0.10906410625395746,
+-0.2164385639046915,
+0.31146668898619306
+],
+"sd": 0.6956522752825826
+},
+"2021 on, miles cleared in the last 24 h": {
+"events": 24,
+"crews": [
+-0.6766450411809586,
+-1.220189964589707,
+-0.19493210135051353
+],
+"miles": [
+0.9185389600011782,
+0.5361938909203007,
+1.324590591737585
+],
+"sum90": [
+0.2418939188202196,
+-0.00020273322454529788,
+0.4508459165638036
+],
+"sd": 0.6920770612134008
+},
+"2018 to 2020, all-clear by area": {
+"events": 12,
+"crews": [
+-0.35021864733540603,
+-0.7516592994837074,
+0.16745380087107165
+],
+"miles": [
+0.29097489474277693,
+0.04338117062327024,
+0.5442545037227323
+],
+"sum90": [
+-0.059243752592629095,
+-0.24853166992118658,
+0.19297029808988994
+],
+"sd": 0.2305857748095363
+},
+"without January 2021 (much damage)": {
+"events": 35,
+"crews": [
+-0.511972290364478,
+-0.9032153889804865,
+-0.08658533704890232
+],
+"miles": [
+0.5906445205902209,
+0.2970611267011849,
+0.8229058326650868
+],
+"sum90": [
+0.07867223022574288,
+-0.12577392946218688,
+0.2464603187210657
+],
+"sd": 0.5031067017698371
+},
+"without the three largest": {
+"events": 33,
+"crews": [
+-0.553220014125686,
+-0.9812039418615386,
+-0.05958376859872551
+],
+"miles": [
+0.6414561711999462,
+0.2852351701481833,
+0.885718629736044
+],
+"sum90": [
+0.08823615707426025,
+-0.14027721749395464,
+0.27225151953596316
+],
+"sd": 0.6326867933759666
+}
+},
+"left out": {
+"miles per helicopter": 0.5221810176518646,
+"miles": 0.6044397294693045,
+"one over helicopters": 0.6836831221702235,
+"constant": 0.6836831225467305
+},
+"left out, miles per helicopter minus": {
+"miles": [
+-0.08225871181744004,
+-0.16729181453450842,
+0.0025417519371744427
+],
+"one over helicopters": [
+-0.16150210451835892,
+-0.29663632491396985,
+-0.03172523900756883
+],
+"constant": [
+-0.16150210489486594,
+-0.29663632627472114,
+-0.03172523957837748
+]
+},
+"line": {
+"tau": 0.9845908690626869,
+"kappa": 0.049789657296954705,
+"waiting_share_at_median": 0.7701080497052306
+},
+"line of 2021 on, tried on 2018 to 2020": {
+"miles per helicopter": 0.4892143563532248,
+"miles": 0.6192689095117272,
+"one over helicopters": 0.861259529830858,
+"constant": 0.8612595298521174
+},
+"queue": {
+"all": {
+"circuits": 2720,
+"events": 52,
+"slope": [
+0.07786306940585308,
+-0.0430301103951211,
+0.1764317124489754
+]
+},
+"pge": {
+"circuits": 947,
+"events": 22,
+"slope": [
+-0.10115118325728627,
+-0.24041948110385014,
+0.06860148486696824
+]
+},
+"sce": {
+"circuits": 1024,
+"events": 25,
+"slope": [
+0.05392700300553945,
+-0.06665924519946817,
+0.15442147422202226
+]
+},
+"sdge": {
+"circuits": 749,
+"events": 5,
+"slope": [
+0.27377089277776034,
+0.015987391509504484,
+0.4093242878860465
+]
+},
+"all, clock hours": {
+"circuits": 2720,
+"events": 52,
+"slope": [
+0.1489373358069159,
+-0.009850300415849547,
+0.2610507144911024
+]
+}
+},
+"verdicts": {
+"more helicopters, fewer hours": false,
+"miles and helicopters cancel within 0.2": false,
+"miles per helicopter predicts better than miles": false,
+"circuits wait longer when more were cleared in the last day": false
+},
+"table": [
+{
+"start": "2018-10-14",
+"all_clear": "by area",
+"circuits": 33,
+"customers": 60080,
+"miles": 3400.0,
+"people": 300,
+"helicopters": 13,
+"table_miles": 0.0,
+"miles24": null,
+"dark": 0.125,
+"year": 2018.7916666666667,
+"day_hours": 14.536860390724902,
+"hours": 22.59914697070572,
+"day_hours_circuit": 12.751056256153198,
+"day_hours_median": 10.556534263611113
+},
+{
+"start": "2019-06-08",
+"all_clear": "by area",
+"circuits": 22,
+"customers": 22467,
+"miles": 1038.0,
+"people": 157,
+"helicopters": 17,
+"table_miles": 0.0,
+"miles24": null,
+"dark": 0.05916827231856133,
+"year": 2019.4583333333333,
+"day_hours": 6.710161432765853,
+"hours": 7.835489546517937,
+"day_hours_circuit": 5.623548846838325,
+"day_hours_median": 5.3558685324277455
+},
+{
+"start": "2019-09-23",
+"all_clear": "by area",
+"circuits": 18,
+"customers": 22349,
+"miles": 1350.0,
+"people": 189,
+"helicopters": 16,
+"table_miles": 0.0,
+"miles24": null,
+"dark": 0.10416666666666667,
+"year": 2019.7083333333333,
+"day_hours": 8.11120581322576,
+"hours": 10.241326979581489,
+"day_hours_circuit": 7.221408703209876,
+"day_hours_median": 7.080479149722223
+},
+{
+"start": "2019-09-25",
+"all_clear": "by area",
+"circuits": 44,
+"customers": 49107,
+"miles": 2400.0,
+"people": 291,
+"helicopters": 24,
+"table_miles": 0.0,
+"miles24": null,
+"dark": 0.45138888888888884,
+"year": 2019.7083333333333,
+"day_hours": 5.680621979405703,
+"hours": 7.167320680690466,
+"day_hours_circuit": 4.821355848907829,
+"day_hours_median": 4.5055555555555555
+},
+{
+"start": "2019-10-05",
+"all_clear": "by area",
+"circuits": 17,
+"customers": 11519,
+"miles": 959.0,
+"people": 200,
+"helicopters": 12,
+"table_miles": 0.0,
+"miles24": null,
+"dark": 0.16666666666666666,
+"year": 2019.7916666666667,
+"day_hours": 4.4638280017940595,
+"hours": 4.4638280017940595,
+"day_hours_circuit": 3.7637254901960784,
+"day_hours_median": 3.9833333333333334
+},
+{
+"start": "2019-10-09",
+"all_clear": "by area",
+"circuits": 403,
+"customers": 726919,
+"miles": 25000.0,
+"people": 6000,
+"helicopters": 44,
+"table_miles": 0.0,
+"miles24": null,
+"dark": 0.560770738539293,
+"year": 2019.7916666666667,
+"day_hours": 9.392918531951267,
+"hours": 18.53414521013865,
+"day_hours_circuit": 9.266326969145013,
+"day_hours_median": 9.315994400291853
+},
+{
+"start": "2019-10-23",
+"all_clear": "by area",
+"circuits": 142,
+"customers": 177686,
+"miles": 7840.0,
+"people": 6000,
+"helicopters": 42,
+"table_miles": 0.0,
+"miles24": null,
+"dark": 0.40972222222222227,
+"year": 2019.7916666666667,
+"day_hours": 6.890130336109422,
+"hours": 10.228118891377672,
+"day_hours_circuit": 6.257338515007825,
+"day_hours_median": 6.091666666666667
+},
+{
+"start": "2020-09-27",
+"all_clear": "by area",
+"circuits": 64,
+"customers": 64294,
+"miles": 3670.0,
+"people": 1300,
+"helicopters": 50,
+"table_miles": 0.0,
+"miles24": null,
+"dark": 0.21805555555555556,
+"year": 2020.7083333333333,
+"day_hours": 6.203051808290124,
+"hours": 7.314146602586035,
+"day_hours_circuit": 5.23410894052409,
+"day_hours_median": 4.887379734166666
+},
+{
+"start": "2020-10-14",
+"all_clear": "by area",
+"circuits": 89,
+"customers": 40571,
+"miles": 3150.0,
+"people": 1000,
+"helicopters": 40,
+"table_miles": 0.0,
+"miles24": null,
+"dark": 0.2884615384615384,
+"year": 2020.7916666666667,
+"day_hours": 7.241361176864733,
+"hours": 10.268573317195733,
+"day_hours_circuit": 6.415816731481597,
+"day_hours_median": 5.947675819946582
+},
+{
+"start": "2020-10-21",
+"all_clear": "by area",
+"circuits": 38,
+"customers": 30028,
+"miles": 1970.0,
+"people": 1100,
+"helicopters": 14,
+"table_miles": 0.0,
+"miles24": null,
+"dark": 0.4322916666666667,
+"year": 2020.7916666666667,
+"day_hours": 7.01168483706346,
+"hours": 11.786941508912667,
+"day_hours_circuit": 6.53800557034113,
+"day_hours_median": 5.978303547222222
+},
+{
+"start": "2020-10-25",
+"all_clear": "by area",
+"circuits": 342,
+"customers": 344589,
+"miles": 16200.0,
+"people": 3200,
+"helicopters": 65,
+"table_miles": 0.0,
+"miles24": null,
+"dark": 0.4670698924731182,
+"year": 2020.7916666666667,
+"day_hours": 9.973569961011208,
+"hours": 19.468330632773103,
+"day_hours_circuit": 9.166880832688076,
+"day_hours_median": 8.620177429282055
+},
+{
+"start": "2020-12-02",
+"all_clear": "by area",
+"circuits": 6,
+"customers": 622,
+"miles": 40.0,
+"people": 38,
+"helicopters": 3,
+"table_miles": 0.0,
+"miles24": null,
+"dark": 0.5833333333333334,
+"year": 2020.9583333333333,
+"day_hours": 4.209699892818864,
+"hours": 4.209699892818864,
+"day_hours_circuit": 2.2555555555555555,
+"day_hours_median": 1.7916666666666665
+},
+{
+"start": "2021-01-18",
+"all_clear": "by circuit",
+"circuits": 18,
+"customers": 5099,
+"miles": 420.0,
+"people": 160,
+"helicopters": 11,
+"table_miles": 520.9549288424246,
+"miles24": 404.38503648766266,
+"dark": 0.3996657841406812,
+"year": 2021.0416666666667,
+"day_hours": 33.93662193730939,
+"hours": 76.88343139177616,
+"day_hours_circuit": 16.311640589938275,
+"day_hours_median": 4.028948844444445
+},
+{
+"start": "2021-08-17",
+"all_clear": "by circuit",
+"circuits": 95,
+"customers": 48154,
+"miles": 3600.0,
+"people": 1940,
+"helicopters": 30,
+"table_miles": 4084.2867794511167,
+"miles24": 2392.6943944123886,
+"dark": 0.385900790519306,
+"year": 2021.625,
+"day_hours": 8.636369733332115,
+"hours": 13.132327532499893,
+"day_hours_circuit": 7.134275364921053,
+"day_hours_median": 6.533333333333333
+},
+{
+"start": "2021-09-20",
+"all_clear": "by circuit",
+"circuits": 16,
+"customers": 2968,
+"miles": 260.0,
+"people": 550,
+"helicopters": 9,
+"table_miles": 324.0684611544912,
+"miles24": 153.01885033629972,
+"dark": 0.5738081199460916,
+"year": 2021.7083333333333,
+"day_hours": 3.3314294723963007,
+"hours": 4.950421159029649,
+"day_hours_circuit": 2.5572142970486116,
+"day_hours_median": 2.15
+},
+{
+"start": "2021-10-11",
+"all_clear": "by circuit",
+"circuits": 94,
+"customers": 23504,
+"miles": 2500.0,
+"people": 1200,
+"helicopters": 35,
+"table_miles": 2608.612484181798,
+"miles24": 1399.6970642012877,
+"dark": 0.5032547651463579,
+"year": 2021.7916666666667,
+"day_hours": 5.537567693831605,
+"hours": 9.861946193555704,
+"day_hours_circuit": 4.961175488909575,
+"day_hours_median": 4.409480557222222
+},
+{
+"start": "2021-10-14",
+"all_clear": "by circuit",
+"circuits": 6,
+"customers": 666,
+"miles": 60.0,
+"people": 50,
+"helicopters": 1,
+"table_miles": 60.69908036730135,
+"miles24": 37.309850354443704,
+"dark": 0.700294044044044,
+"year": 2021.7916666666667,
+"day_hours": 1.4976976976976977,
+"hours": 1.4976976976976977,
+"day_hours_circuit": 2.75,
+"day_hours_median": 2.966666666666667
+},
+{
+"start": "2023-08-30",
+"all_clear": "by circuit",
+"circuits": 21,
+"customers": 3927,
+"miles": 591.0,
+"people": 156,
+"helicopters": 22,
+"table_miles": 693.225,
+"miles24": 532.0019839572194,
+"dark": 0.7088903743315508,
+"year": 2023.625,
+"day_hours": 4.215151154435108,
+"hours": 9.972370766488416,
+"day_hours_circuit": 1.6491599123809522,
+"day_hours_median": 0.0
+},
+{
+"start": "2023-09-20",
+"all_clear": "by circuit",
+"circuits": 6,
+"customers": 1171,
+"miles": 147.0,
+"people": 186,
+"helicopters": 19,
+"table_miles": 156.47000000000003,
+"miles24": 149.76867890691722,
+"dark": 0.9197089382294336,
+"year": 2023.7083333333333,
+"day_hours": 0.016776335865357248,
+"hours": 3.014574437802448,
+"day_hours_circuit": 0.11488356314814817,
+"day_hours_median": 0.0
+},
+{
+"start": "2024-07-02",
+"all_clear": "by circuit",
+"circuits": 22,
+"customers": 1833,
+"miles": 509.0,
+"people": 85,
+"helicopters": 21,
+"table_miles": 318.68711,
+"miles24": 266.36722690889246,
+"dark": 0.774470358246954,
+"year": 2024.5416666666667,
+"day_hours": 0.8732793926798812,
+"hours": 4.095799236224768,
+"day_hours_circuit": 1.163217400328283,
+"day_hours_median": 0.8282892580555556
+},
+{
+"start": "2024-07-20",
+"all_clear": "by circuit",
+"circuits": 6,
+"customers": 209,
+"miles": 100.0,
+"people": 33,
+"helicopters": 9,
+"table_miles": 54.79126599999999,
+"miles24": 48.903867167464114,
+"dark": 0.2014553429027113,
+"year": 2024.5416666666667,
+"day_hours": 0.19952987998405108,
+"hours": 2.04792663476874,
+"day_hours_circuit": 0.16708026388888889,
+"day_hours_median": 0.16152470833333335
+},
+{
+"start": "2024-09-30",
+"all_clear": "by circuit",
+"circuits": 23,
+"customers": 9173,
+"miles": 911.0,
+"people": 39,
+"helicopters": 26,
+"table_miles": 963.049265,
+"miles24": 886.6185935117192,
+"dark": 0.9055879574112432,
+"year": 2024.7083333333333,
+"day_hours": 0.7862216038280824,
+"hours": 5.825685889748901,
+"day_hours_circuit": 0.8697213888164249,
+"day_hours_median": 0.0
+},
+{
+"start": "2024-10-17",
+"all_clear": "by circuit",
+"circuits": 120,
+"customers": 17344,
+"miles": 2136.0,
+"people": 244,
+"helicopters": 37,
+"table_miles": 2436.761557,
+"miles24": 1284.651913765625,
+"dark": 0.8507192689114391,
+"year": 2024.7916666666667,
+"day_hours": 2.4097241080767278,
+"hours": 6.588904904674047,
+"day_hours_circuit": 1.8695047341458335,
+"day_hours_median": 1.3064027925
+},
+{
+"start": "2024-11-05",
+"all_clear": "by circuit",
+"circuits": 128,
+"customers": 21337,
+"miles": 2050.0,
+"people": 283,
+"helicopters": 50,
+"table_miles": 2479.545393,
+"miles24": 1469.6608161632846,
+"dark": 0.6145945618721782,
+"year": 2024.875,
+"day_hours": 5.524003371220494,
+"hours": 11.678936432800613,
+"day_hours_circuit": 6.013805375217015,
+"day_hours_median": 4.168320843611111
+},
+{
+"start": "2024-12-09",
+"all_clear": "by circuit",
+"circuits": 2,
+"customers": 571,
+"miles": 45.0,
+"people": 15,
+"helicopters": 2,
+"table_miles": 65.109809,
+"miles24": 65.109809,
+"dark": 0.6666666666666666,
+"year": 2024.9583333333333,
+"day_hours": 0.0,
+"hours": 3.548277875072971,
+"day_hours_circuit": 0.0,
+"day_hours_median": 0.0
+},
+{
+"start": "2025-01-13",
+"all_clear": "by circuit",
+"circuits": 2,
+"customers": 578,
+"miles": 52.0,
+"people": 12,
+"helicopters": 3,
+"table_miles": 54.298,
+"miles24": 53.851192041522495,
+"dark": 0.8744593425605537,
+"year": 2025.0416666666667,
+"day_hours": 1.1488465974625144,
+"hours": 1.1488465974625144,
+"day_hours_circuit": 1.0833333333333333,
+"day_hours_median": 1.0833333333333333
+},
+{
+"start": "2025-01-20",
+"all_clear": "by circuit",
+"circuits": 2,
+"customers": 577,
+"miles": 51.0,
+"people": 12,
+"helicopters": 2,
+"table_miles": 56.375,
+"miles24": 55.90941941074524,
+"dark": 0.6237362796071635,
+"year": 2025.0416666666667,
+"day_hours": 1.9461005199306756,
+"hours": 1.9461005199306756,
+"day_hours_circuit": 1.725,
+"day_hours_median": 1.725
+},
+{
+"start": "2025-01-22",
+"all_clear": "by circuit",
+"circuits": 2,
+"customers": 574,
+"miles": 51.0,
+"people": 12,
+"helicopters": 2,
+"table_miles": 56.375,
+"miles24": 56.375,
+"dark": 0.2708333333333333,
+"year": 2025.0416666666667,
+"day_hours": 2.267247386759582,
+"hours": 2.267247386759582,
+"day_hours_circuit": 2.3,
+"day_hours_median": 2.3
+},
+{
+"start": "2025-06-19",
+"all_clear": "by circuit",
+"circuits": 80,
+"customers": 16214,
+"miles": 3857.0,
+"people": 171,
+"helicopters": 26,
+"table_miles": 2516.99,
+"miles24": 1131.291081904527,
+"dark": 0.06653714896591423,
+"year": 2025.4583333333333,
+"day_hours": 5.258187818895364,
+"hours": 5.747903046749722,
+"day_hours_circuit": 4.520616082291666,
+"day_hours_median": 3.953220923611111
+},
+{
+"start": "2026-05-17",
+"all_clear": "by circuit",
+"circuits": 31,
+"customers": 4583,
+"miles": 1051.0,
+"people": 206,
+"helicopters": 9,
+"table_miles": 0.0,
+"miles24": 718.1003568587979,
+"dark": 0.200605498581715,
+"year": 2026.375,
+"day_hours": 4.411661668961379,
+"hours": 4.414801076441923,
+"day_hours_circuit": 4.536648960080645,
+"day_hours_median": 4.566666666666666
+},
+{
+"start": "2026-06-10",
+"all_clear": "by circuit",
+"circuits": 22,
+"customers": 4256,
+"miles": 783.0,
+"people": 82,
+"helicopters": 6,
+"table_miles": 0.0,
+"miles24": 620.7335526315792,
+"dark": 0.3206404683583961,
+"year": 2026.4583333333333,
+"day_hours": 3.6094259085213034,
+"hours": 3.6094259085213034,
+"day_hours_circuit": 3.2098484848484845,
+"day_hours_median": 3.1916666666666664
+},
+{
+"start": "2026-07-15",
+"all_clear": "by circuit",
+"circuits": 16,
+"customers": 5186,
+"miles": 619.0,
+"people": 84,
+"helicopters": 11,
+"table_miles": 0.0,
+"miles24": 505.39929618202854,
+"dark": 0.00044189484509577057,
+"year": 2026.5416666666667,
+"day_hours": 4.18594613703561,
+"hours": 4.18594613703561,
+"day_hours_circuit": 4.259375,
+"day_hours_median": 3.2750000000000004
+},
+{
+"start": "2026-09-12",
+"all_clear": "by circuit",
+"circuits": 33,
+"customers": 13190,
+"miles": 1693.0,
+"people": 90,
+"helicopters": 17,
+"table_miles": 0.0,
+"miles24": 1092.875121189147,
+"dark": 0.0885914202678797,
+"year": 2026.7083333333333,
+"day_hours": 5.1048332069749796,
+"hours": 5.1048332069749796,
+"day_hours_circuit": 3.984848484848484,
+"day_hours_median": 3.683333333333333
+},
+{
+"start": "2026-10-10",
+"all_clear": "by circuit",
+"circuits": 43,
+"customers": 12043,
+"miles": 1637.0,
+"people": 144,
+"helicopters": 17,
+"table_miles": 0.0,
+"miles24": 706.5556639097495,
+"dark": 0.3010133826012345,
+"year": 2026.7916666666667,
+"day_hours": 5.162880818359097,
+"hours": 5.28255279692214,
+"day_hours_circuit": 5.099920632887597,
+"day_hours_median": 4.616666666666666
+},
+{
+"start": "2026-10-14",
+"all_clear": "by circuit",
+"circuits": 156,
+"customers": 85855,
+"miles": 5379.0,
+"people": 220,
+"helicopters": 45,
+"table_miles": 0.0,
+"miles24": 2329.205580742128,
+"dark": 0.31826432162755036,
+"year": 2026.7916666666667,
+"day_hours": 6.1992851816443,
+"hours": 7.495510453671889,
+"day_hours_circuit": 4.811021045685541,
+"day_hours_median": 4.383333333333334
+},
+{
+"start": "2026-10-23",
+"all_clear": "by circuit",
+"circuits": 7,
+"customers": 364,
+"miles": 115.0,
+"people": 63,
+"helicopters": 3,
+"table_miles": 0.0,
+"miles24": 103.89717425431712,
+"dark": 0.48626373626373637,
+"year": 2026.7916666666667,
+"day_hours": 2.94739010989011,
+"hours": 2.94739010989011,
+"day_hours_circuit": 3.25952380952381,
+"day_hours_median": 3.066666666666667
+}
+]
+}
