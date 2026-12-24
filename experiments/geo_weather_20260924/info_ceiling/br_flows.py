@@ -32,7 +32,8 @@ def roll(x, w, f=np.sum):
 
 def load(tag):
     I = json.load(open(DATA / tag / "pools.json")); H = np.load(DATA / tag / "hour.npz"); nm = [str(x) for x in H["names"]]; X = H["x"]; N, C = X[:, nm.index("new")].astype(np.float32), X[:, nm.index("closed")].astype(np.float32); W = np.load(DATA / tag / "weather.npz")["x"].astype(np.float32); T = N.shape[1]
-    last = np.array([i["last"] for i in I]); ok = np.flatnonzero((N.sum(1) / (T / 24) >= LEAST) & (last >= T // 24 - 2) & ~np.isnan(W).any((1, 2))); N, C, W = N[ok], C[ok], W[ok]; tr = slice(START * 24, SPLIT * 24); s = N[:, tr].mean(1, keepdims=True); N, C = N / s, C / s; B = np.maximum(np.cumsum(N - C, 1), 0).astype(np.float32)
+    last = np.array([i["last"] for i in I]); big = (N.sum(1) / (T / 24) >= LEAST) & ~np.isnan(W).any((1, 2)); end = int(np.bincount(last[big]).argmax()) + 1; T = min(T, end * 24)          # the year ends where the records of most pools end (2025: 30 November)
+    ok = np.flatnonzero(big & (last >= end - 2)); N, C, W = N[ok, :T], C[ok, :T], W[ok, :, :T]; tr = slice(START * 24, SPLIT * 24); s = N[:, tr].mean(1, keepdims=True); N, C = N / s, C / s; B = np.maximum(np.cumsum(N - C, 1), 0).astype(np.float32)
     t2, rh, pr, ws, gu, ps = (W[:, j] for j in range(6)); an = lambda x: (x - x[:, tr].mean(1, keepdims=True)) / x[:, tr].std(); q = np.sqrt
     w = np.stack([gu / 20, roll(gu, 3, np.max) / 20, ws / 10, q(pr), q(roll(pr, 3)), q(roll(pr, 24)), q(roll(pr, 72)), an(t2), an(rh), an(ps)], -1).astype(np.float32); w -= w[:, tr].mean((0, 1)); w /= w[:, tr].std((0, 1))
     h = np.arange(T) % 24; hr = np.stack([g(2 * np.pi * j * h / 24) for j in (1, 2, 3) for g in (np.sin, np.cos)], 1).astype(np.float32); D = np.load(DATA / tag / "day.npz")["x"]; wd = np.repeat(D[D[:, 0] == 0][:, 2].astype(int), 24); wd = np.concatenate([np.full(6, wd[0]), wd])[:T]; cal = np.stack([wd == 5, wd == 6, wd == 7], 1).astype(np.float32)
