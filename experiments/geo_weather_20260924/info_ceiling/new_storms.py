@@ -5,6 +5,7 @@
   python new_storms.py features        model inputs and design weights of the storms that are built
   python new_storms.py check <storm ...>   the same code on development storms against the stored inputs and held-out forecasts
   python new_storms.py read            the registered reading (once) -> results/v1/info_ceiling/new_storms.json
+  python new_storms.py mix             after the reading, description only: how mild the new storms are beside the development storms -> storm_mix.json
 
 The models are the frozen five-fold models of the US panel; nothing is trained. Gates, county sampling, panel and inputs are the functions that
 built the development panel. Weather comes from the public ERA5 store (ARCO-ERA5); of every hourly field only the compressed blocks with the rows
@@ -234,5 +235,19 @@ def read(data: str = "v1N") -> None:
     if data == "v1N": (RES / "new_storms.json").write_text(json.dumps(res, indent=1) + "\n")
 
 
+def mix() -> None:
+    """Weight of the scored rows by the share of customers out 50-150 km away at the origin, and the customers under warnings of the storms drawn."""
+    import screen
+    from post_onset import etr
+    from probe import RES
+    draws = {"dev": pd.read_parquet(OUT / "draws.parquet"), "new": pd.read_parquet(NEW / "draws.parquet")}; R = {}
+    for key, data in (("dev", "v1D"), ("new", "v1N")):
+        z = np.load(OUT / f"features_{data}.npz"); F0 = {k: z[k] for k in z.files}; To, ok, near = [], [], []
+        for d in ORIGINS: Fs = screen.shift_origin(F0, d); y, m, y0 = Fs["y"].astype(float), Fs["m"].astype(float), Fs["y0"].astype(float); To.append(etr(np.where(m > 0, y, np.inf), y0, .1, 48)); ok.append((y0 >= .01) & (m[:, :48].sum(1) > 0)); near.append(screen.attach_burden(Fs, data, d, "real")["burden"][:, 1])
+        T_, ok, near = np.concatenate(To), np.concatenate(ok), np.concatenate(near); W, S, G = np.tile(F0["w"].astype(float), 4), np.tile(F0["system"].astype(str), 4), np.tile(F0["regime"].astype(str), 4); D = draws[key].set_index("system").loc[sorted(set(F0["system"].astype(str)))]; c = {"low": near < .005, "middle": (near >= .005) & (near < .05), "high": near >= .05}
+        R[key] = dict(rows=int(ok.sum()), storms=len(set(S[ok])), recorded=float(np.average(T_[ok], weights=W[ok])), **{k: float(W[ok & v].sum() / W[ok].sum()) for k, v in c.items()}, storms_by_class={k: len(set(S[ok & v])) for k, v in c.items()}, without_tropical={k: float(W[ok & v & (G != "tropical")].sum() / W[ok & (G != "tropical")].sum()) for k, v in c.items()}, customers_under_warnings={r: float(v) for r, v in D.groupby("regime").M.median().items()})
+    (RES / "storm_mix.json").write_text(json.dumps(R, indent=1) + "\n"); print(json.dumps(R, indent=0))
+
+
 if __name__ == "__main__":
-    {"draw": draw, "build": build, "features": lambda: features(), "check": check, "read": read}[sys.argv[1]](*sys.argv[2:])
+    {"draw": draw, "build": build, "features": lambda: features(), "check": check, "read": read, "mix": mix}[sys.argv[1]](*sys.argv[2:])

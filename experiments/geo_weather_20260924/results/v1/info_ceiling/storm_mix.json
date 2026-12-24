@@ -1,0 +1,51 @@
+{
+ "dev": {
+  "rows": 1621,
+  "storms": 69,
+  "recorded": 15.486838633854191,
+  "low": 0.6617808312721628,
+  "middle": 0.23705268418200393,
+  "high": 0.10116648454583324,
+  "storms_by_class": {
+   "low": 69,
+   "middle": 34,
+   "high": 19
+  },
+  "without_tropical": {
+   "low": 0.6908924411450303,
+   "middle": 0.2337302068197802,
+   "high": 0.07537735203518944
+  },
+  "customers_under_warnings": {
+   "convective": 5260860.0,
+   "heavy_rain": 3102776.0,
+   "synoptic_wind": 11119528.0,
+   "tropical": 6122476.0,
+   "winter": 5609088.0
+  }
+ },
+ "new": {
+  "rows": 378,
+  "storms": 57,
+  "recorded": 7.543561820969229,
+  "low": 0.9300541361163327,
+  "middle": 0.06876891777370307,
+  "high": 0.0011769461099642455,
+  "storms_by_class": {
+   "low": 56,
+   "middle": 16,
+   "high": 2
+  },
+  "without_tropical": {
+   "low": 0.9300541361163327,
+   "middle": 0.06876891777370307,
+   "high": 0.0011769461099642455
+  },
+  "customers_under_warnings": {
+   "convective": 2508850.0,
+   "heavy_rain": 1930416.0,
+   "synoptic_wind": 1688858.5,
+   "winter": 806360.5
+  }
+ }
+}

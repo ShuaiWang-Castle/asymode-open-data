@@ -1,10 +1,11 @@
-"""The outside models on the storms drawn after the models were frozen (notes/NEW_STORMS_SCOPE_20261224_ZH.md: descriptive, after the registered reading)
+"""The outside models on the storms drawn after the models were frozen (descriptive, after the registered readings; notes/NEW_STORMS_SCOPE_20261224_ZH.md, LOADED_STORMS_SCOPE_20261224_ZH.md)
 
   python new_outside.py trees          gradient boosting and survival model, refitted on the rows of each fold with the inputs and settings chosen there
   python new_outside.py hazard         neural hazard model, likewise
   python new_outside.py net GRUb 1 2   recurrent (GRUb) or graph recurrent (GNNb) network, some folds, refitted with the number of steps chosen there
   python new_outside.py apply GRUb     the refitted networks on the new storms
   python new_outside.py read           errors beside AsymODE -> results/v1/info_ceiling/new_outside.json
+  Two sets of new storms, each used if it is built: mild (v1N, design weights) and loaded (v1H, forecasts issued under a high load, every row once).
 
 No setting is chosen again and no new storm is used for fitting. Every refit is checked: it must reproduce the stored held-out forecasts of its fold."""
 from __future__ import annotations
@@ -27,6 +28,10 @@ from evidence import CACHE, ORIGINS, RES, pooled_obs, setup, t90_of  # noqa: E40
 from probe import REGIMES, folds  # noqa: E402
 
 DIR = NS.NEW / "outside"
+SETS = {"mild": "v1N", "loaded": "v1H"}
+
+
+def there() -> dict: return {k: v for k, v in SETS.items() if (NS.OUT / f"features_{v}.npz").exists()}
 
 
 def blocks(z: dict, rings: np.ndarray, c0: int) -> dict:
@@ -49,7 +54,7 @@ def load(name: str):
 
 def direct(which: str) -> None:
     from baselines import aft_fit, aft_predict, design, gbm_fit_predict, standardise
-    ctx = setup(); n = ctx["n"]; To, SEL = pooled_obs(ctx); W4 = ctx["W4"]; U4 = np.tile(np.arange(n), 4); D = blocks(*load("v1D")); there = (NS.OUT / "features_v1N.npz").exists(); N = blocks(*load("v1N")) if there else {k: v[:9] for k, v in D.items()}; DIR.mkdir(exist_ok=True); out = {}          # before the new storms are built: only the check
+    ctx = setup(); n = ctx["n"]; To, SEL = pooled_obs(ctx); W4 = ctx["W4"]; U4 = np.tile(np.arange(n), 4); D = blocks(*load("v1D")); names = list(there()); L = [blocks(*load(SETS[k])) for k in names] or [{k: v[:9] for k, v in D.items()}]; N = {k: np.concatenate([v[k] for v in L]) for k in D}; cut = np.cumsum([len(v["S"]) for v in L])[:-1]; DIR.mkdir(exist_ok=True); out = {}          # before the new storms are built: only the check
     ch = json.loads((RES / "baselines_fit.json").read_text())["chosen"]; hz = json.loads((CACHE / "ml_dh_cv.json").read_text())["chosen"]
     for k, dev, held in folds():
         tr, te = np.isin(U4, dev) & SEL, np.isin(U4, held) & SEL
@@ -68,8 +73,8 @@ def direct(which: str) -> None:
 
             def dh(A, B): A, B = standardise(A, B); return dh_predict(dh_fit(A, To[tr], W4[tr], h["hidden"], h["weight_decay"]), B)
             out.setdefault("DHb", []).append(both(h, dh, "ml_DHb_cv.npy"))
-    if there:
-        for m, v in out.items(): np.save(DIR / f"{m}.npy", np.stack(v))
+    for m, v in out.items():
+        for k, x in zip(names, np.split(np.stack(v), cut, 1)): np.save(DIR / f"{m}_{SETS[k]}.npy", x)
 
 
 def net(arm: str, *ks: str) -> None:
@@ -95,35 +100,46 @@ def apply(arm: str) -> None:
     import torch
     import ml_family as M
     import screen
-    z, R, c0 = load("v1N"); units = np.arange(len(z["fips"])); g = M.Graph(units, np.asarray(z["event"]).astype(str), M.centroids(z["fips"])); out = []
-    for k in range(1, 6):
-        c = torch.load(DIR / f"{arm}_f{k}.pt", weights_only=False); t = []
-        for d in ORIGINS:
-            D = M.tensors(screen.shift_origin(z, d), units, c["stats"], np.nan_to_num(R[:, c0 + d - 1, :].astype(np.float64))); model = M.Traj(D["xt"].shape[-1], D["xs"].shape[-1], arm.startswith("GNN")); model.load_state_dict(c["state"]); t.append(t90_of(M.predict(model, D, g, 48).astype(float), D["y0"].numpy().astype(float)))
-        out.append(np.concatenate(t)); print(arm, k, "applied", flush=True)
-    np.save(DIR / f"{arm}.npy", np.stack(out))
+    for name in there().values():
+        z, R, c0 = load(name); units = np.arange(len(z["fips"])); g = M.Graph(units, np.asarray(z["event"]).astype(str), M.centroids(z["fips"])); out = []
+        for k in range(1, 6):
+            c = torch.load(DIR / f"{arm}_f{k}.pt", weights_only=False); t = []
+            for d in ORIGINS:
+                D = M.tensors(screen.shift_origin(z, d), units, c["stats"], np.nan_to_num(R[:, c0 + d - 1, :].astype(np.float64))); model = M.Traj(D["xt"].shape[-1], D["xs"].shape[-1], arm.startswith("GNN")); model.load_state_dict(c["state"]); t.append(t90_of(M.predict(model, D, g, 48).astype(float), D["y0"].numpy().astype(float)))
+            out.append(np.concatenate(t)); print(arm, name, k, "applied", flush=True)
+        np.save(DIR / f"{arm}_{name}.npy", np.stack(out))
 
 
-def read() -> None:
-    """Errors of the outside models on the rows of the registered reading; AsymODE: mean of three training seeds. Each error is the mean over the five fold models."""
+def one_set(key: str, name: str) -> dict:
+    """Errors of the outside models on the rows of the registered reading of this set, beside AsymODE (mean of three training seeds). Each error is the mean over the five fold models."""
+    import loaded_storms as LS
     import screen
     from post_onset import etr, ratio_ci
     from probe import B, BOOT_SEED
-    z, R, c0 = load("v1N"); reg, fam = z["regime"].astype(str), z["family"].astype(str); keys = sorted(set(zip(reg, fam))); gid = {k: j for j, k in enumerate(keys)}; g = np.array([gid[k] for k in zip(reg, fam)]); rng = np.random.default_rng(BOOT_SEED); counts = np.zeros((B, len(keys)))
-    for r in NS.REG:
-        js = np.array([gid[k] for k in keys if k[0] == r], int)
-        if len(js): counts[:, js] = rng.multinomial(len(js), np.full(len(js), 1 / len(js)), size=B)
-    Y0, To, sel = [], [], []
-    for d in ORIGINS: Fs = screen.shift_origin(z, d); y, m, y0 = Fs["y"].astype(float), Fs["m"].astype(float), Fs["y0"].astype(float); Y0.append(y0); To.append(etr(np.where(m > 0, y, np.inf), y0, .1, 48)); sel.append((y0 >= .01) & (m[:, :48].sum(1) > 0))
-    T, ok = np.concatenate(To), np.concatenate(sel); W, G4 = np.tile(z["w"].astype(float), 4), np.tile(g, 4); near = np.nan_to_num(np.concatenate([R[:, c0 + d - 1, 1] for d in ORIGINS])); ours = []
-    for s in range(3): t = np.concatenate([np.stack([t90_of(p.astype(float), Y0[j]) for p in NS.rollout(z, "v1N", f"AsymODE s{s}", d)]) for j, d in enumerate(ORIGINS)], 1); ours.append((np.abs(t - T).mean(0), (t - T).mean(0)))
+    z, R, c0 = load(name); reg, fam = z["regime"].astype(str), z["family"].astype(str); keys = sorted(set(zip(reg, fam))); gid = {k: j for j, k in enumerate(keys)}; g = np.array([gid[k] for k in zip(reg, fam)]); rng = np.random.default_rng(BOOT_SEED); near = np.nan_to_num(np.concatenate([R[:, c0 + d - 1, 1] for d in ORIGINS]))
+    if key == "loaded": _, Y0, T, ok, _ = LS.rows_of(name); W = np.ones(len(T))
+    else:
+        Y0, To, sel = [], [], []
+        for d in ORIGINS: Fs = screen.shift_origin(z, d); y, m, y0 = Fs["y"].astype(float), Fs["m"].astype(float), Fs["y0"].astype(float); Y0.append(y0); To.append(etr(np.where(m > 0, y, np.inf), y0, .1, 48)); sel.append((y0 >= .01) & (m[:, :48].sum(1) > 0))
+        T, ok, W = np.concatenate(To), np.concatenate(sel), np.tile(z["w"].astype(float), 4)
+    G4, ours = np.tile(g, 4), []
+    for s in range(3): t = np.concatenate([np.stack([t90_of(p.astype(float), Y0[j]) for p in NS.rollout(z, name, f"AsymODE s{s}", d)]) for j, d in enumerate(ORIGINS)], 1); ours.append((np.abs(t - T).mean(0), (T - t).mean(0)))
     A, E = np.mean([o[0] for o in ours], 0), np.mean([o[1] for o in ours], 0); res = {}
+    here = sorted(set(G4[ok])); counts = np.zeros((B, len(keys)))                       # storms with rows, resampled within regime
+    for r in NS.REG:
+        js = np.array([j for j in here if keys[j][0] == r], int)
+        if len(js): counts[:, js] = rng.multinomial(len(js), np.full(len(js), 1 / len(js)), size=B)
     for a in ("GRUb", "GNNb", "DHb", "GBM_burden", "AFT_burden"):
-        if not (DIR / f"{a}.npy").exists(): print(a, "not there"); continue
-        t = np.load(DIR / f"{a}.npy")
-        e, s = np.abs(t - T).mean(0), (t - T).mean(0); q = ok & np.isfinite(e) & np.isfinite(A); hi = q & (near >= .05); av = lambda v, m: float(np.average(v[m], weights=W[m]))
-        res[a] = dict(rows=int(q.sum()), asymode=av(A, q), model=av(e, q), lower_by=ratio_ci(A, e, q, W, keys, g=G4, counts=counts), early=dict(asymode=-av(E, q), model=-av(s, q)), high_load=dict(rows=int(hi.sum()), asymode=av(A, hi), model=av(e, hi), early_asymode=-av(E, hi), early_model=-av(s, hi)) if hi.sum() > 9 else None); print(a, {k: v for k, v in res[a].items()}, flush=True)
-    (RES / "new_outside.json").write_text(json.dumps(res, indent=1) + "\n")
+        if not (DIR / f"{a}_{name}.npy").exists(): print(key, a, "not there"); continue
+        t = np.load(DIR / f"{a}_{name}.npy"); e, s = np.abs(t - T).mean(0), (T - t).mean(0); q = ok & np.isfinite(e) & np.isfinite(A); av = lambda v, m: float(np.average(v[m], weights=W[m])); res[a] = {}
+        for c, m in {"all": q, "nearby under 0.5%": q & (near < .005), "nearby 0.5-5%": q & (near >= .005) & (near < .05), "nearby over 5%": q & (near >= .05)}.items():
+            if m.sum() > 9: res[a][c] = dict(rows=int(m.sum()), storms=len(set(G4[m])), asymode=av(A, m), control=av(e, m), lower_by=[float(x) for x in ratio_ci(A, e, m, W, keys, g=G4, counts=counts)], early=dict(asymode=av(E, m), control=av(s, m)))
+        print(key, a, res[a]["all"], flush=True)
+    return res
+
+
+def read() -> None:
+    (RES / "new_outside.json").write_text(json.dumps({k: one_set(k, v) for k, v in there().items()}, indent=1) + "\n")
 
 
 if __name__ == "__main__":
