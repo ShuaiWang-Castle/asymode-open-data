@@ -180,9 +180,9 @@ def real(tag: str, out: str = "") -> dict:
     """P1 over all utilities with at least 5,000 repairs, P2 over the listed pairs. Missing or negative times are dropped, the top 0.1% capped."""
     from probe import ROOT
     base = ROOT / "data/interim/aneel" / tag; I = json.loads((base / "info.json").read_text()); D = {}
-    for i, a in enumerate(I["agents"]):
+    for i, a in enumerate(I["agents"][:-1] if I.get("stops_in_the_middle") else I["agents"]):          # the last utility of a cut file is incomplete
         Z = np.load(base / f"{i:03d}.npz"); q = {k: Z[z].astype(float) for k, z in (("t", "start"), ("wait", "prep"), ("travel", "travel"), ("repair", "work"))}; q["t"] /= 60; m = (q["wait"] >= 0) & (q["travel"] >= 0) & (q["repair"] >= 0) & (q["t"] >= 0) & (q["t"] < 8784)
-        if m.sum() >= 5000: D[a] = {k: v[m] if k == "t" else np.minimum(v[m], np.quantile(v[m], .999)) for k, v in q.items()}
+        if m.sum() >= 5000 and q["t"][m].max() >= 354 * 24: D[a] = {k: v[m] if k == "t" else np.minimum(v[m], np.quantile(v[m], .999)) for k, v in q.items()}
     def stack(L): return {k: np.concatenate([D[a][k] for a in L]) for k in ("t", "wait", "travel", "repair")} | {"g": np.repeat(np.arange(len(L)), [len(D[a]["t"]) for a in L])}
     names = list(D); d = stack(names); d["pair"] = d["g"]; r = readings(d, "P1"); r["utilities"] = len(names); find = lambda n: [a for a in names if a.upper().startswith(n)]; L, pr = [], []
     for x, y in PAIRS:

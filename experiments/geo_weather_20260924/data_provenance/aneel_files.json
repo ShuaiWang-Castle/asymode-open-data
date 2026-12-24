@@ -1,0 +1,50 @@
+{
+ "source": "Agencia Nacional de Energia Eletrica (ANEEL), Ocorrencias Emergenciais nas Redes de Distribuicao, Open Database License",
+ "how": "original files as kept by the Internet Archive (https://web.archive.org/web/<capture>id_/<address>), fetched in byte ranges on 2026-12-23; the portal itself and its programming interface did not accept connections",
+ "files": [
+  {
+   "tag": "occ2020",
+   "capture": "20260118101111",
+   "address": "https://dadosabertos.aneel.gov.br/dataset/ced06b4c-45a5-4cae-8a7e-f576ffc3b412/resource/f41804fe-b3c3-4f39-b777-c48c602affb1/download/ocorrencias-emergenciais-rede-distribuicao-2020.csv",
+   "bytes": 3624429567,
+   "file_dated": "2023-04-14",
+   "complete": true,
+   "use": "exploration"
+  },
+  {
+   "tag": "occ2025",
+   "capture": "20260118215204",
+   "address": "https://dadosabertos.aneel.gov.br/dataset/ced06b4c-45a5-4cae-8a7e-f576ffc3b412/resource/04e2d968-76a5-4433-91c2-c1d5d43147c0/download/ocorrencias-emergenciais-rede-distribuicao-2025.csv",
+   "bytes": 2921456090,
+   "file_dated": "2026-01-10",
+   "complete": true,
+   "use": "confirmation, read once"
+  },
+  {
+   "tag": "occ2024",
+   "capture": "20260118171059",
+   "address": "https://dadosabertos.aneel.gov.br/dataset/ced06b4c-45a5-4cae-8a7e-f576ffc3b412/resource/d6024771-f068-414a-8476-656e5fb83aea/download/ocorrencias-emergenciais-rede-distribuicao-2024.csv",
+   "bytes": 3292465105,
+   "file_dated": "2025-12-10",
+   "complete": false,
+   "use": "confirmation, read once; the archived copy stops in the middle, utilities are stored one after the other"
+  },
+  {
+   "tag": "occ2023p",
+   "capture": "20240829064803",
+   "address": "https://dadosabertos.aneel.gov.br/dataset/ced06b4c-45a5-4cae-8a7e-f576ffc3b412/resource/4796181d-5156-4ce5-8729-43f4e71e2d45/download/ocorrencias-emergenciais-rede-distribuicao-2023.csv",
+   "complete": false,
+   "use": "format only"
+  }
+ ],
+ "places": {
+  "address": "https://raw.githubusercontent.com/kelvins/municipios-brasileiros/main/csv/municipios.csv",
+  "bytes": 390201,
+  "use": "coordinates of the municipalities"
+ },
+ "weather": {
+  "address": "https://archive-api.open-meteo.com/v1/archive",
+  "licence": "CC BY 4.0, weather data by Open-Meteo.com (ECMWF IFS and ERA5)",
+  "use": "hourly weather at the pool positions, rounded to one degree"
+ }
+}

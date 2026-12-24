@@ -55,8 +55,8 @@ def load(tag, workers=3):
     for a, b in zip(ends[:-1], ends[1:]): assert b[0] == a[1] + 1, ("missing piece between", a, b)
     if F:
         with ProcessPoolExecutor(workers) as ex: Q = list(ex.map(piece, [(f, year) for f in F]))
-        broken = b"".join(q[1] + n[0] for q, n in zip(Q[:-1], Q[1:])); R = [q[2] for q in Q] + ([parse(broken, year)] if broken else [])
-    else: R = [cut(RAW / (tag + ".csv.gz"), year)[2]]
+        broken = b"".join(q[1] + n[0] for q, n in zip(Q[:-1], Q[1:])); stops = len(Q[-1][1]) > 0; R = [q[2] for q in Q] + ([parse(broken, year)] if broken else [])
+    else: R = [cut(RAW / (tag + ".csv.gz"), year)[2]]; stops = True
     A, V = {}, {}; P = []
     for d, a, v, _ in R:
         d["agent"] = np.array([A.setdefault(k, len(A)) for k in a], np.int16)[d["agent"]]; d["vehicle"] = np.array([V.setdefault(k, len(V)) for k in v], np.int32)[d["vehicle"]]; P.append(d)
@@ -64,7 +64,7 @@ def load(tag, workers=3):
     for f in (OUT / tag).glob("*.npz"): f.unlink()
     for i, a in enumerate(A):
         m = slice(*np.searchsorted(D["agent"], [i, i + 1])); np.savez(OUT / tag / f"{i:03d}.npz", **{q: v[m] for q, v in D.items() if q != "agent"})
-    json.dump(dict(tag=tag, rows=n, kept=len(k), agents=list(A), jobs=np.bincount(D["agent"], minlength=len(A)).tolist(), vehicles=len(V), bytes=ends[-1][1] + 1 if F else None), open(OUT / tag / "info.json", "w"), ensure_ascii=False, indent=0); print(tag, n, "rows", len(k), "kept", len(A), "utilities", len(V), "vehicles")
+    json.dump(dict(tag=tag, rows=n, kept=len(k), agents=list(A), jobs=np.bincount(D["agent"], minlength=len(A)).tolist(), vehicles=len(V), stops_in_the_middle=stops, bytes=ends[-1][1] + 1 if F else None), open(OUT / tag / "info.json", "w"), ensure_ascii=False, indent=0); print(tag, n, "rows", len(k), "kept", len(A), "utilities", len(V), "vehicles")
 
 
 if __name__ == "__main__":

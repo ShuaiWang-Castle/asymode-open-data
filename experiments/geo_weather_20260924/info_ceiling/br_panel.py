@@ -5,8 +5,9 @@
 Repair: the rows of one vehicle that end within two minutes of each other (several calls about one fault), known from its first
 call. Crew pool: a group of consumer-unit sets of one utility that share vehicles (average linkage on the overlap of their vehicle
 shares, cut at 10% overlap); codes with over 40 times the mean number of repairs are depots and do not count. Operating day: 06:00
-to 06:00. Crews of a day: distinct vehicles on the road or at work on emergency repairs during it."""
-import json, sys
+to 06:00. Crews of a day: distinct vehicles on the road or at work on emergency repairs during it. Position of a pool: mean of the
+coordinates of the municipalities of its repairs."""
+import csv, json, sys
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
@@ -17,6 +18,11 @@ from scipy.spatial.distance import squareform
 ROOT = Path(__file__).resolve().parents[3]; DATA = ROOT / "data/interim/aneel"; LEAST = 4000; SHIFT = 6
 DAY = "pool day weekday new left crews hours wait travel work loghours logwait logwork late weather done over jobs_per_crew open".split()
 HOUR = "new waiting working crews n logwait logtravel logwork loghours hours closed".split()
+
+
+def places():
+    """IBGE code -> latitude, longitude"""
+    with open(ROOT / "data/raw/br_places/municipios.csv", encoding="utf-8") as f: return {int(r["codigo_ibge"]): (float(r["latitude"]), float(r["longitude"])) for r in csv.DictReader(f)}
 
 
 def easter(y):
@@ -43,15 +49,15 @@ def overlap(s, e, v):
 
 def repairs(R, T):
     """usable rows, merged to repairs: known, left, arrived, ended (minutes), vehicle, set, cause"""
-    m = ~R["novehicle"] & (R["cause"] != 7) & (R["prep"] >= 0) & (R["travel"] >= 0) & (R["work"] >= 0) & (R["start"] >= 0) & (R["start"] < T * 60); a, v, s, c = R["start"][m], R["vehicle"][m], R["set"][m], R["cause"][m]; l = a + R["prep"][m]; r = l + R["travel"][m]; e = r + R["work"][m]
+    m = ~R["novehicle"] & (R["cause"] != 7) & (R["prep"] >= 0) & (R["travel"] >= 0) & (R["work"] >= 0) & (R["start"] >= 0) & (R["start"] < T * 60); a, v, s, c, y = R["start"][m], R["vehicle"][m], R["set"][m], R["cause"][m], R["city"][m]; l = a + R["prep"][m]; r = l + R["travel"][m]; e = r + R["work"][m]
     if len(a) == 0: return None
-    o = np.lexsort((a, e, v)); a, l, r, e, v, s, c = (x[o] for x in (a, l, r, e, v, s, c)); new = np.r_[True, (v[1:] != v[:-1]) | (e[1:] - e[:-1] > 2)]; f = np.flatnonzero(new); low = lambda x: np.minimum.reduceat(x, f); return dict(a=low(a), l=low(l), r=low(r), e=np.maximum.reduceat(e, f), v=v[f], s=s[f], c=c[f], rows=int(m.sum()))
+    o = np.lexsort((a, e, v)); a, l, r, e, v, s, c, y = (x[o] for x in (a, l, r, e, v, s, c, y)); new = np.r_[True, (v[1:] != v[:-1]) | (e[1:] - e[:-1] > 2)]; f = np.flatnonzero(new); low = lambda x: np.minimum.reduceat(x, f); return dict(a=low(a), l=low(l), r=low(r), e=np.maximum.reduceat(e, f), v=v[f], s=s[f], c=c[f], y=y[f], rows=int(m.sum()))
 
 
 def utility(job):
     tag, i, name = job; y = int(tag[3:7]); N = (date(y + 1, 1, 1) - date(y, 1, 1)).days; T = N * 24; t = np.arange(T); hol = np.isin(np.arange(N), holidays(y)); wd = (np.arange(N) + date(y, 1, 1).weekday()) % 7; wd = np.where(hol, 7, wd); Q = repairs(dict(np.load(DATA / tag / f"{i:03d}.npz")), T); days, hours, info = [], [], []
     if Q is None or len(Q["a"]) < LEAST: return days, hours, info
-    lab = pools(Q["s"], Q["v"])
+    lab = pools(Q["s"], Q["v"]); pl = places(); C, ci = np.unique(Q["y"], return_inverse=True); xy = np.array([pl.get(int(k), (np.nan, np.nan)) for k in C])
     for p in range(lab.max() + 1):
         z = lab == p; n = int(z.sum())
         if n < LEAST: continue
@@ -63,12 +69,12 @@ def utility(job):
         A = np.zeros((v.max() + 1, T), bool); h0, h1 = np.clip(l // 60, 0, T - 1).astype(int), np.clip(e // 60, 0, T - 1).astype(int)
         for w in range(48): g = h0 + w <= h1; A[v[g], (h0 + w)[g]] = True
         cs = np.concatenate([np.zeros((len(A), 1), np.int32), np.cumsum(A, 1, dtype=np.int32)], 1); nx = (cs[:, np.minimum(t + 12, T)] > cs[:, t]).sum(0); f = lambda x: np.searchsorted(x, t * 60.0, "right"); h = (a // 60).astype(int); cell = lambda x: np.bincount(h, x, minlength=T)[:T]; nn = cell(np.ones(n)); m = lambda x: cell(x) / np.maximum(nn, 1); he = np.clip(e // 60, 0, T).astype(int)
-        hours.append(np.stack([nn, f(sa) - f(sl), f(sl) - f(se), nx, nn, m(lg(W)), m(lg(D)), m(lg(K)), m(lg(H)), m(H) / 60, np.bincount(he, minlength=T + 1)[:T]]).astype(np.float32)); info.append(dict(utility=name, index=i, pool=p, repairs=n, rows=Q["rows"], vehicles=int(v.max() + 1), overlap=ov, biggest=float(np.bincount(v).max() / n), last=int(np.percentile(a, 99.99) // 1440), own=float((np.isin(Q["v"][z], np.unique(Q["v"][z]))).mean())))
+        hours.append(np.stack([nn, f(sa) - f(sl), f(sl) - f(se), nx, nn, m(lg(W)), m(lg(D)), m(lg(K)), m(lg(H)), m(H) / 60, np.bincount(he, minlength=T + 1)[:T]]).astype(np.float32)); g = xy[ci[z]]; info.append(dict(utility=name, index=i, pool=p, lat=float(np.nanmean(g[:, 0])), lon=float(np.nanmean(g[:, 1])), placed=float((~np.isnan(g[:, 0])).mean()), repairs=n, rows=Q["rows"], vehicles=int(v.max() + 1), overlap=ov, biggest=float(np.bincount(v).max() / n), last=int(np.percentile(a, 99.99) // 1440), own=float((np.isin(Q["v"][z], np.unique(Q["v"][z]))).mean())))
     return days, hours, info
 
 
 def build(tag, workers=3):
-    J = json.load(open(DATA / tag / "info.json")); jobs = [(tag, i, a) for i, a in enumerate(J["agents"])]
+    J = json.load(open(DATA / tag / "info.json")); jobs = [(tag, i, a) for i, a in enumerate(J["agents"][:-1] if J.get("stops_in_the_middle") else J["agents"])]
     with ProcessPoolExecutor(workers) as ex: R = list(ex.map(utility, sorted(jobs, key=lambda j: -J["jobs"][j[1]])))
     R.sort(key=lambda r: r[2][0]["index"] if r[2] else 10 ** 6); D, H, I = [], [], []
     for d, h, i in R:
