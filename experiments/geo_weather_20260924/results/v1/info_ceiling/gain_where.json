@@ -2,7 +2,7 @@
  "none s1": {
   "neighbours out 0-0.005": {
    "rows": 459,
-   "storms": 68,
+   "storms": 69,
    "recorded": 9.314667596161689,
    "asymode": 5.755383685614019,
    "control": 6.062320216777178,
@@ -26,7 +26,7 @@
   },
   "neighbours out 0.005-0.05": {
    "rows": 610,
-   "storms": 33,
+   "storms": 34,
    "recorded": 23.235241080999142,
    "asymode": 10.243898722942301,
    "control": 12.858839319741644,
@@ -50,7 +50,7 @@
   },
   "neighbours out 0.05-inf": {
    "rows": 552,
-   "storms": 18,
+   "storms": 19,
    "recorded": 37.70610316549474,
    "asymode": 11.594984218297236,
    "control": 18.65389887464664,
@@ -74,7 +74,7 @@
   },
   "all": {
    "rows": 1621,
-   "storms": 68,
+   "storms": 69,
    "recorded": 15.486838633854191,
    "asymode": 7.410170080247512,
    "control": 8.947299060928165,
@@ -98,7 +98,7 @@
   },
   "own out 0.01-0.05": {
    "rows": 846,
-   "storms": 67,
+   "storms": 68,
    "recorded": 12.645255655378254,
    "asymode": 7.491228305555378,
    "control": 8.389658836239661,
@@ -122,7 +122,7 @@
   },
   "own out 0.05-0.1": {
    "rows": 273,
-   "storms": 39,
+   "storms": 40,
    "recorded": 20.298928715813304,
    "asymode": 8.123441817230738,
    "control": 12.244185623321464,
@@ -146,7 +146,7 @@
   },
   "own out 0.1-0.25": {
    "rows": 287,
-   "storms": 40,
+   "storms": 41,
    "recorded": 17.776112642248783,
    "asymode": 5.992574698017294,
    "control": 8.219958040462346,
@@ -194,7 +194,7 @@
   },
   "origin +24 h": {
    "rows": 444,
-   "storms": 49,
+   "storms": 50,
    "recorded": 13.411822996013077,
    "asymode": 6.168040132205896,
    "control": 7.441498064688108,
@@ -218,7 +218,7 @@
   },
   "origin +48 h": {
    "rows": 407,
-   "storms": 51,
+   "storms": 52,
    "recorded": 16.605792951031482,
    "asymode": 8.67192558056335,
    "control": 10.141861104461677,
@@ -242,7 +242,7 @@
   },
   "origin +72 h": {
    "rows": 386,
-   "storms": 41,
+   "storms": 42,
    "recorded": 21.873709806622387,
    "asymode": 11.346099876134694,
    "control": 13.729967204891146,
@@ -266,7 +266,7 @@
   },
   "origin +96 h": {
    "rows": 384,
-   "storms": 39,
+   "storms": 40,
    "recorded": 13.972579760104404,
    "asymode": 5.655588674913531,
    "control": 7.251736467592397,
@@ -417,7 +417,7 @@
  "no neighbours s0": {
   "all": {
    "rows": 1621,
-   "storms": 68,
+   "storms": 69,
    "recorded": 15.486838633854191,
    "asymode": 7.613106180086719,
    "control": 8.391009516273524,
@@ -441,7 +441,7 @@
   },
   "neighbours out 0-0.005": {
    "rows": 459,
-   "storms": 68,
+   "storms": 69,
    "recorded": 9.314667596161689,
    "asymode": 5.829670352195369,
    "control": 5.960856782214663,
@@ -465,7 +465,7 @@
   },
   "neighbours out 0.005-0.05": {
    "rows": 610,
-   "storms": 33,
+   "storms": 34,
    "recorded": 23.235241080999142,
    "asymode": 10.391000360699223,
    "control": 11.36253679274429,
@@ -489,7 +489,7 @@
   },
   "neighbours out 0.05-inf": {
    "rows": 552,
-   "storms": 18,
+   "storms": 19,
    "recorded": 37.70610316549474,
    "asymode": 12.7703119005085,
    "control": 17.324995742184974,
@@ -520,7 +520,7 @@
  "no neighbours s1": {
   "all": {
    "rows": 1621,
-   "storms": 68,
+   "storms": 69,
    "recorded": 15.486838633854191,
    "asymode": 7.410170080247512,
    "control": 11.188288974591146,
@@ -544,7 +544,7 @@
   },
   "neighbours out 0-0.005": {
    "rows": 459,
-   "storms": 68,
+   "storms": 69,
    "recorded": 9.314667596161689,
    "asymode": 5.755383685614019,
    "control": 6.127260958920107,
@@ -568,7 +568,7 @@
   },
   "neighbours out 0.005-0.05": {
    "rows": 610,
-   "storms": 33,
+   "storms": 34,
    "recorded": 23.235241080999142,
    "asymode": 10.243898722942301,
    "control": 16.76826054758033,
@@ -592,7 +592,7 @@
   },
   "neighbours out 0.05-inf": {
    "rows": 552,
-   "storms": 18,
+   "storms": 19,
    "recorded": 37.70610316549474,
    "asymode": 11.594984218297236,
    "control": 31.2200623169573,
@@ -623,7 +623,7 @@
  "no neighbours s2": {
   "all": {
    "rows": 1621,
-   "storms": 68,
+   "storms": 69,
    "recorded": 15.486838633854191,
    "asymode": 7.3763491333218845,
    "control": 10.995634398420934,
@@ -647,7 +647,7 @@
   },
   "neighbours out 0-0.005": {
    "rows": 459,
-   "storms": 68,
+   "storms": 69,
    "recorded": 9.314667596161689,
    "asymode": 5.7983385759421155,
    "control": 5.996854160552425,
@@ -671,7 +671,7 @@
   },
   "neighbours out 0.005-0.05": {
    "rows": 610,
-   "storms": 33,
+   "storms": 34,
    "recorded": 23.235241080999142,
    "asymode": 10.141922263469326,
    "control": 16.561551285422354,
@@ -695,7 +695,7 @@
   },
   "neighbours out 0.05-inf": {
    "rows": 552,
-   "storms": 18,
+   "storms": 19,
    "recorded": 37.70610316549474,
    "asymode": 11.218635502775111,
    "control": 30.65314658828935,
@@ -726,7 +726,7 @@
  "no rates s1": {
   "all": {
    "rows": 1621,
-   "storms": 68,
+   "storms": 69,
    "recorded": 15.486838633854191,
    "asymode": 7.410170080247512,
    "control": 10.945337669600113,
@@ -750,7 +750,7 @@
   },
   "neighbours out 0-0.005": {
    "rows": 459,
-   "storms": 68,
+   "storms": 69,
    "recorded": 9.314667596161689,
    "asymode": 5.755383685614019,
    "control": 6.074641982775915,
@@ -774,7 +774,7 @@
   },
   "neighbours out 0.005-0.05": {
    "rows": 610,
-   "storms": 33,
+   "storms": 34,
    "recorded": 23.235241080999142,
    "asymode": 10.243898722942301,
    "control": 16.227038427491397,
@@ -798,7 +798,7 @@
   },
   "neighbours out 0.05-inf": {
    "rows": 552,
-   "storms": 18,
+   "storms": 19,
    "recorded": 37.70610316549474,
    "asymode": 11.594984218297236,
    "control": 30.430957908809997,
@@ -829,7 +829,7 @@
  "no rates s2": {
   "all": {
    "rows": 1621,
-   "storms": 68,
+   "storms": 69,
    "recorded": 15.486838633854191,
    "asymode": 7.3763491333218845,
    "control": 8.353381200612358,
@@ -853,7 +853,7 @@
   },
   "neighbours out 0-0.005": {
    "rows": 459,
-   "storms": 68,
+   "storms": 69,
    "recorded": 9.314667596161689,
    "asymode": 5.7983385759421155,
    "control": 5.857699580853093,
@@ -877,7 +877,7 @@
   },
   "neighbours out 0.005-0.05": {
    "rows": 610,
-   "storms": 33,
+   "storms": 34,
    "recorded": 23.235241080999142,
    "asymode": 10.141922263469326,
    "control": 12.415689050923183,
@@ -901,7 +901,7 @@
   },
   "neighbours out 0.05-inf": {
    "rows": 552,
-   "storms": 18,
+   "storms": 19,
    "recorded": 37.70610316549474,
    "asymode": 11.218635502775111,
    "control": 15.16011447909415,

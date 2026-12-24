@@ -39,7 +39,7 @@ def main(*more):
 
     def cell(c, s):
         q = f"AsymODE s{c[-1]}"; a, b = np.abs(T[q] - To), np.abs(T[c] - To); m = lambda v: float(np.average(v[s], weights=W[s]))  # noqa: E731
-        return dict(rows=int(s.sum()), storms=int(len(set(ctx["F4"][s]))), recorded=m(To), asymode=m(a), control=m(b), lower_by=E.ci(a, b, s, ctx), signed=dict(asymode=mean_ci(T[q] - To, s, ctx), control=mean_ci(T[c] - To, s, ctx)))
+        return dict(rows=int(s.sum()), storms=int(len(np.unique(ctx["G4"][s]))), recorded=m(To), asymode=m(a), control=m(b), lower_by=E.ci(a, b, s, ctx), signed=dict(asymode=mean_ci(T[q] - To, s, ctx), control=mean_ci(T[c] - To, s, ctx)))
     out = {c: {k: cell(c, s) for k, s in ({**load, **rest} if c == "none s1" else {"all": ok, **load}).items()} for c in use}
     lo, hi = (load[k] for k in (list(load)[0], list(load)[-1]))
     for c in use:

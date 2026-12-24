@@ -1,0 +1,370 @@
+{
+ "asymode": [
+  3.03,
+  2.22,
+  3.87
+ ],
+ "worlds": 20,
+ "rivals": {
+  "AsymODE, smaller storm": {
+   "error": [
+    3.76,
+    2.95,
+    4.56
+   ],
+   "asymode_minus": [
+    -0.73,
+    -2.04,
+    0.51
+   ]
+  },
+  "waiting law": {
+   "error": [
+    3.84,
+    2.84,
+    4.9
+   ],
+   "asymode_minus": [
+    -0.82,
+    -1.65,
+    0.06
+   ]
+  },
+  "frozen-w, shrunk": {
+   "error": [
+    4.68,
+    3.68,
+    5.7
+   ],
+   "asymode_minus": [
+    -1.65,
+    -3.13,
+    -0.31
+   ]
+  },
+  "contagion, shrunk": {
+   "error": [
+    4.97,
+    3.71,
+    6.25
+   ],
+   "asymode_minus": [
+    -1.94,
+    -3.64,
+    -0.33
+   ]
+  },
+  "graph gru": {
+   "error": [
+    5.35,
+    4.23,
+    6.58
+   ],
+   "asymode_minus": [
+    -2.33,
+    -4.09,
+    -0.69
+   ]
+  },
+  "boost, shrunk": {
+   "error": [
+    6.02,
+    4.39,
+    7.78
+   ],
+   "asymode_minus": [
+    -2.99,
+    -4.77,
+    -1.44
+   ]
+  },
+  "shared-w, shrunk": {
+   "error": [
+    6.17,
+    4.91,
+    7.43
+   ],
+   "asymode_minus": [
+    -3.14,
+    -4.85,
+    -1.56
+   ]
+  },
+  "loglinear, shrunk": {
+   "error": [
+    6.29,
+    3.9,
+    9.07
+   ],
+   "asymode_minus": [
+    -3.26,
+    -6.53,
+    -0.42
+   ]
+  },
+  "gru": {
+   "error": [
+    6.51,
+    4.83,
+    8.1
+   ],
+   "asymode_minus": [
+    -3.48,
+    -5.14,
+    -1.71
+   ]
+  },
+  "own-w, shrunk": {
+   "error": [
+    6.58,
+    5.14,
+    7.93
+   ],
+   "asymode_minus": [
+    -3.55,
+    -5.03,
+    -2.07
+   ]
+  },
+  "fixed repairs per hour": {
+   "error": [
+    7.03,
+    5.64,
+    8.45
+   ],
+   "asymode_minus": [
+    -4.0,
+    -5.34,
+    -2.77
+   ]
+  },
+  "none-w, shrunk": {
+   "error": [
+    10.5,
+    7.78,
+    13.24
+   ],
+   "asymode_minus": [
+    -7.48,
+    -10.01,
+    -4.93
+   ]
+  },
+  "waiting law, net counts": {
+   "error": [
+    10.54,
+    7.73,
+    13.26
+   ],
+   "asymode_minus": [
+    -7.51,
+    -9.96,
+    -5.09
+   ]
+  },
+  "loglinear, faster": {
+   "error": [
+    10.93,
+    6.55,
+    15.78
+   ],
+   "asymode_minus": [
+    -7.9,
+    -13.27,
+    -3.16
+   ]
+  },
+  "boost, faster": {
+   "error": [
+    10.93,
+    6.55,
+    15.78
+   ],
+   "asymode_minus": [
+    -7.9,
+    -13.27,
+    -3.16
+   ]
+  },
+  "frozen-w, inside the load": {
+   "error": [
+    11.78,
+    8.98,
+    14.54
+   ],
+   "asymode_minus": [
+    -8.75,
+    -11.05,
+    -6.36
+   ]
+  },
+  "shared-w, inside the load": {
+   "error": [
+    11.84,
+    8.77,
+    14.83
+   ],
+   "asymode_minus": [
+    -8.81,
+    -11.48,
+    -6.04
+   ]
+  },
+  "own-w, inside the load": {
+   "error": [
+    14.73,
+    11.43,
+    17.88
+   ],
+   "asymode_minus": [
+    -11.7,
+    -14.45,
+    -8.72
+   ]
+  },
+  "contagion, faster": {
+   "error": [
+    15.55,
+    10.41,
+    21.02
+   ],
+   "asymode_minus": [
+    -12.52,
+    -18.54,
+    -6.89
+   ]
+  },
+  "shared-w, faster": {
+   "error": [
+    16.79,
+    12.87,
+    21.17
+   ],
+   "asymode_minus": [
+    -13.76,
+    -18.63,
+    -9.37
+   ]
+  },
+  "own-w, faster": {
+   "error": [
+    17.3,
+    13.69,
+    21.4
+   ],
+   "asymode_minus": [
+    -14.27,
+    -18.88,
+    -10.26
+   ]
+  },
+  "none-w, faster": {
+   "error": [
+    17.8,
+    14.37,
+    21.69
+   ],
+   "asymode_minus": [
+    -14.77,
+    -19.02,
+    -10.99
+   ]
+  },
+  "frozen-w, faster": {
+   "error": [
+    20.62,
+    17.08,
+    24.24
+   ],
+   "asymode_minus": [
+    -17.59,
+    -21.74,
+    -13.55
+   ]
+  },
+  "none-w, no effect": {
+   "error": [
+    24.47,
+    19.27,
+    29.26
+   ],
+   "asymode_minus": [
+    -21.45,
+    -25.92,
+    -16.6
+   ]
+  },
+  "own-w, no effect": {
+   "error": [
+    24.47,
+    19.27,
+    29.26
+   ],
+   "asymode_minus": [
+    -21.45,
+    -25.92,
+    -16.6
+   ]
+  },
+  "contagion, no effect": {
+   "error": [
+    24.47,
+    19.27,
+    29.26
+   ],
+   "asymode_minus": [
+    -21.45,
+    -25.92,
+    -16.6
+   ]
+  },
+  "frozen-w, no effect": {
+   "error": [
+    24.47,
+    19.27,
+    29.26
+   ],
+   "asymode_minus": [
+    -21.45,
+    -25.92,
+    -16.6
+   ]
+  },
+  "shared-w, no effect": {
+   "error": [
+    24.47,
+    19.27,
+    29.26
+   ],
+   "asymode_minus": [
+    -21.45,
+    -25.92,
+    -16.6
+   ]
+  },
+  "loglinear, no effect": {
+   "error": [
+    24.47,
+    19.27,
+    29.26
+   ],
+   "asymode_minus": [
+    -21.45,
+    -25.92,
+    -16.6
+   ]
+  },
+  "boost, no effect": {
+   "error": [
+    24.47,
+    19.27,
+    29.26
+   ],
+   "asymode_minus": [
+    -21.45,
+    -25.92,
+    -16.6
+   ]
+  }
+ }
+}
