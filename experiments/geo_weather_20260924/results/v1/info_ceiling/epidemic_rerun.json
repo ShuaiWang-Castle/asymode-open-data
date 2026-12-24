@@ -1,0 +1,229 @@
+{
+ "registered run, 8 windows": {
+  "transmission": {
+   "1": {
+    "lower_by": -0.017003004418896905,
+    "units_better": 3,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "6": {
+    "lower_by": -0.014366758548854053,
+    "units_better": 5,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "24": {
+    "lower_by": 0.07303933209907443,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "48": {
+    "lower_by": 0.09189165961681378,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": true
+   }
+  },
+  "transmission_seed": {
+   "1": {
+    "lower_by": 0.005813548574021499,
+    "units_better": 9,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "6": {
+    "lower_by": -0.02099715782996303,
+    "units_better": 3,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "24": {
+    "lower_by": 0.0105760454772722,
+    "units_better": 11,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "48": {
+    "lower_by": 0.016857696625267593,
+    "units_better": 10,
+    "units": 15,
+    "within_one_sd": true
+   }
+  },
+  "damped_persistence": {
+   "1": {
+    "lower_by": -0.022668706998323573,
+    "units_better": 3,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "6": {
+    "lower_by": -0.014446198789103804,
+    "units_better": 7,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "24": {
+    "lower_by": 0.07405076316237758,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "48": {
+    "lower_by": 0.09197045612421173,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": true
+   }
+  },
+  "zero": {
+   "1": {
+    "lower_by": 0.7069534921494184,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": false
+   },
+   "6": {
+    "lower_by": 0.31418360497074616,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": false
+   },
+   "24": {
+    "lower_by": 0.13370477292552263,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": false
+   },
+   "48": {
+    "lower_by": 0.11690350609599509,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": true
+   }
+  },
+  "rate": {
+   "mean": 0.0072133737616240975,
+   "low": 0.00574251264333725,
+   "high": 0.008806438185274601
+  }
+ },
+ "rerun, 11 windows": {
+  "transmission": {
+   "1": {
+    "lower_by": -0.0164245464848638,
+    "units_better": 3,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "6": {
+    "lower_by": 0.005819312011726918,
+    "units_better": 10,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "24": {
+    "lower_by": 0.05921767131510258,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "48": {
+    "lower_by": 0.08689243150549497,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": true
+   }
+  },
+  "transmission_seed": {
+   "1": {
+    "lower_by": 0.013679273380328927,
+    "units_better": 10,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "6": {
+    "lower_by": 0.01746421687287547,
+    "units_better": 12,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "24": {
+    "lower_by": 0.00023870649720325599,
+    "units_better": 8,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "48": {
+    "lower_by": 0.0028050046222888314,
+    "units_better": 6,
+    "units": 15,
+    "within_one_sd": true
+   }
+  },
+  "damped_persistence": {
+   "1": {
+    "lower_by": -0.024161532491415283,
+    "units_better": 3,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "6": {
+    "lower_by": 0.0076640645837389165,
+    "units_better": 9,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "24": {
+    "lower_by": 0.05388098213100778,
+    "units_better": 14,
+    "units": 15,
+    "within_one_sd": true
+   },
+   "48": {
+    "lower_by": 0.07617016533429255,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": true
+   }
+  },
+  "zero": {
+   "1": {
+    "lower_by": 0.7284304548557037,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": false
+   },
+   "6": {
+    "lower_by": 0.36172960263314213,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": false
+   },
+   "24": {
+    "lower_by": 0.1280008001015399,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": false
+   },
+   "48": {
+    "lower_by": 0.10447873612592706,
+    "units_better": 15,
+    "units": 15,
+    "within_one_sd": true
+   }
+  },
+  "rate": {
+   "mean": 0.008993025589734315,
+   "low": 0.005720564164221287,
+   "high": 0.01181367039680481,
+   "times_the_mean_state": 0.9264167547225952,
+   "scored_hours": 90208,
+   "supplies_over_half": 0.8796226498758425,
+   "supplies_over_nine_tenths": 0.768457343029443,
+   "windows": 11
+  }
+ }
+}
