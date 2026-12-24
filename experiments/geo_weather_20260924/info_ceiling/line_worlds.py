@@ -30,17 +30,19 @@ MS, HS, TS = (1.25, 1.5, 2.0), (.1, .2, .3, .4), (.25, .5, .75)
 PLANS = [(1.0, 0.0)] + [(m, 0.0) for m in MS] + [(1.0, h) for h in HS] + [(1 + t, (1 - t) * H) for H in HS for t in TS]      # nothing; crews; lines; mixes of one budget
 BUDGET = np.array([[4 + i, *(8 + 3 * i + np.arange(3)), 3] for i in range(4)])                                             # per H: all lines, three mixes, all crews
 PAST, FUTURE = 120, 100
+SIZE0 = .02                                                                                                                # share of customers hit at which `power` leaves the work as recorded
 
 
 def draw(seed):
     g = np.random.default_rng([20261601, seed]); return dict(c=float(np.exp(g.uniform(np.log(.5), np.log(2)))), local=float(g.uniform(.2, 1)), aid=float(g.uniform(0, .6)), order=str(g.choice(["switch first", "largest first", "oldest first", "random"])), night=float(g.uniform(.2, 1)))
 
 
-def simulate(seed, w, harder=0.0):
+def simulate(seed, w, harder=0.0, power=0.0):
     """Hours after hour 12 per pool (share of customers x hours) for past storms and, under every plan, for future storms; sizes; the same from the peak on."""
     F = dict(np.load(J.BANK)); rng = np.random.default_rng([20261602, seed]); N, pool = J.region(rng); C = J.crews(N, pool, w["c"]); J.NIGHT = w["night"]; NP = np.bincount(pool, N); kw = dict(order=w["order"], local=w["local"], aid=w["aid"]); P = lambda o: np.stack([o[pool == q].sum(0) / NP[q] for q in range(J.POOLS)]); t = np.arange(J.HOURS + 1); A = dict(size=[], past=[], peak=[], past_peak=[], plans=[], plans_peak=[], size_future=[], peak_future=[], X=[], Y=[]); k = 0  # noqa: E731
     while len(A["past"]) + len(A["plans"]) < PAST + FUTURE:
         s = J.storm(N, pool, F, np.random.default_rng([20261603, seed, k])); k += 1
+        if power: s = dict(s, **{q: s[q] * (s["n"].sum() / N.sum() / SIZE0) ** power for q in ("w1", "w2")})                # work per fault grows with the storm (worlds2.py)
         if harder: s = dict(s, w2=s["w2"] * (1 + harder * 100 * s["n"].sum() / N.sum()), w1=s["w1"] * (1 + harder * 100 * s["n"].sum() / N.sum()))
         out = J.repair(s, N, pool, C, **kw)["out"]; y = P(out)
         if (y[:, :H0 + 1].max(1) * NP).sum() / NP.sum() < .003: continue
