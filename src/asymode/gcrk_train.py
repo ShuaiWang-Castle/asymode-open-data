@@ -253,7 +253,7 @@ class Engine:
         torch.manual_seed(self.seed)
         k_extra = int(F.get("xu_extra", 0))          # appended damage inputs get zero weights (paired init)
         k_extra_r = int(F.get("xr_extra", 0))        # appended recovery inputs likewise
-        self.model = AsymODE(F["xu"].shape[-1] - k_extra, F["xr"].shape[-1] - k_extra_r, F["xo"].shape[-1])
+        self.model = AsymODE(F["xu"].shape[-1] - k_extra, F["xr"].shape[-1] - k_extra_r, F["xo"].shape[-1], hidden_r=int(F.get("hidden_r", 16)))
         if k_extra:
             self.model.expand_damage_inputs(k_extra)
         if k_extra_r:
@@ -309,6 +309,9 @@ class Engine:
             self.model.attach_level(N_STATIC, "ctx")
         elif arm == "W+G":
             self.model.attach_level(F["geo"].shape[-1], "geo")
+        if F.get("sir"):                 # control: SIR-type damage (screen.py --asym-off)
+            assert arm in ("W+Cin", "W+Cin+RK"), "the SIR control goes with the plain host or the restoration kernel"
+            self.model.attach_sir()
         host, rec = self.model.parameter_groups()
         groups = [dict(params=host, lr=LR_HOST), dict(params=rec, lr=LR_RECOVERY)]
         if arm in HAZARD_ARMS:
@@ -324,6 +327,13 @@ class Engine:
         self.opt = torch.optim.Adam(groups, lr=LR_HOST)
         self.last_loss = float("nan")
         self.refresh()
+
+    def trim(self, hours: int):
+        """Drop the rollout hours after the first `hours` from the fitting batch; they carry no weight after a later origin."""
+        assert self.val is None and float(self.fit["m"][:, hours:].abs().sum()) == 0.0
+        for k in ("xu", "xr", "xo"): self.fit[k] = self.fit[k][:, :72 + hours].clone()
+        for k in ("y", "m", "m_train"):
+            if k in self.fit: self.fit[k] = self.fit[k][:, :hours].clone()
 
     @torch.no_grad()
     def refresh(self):
@@ -465,8 +475,8 @@ def select_steps(F: dict, inner: list[tuple], seed: int, arm: str, log=None) -> 
     return dict(best_step=rule.best_step, best_inner_mse=rule.best, stop_step=rule.step, trace=trace)
 
 
-def refit(F: dict, dev_idx, steps: int, seed: int, arm: str, log=None) -> Engine:
-    e = Engine(F, dev_idx, None, seed, arm)
+def refit(F: dict, dev_idx, steps: int, seed: int, arm: str, log=None, engine: Engine | None = None) -> Engine:
+    e = Engine(F, dev_idx, None, seed, arm) if engine is None else engine
     for t in range(1, steps + 1):
         e.train_step()
         if t % 10 == 0:
@@ -480,13 +490,13 @@ def refit(F: dict, dev_idx, steps: int, seed: int, arm: str, log=None) -> Engine
 
 
 @torch.no_grad()
-def export(e: Engine, F: dict, idx) -> dict:
+def export(e: Engine, F: dict, idx, batch: dict | None = None) -> dict:
     """Open-loop OUTER rollouts from the observed p_71 (kernel open, and closed for GCRK)."""
     if e.microbatch_size is not None and len(idx) > e.microbatch_size:
         pieces = [export(e, F, idx[start:start + e.microbatch_size])
                   for start in range(0, len(idx), e.microbatch_size)]
         return {key: np.concatenate([piece[key] for piece in pieces], axis=0) for key in pieces[0]}
-    b = make_batch(F, idx, e.stats, e.nodes)
+    b = make_batch(F, idx, e.stats, e.nodes) if batch is None else batch
     e.model.eval()
     out = e.model(b, diagnostics=False)
     res = dict(idx=np.asarray(idx), P=out["P"].numpy(), u=out["u"].numpy(), r=out["r"].numpy(),

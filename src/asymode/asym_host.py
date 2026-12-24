@@ -121,6 +121,21 @@ def stock_path_capacity(u, r, y0, kl, kb):
     return torch.stack(out, 1)
 
 
+SIR_GAIN = 10.0          # the infection rate may reach ten times the cap of the damage rate
+
+
+def stock_path_sir(u, r, y0, kl, kb, eps):
+    """Control (notes/THREE_ASYMMETRIES_SCOPE_20261223_ZH.md): SIR-type damage, both flows scale with the customers already out,
+    with a learned seed eps >= 0,
+        p_s = clip(p_{s-1} + 10 u_s (p_{s-1} + eps) (1 - p_{s-1}) - r_s p_{s-1} / ((1 + kl r_s p_{s-1}) (1 + kb)), 0, 1)."""
+    p, out = y0, []
+    inv = 1.0 / (1.0 + kb)
+    for s in range(u.shape[1]):
+        p = (p + SIR_GAIN * u[:, s] * (p + eps) * (1.0 - p) - r[:, s] * p * inv / (1.0 + kl * r[:, s] * p)).clamp(0.0, 1.0)
+        out.append(p)
+    return torch.stack(out, 1)
+
+
 def stock_path_queue(u, r, y0, m0, k0, base, val, dst, src):
     """Shared repair load (QL, notes/QUEUE_LOAD_SCOPE_20261222_ZH.md), plain autograd:
         hit_s = u_s (1 - p_{s-1}),   L_s = k0 D_{s-1} + N_{s-1},
@@ -580,6 +595,7 @@ class AsymODE(nn.Module):
         self.rfrail_progressive = True
         self.field = None
         self.cohort = None
+        self.seed_raw = None              # not None: SIR-type damage (control)
         with torch.no_grad():
             self.damage[-1].bias.fill_(u_bias_init)
             self.smoother.weight.zero_()
@@ -604,6 +620,10 @@ class AsymODE(nn.Module):
         self.damage[0] = new
 
     # ------------------------------------------------- county-level slot (Amendment 5)
+    def attach_sir(self, start: float = 0.01):
+        """Control (notes/THREE_ASYMMETRIES_SCOPE_20261223_ZH.md): SIR-type damage with a learned seed."""
+        self.seed_raw = nn.Parameter(torch.log(torch.expm1(torch.tensor(start))))
+
     def attach_level(self, d_ctx: int, source: str = "ctx"):
         """One linear term on the damage logit, constant over the window and zero at the start.
 
@@ -784,15 +804,16 @@ class AsymODE(nn.Module):
         """b: xu [B,216,d_u], xr [B,216,d_r], xo [B,216,d_occ], geo [B,G], y0 [B]."""
         xu = b["xu"]
         mz = self.mechanism_inputs(b) if self.mech is not None else None
-        h = self.hidden(xu, b.get("ctx"), mz)
         layer = self.damage[2]
+        short = not isinstance(layer, GCRKLayer) and mz is None and self.dose is None and not diagnostics     # the hours before the origin feed only the kernels
+        h = self.hidden(xu[:, ORIGIN:] if short else xu, b.get("ctx"), mz)
         kd = {}
         if isinstance(layer, GCRKLayer):
             ans = layer(h, b["geo"], diagnostics=diagnostics, exit_open=exit_open, space=b.get("space"))
             a2, kd = ans if diagnostics else (ans, {})
         else:
             a2 = layer(h)
-        raw = self.damage[4](torch.relu(a2)).squeeze(-1)[:, ORIGIN:]
+        raw = self.damage[4](torch.relu(a2)).squeeze(-1)[:, 0 if short else ORIGIN:]
         if self.level is not None:
             raw = raw + self.level(b[self.level_source])
         forget = torch.sigmoid(self.smoother(xu[:, ORIGIN:])).squeeze(-1)
@@ -842,8 +863,12 @@ class AsymODE(nn.Module):
             elif self.cohort is not None:
                 mu, nu = self.cohort(b.get("cz"))
                 p = stock_path_coxian(u, r, b["y0"], kl, kb, mu, nu, b["pre_inc"])
+            elif self.seed_raw is not None:
+                p = stock_path_sir(u, r, b["y0"], kl, kb, F.softplus(self.seed_raw))
             else:
                 p = stock_path_capacity(u, r, b["y0"], kl, kb)
+        elif self.seed_raw is not None:
+            p = stock_path_sir(u, r, b["y0"], u.new_zeros(()), torch.zeros_like(b["y0"]), F.softplus(self.seed_raw))
         else:
             p = stock_path(u.contiguous(), r.contiguous(), b["y0"].contiguous())
         out = dict(P=p, u=u, r=r, gate=gate, background=bkg, conditional=cond,

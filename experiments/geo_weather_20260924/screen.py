@@ -466,6 +466,31 @@ def design_weighted(F: dict, dev: np.ndarray, l1: bool = False) -> dict:
     return Ff
 
 
+ASYM_OFF = ("population", "inputs", "all")
+
+
+def asym_off(F: dict, kind: str, burden=None) -> dict:
+    """AsymODE with one asymmetry switched off (notes/THREE_ASYMMETRIES_SCOPE_20261223_ZH.md); call it after shift_origin and
+    attach_burden.
+      population  SIR type: both flows scale with the customers already out, with a learned seed
+      inputs      both networks read the union of the two input lists (arm W+Cin+RKb: the neighbours' outages enter both flows)
+      all         SIR type, the same inputs incl. the neighbours' outages as plain inputs, equal width, no ceiling (arm W+Cin)
+    Appended inputs start with zero weights."""
+    F = dict(F)
+    if kind == "population":
+        F["sir"] = True; return F
+    un, rn = [str(x) for x in F["damage_features"]], [str(x) for x in F["recovery_features"]]
+    statics = set(rn[G.N_WEATHER:G.N_WEATHER + G.N_STATIC])                 # the damage network has them as context
+    a = [j for j, x in enumerate(rn) if x not in un and x not in statics]; c = [j for j, x in enumerate(un) if x not in rn]
+    xu, xr = [F["xu"], F["xr"][..., a]], [F["xr"], F["xu"][..., c]]
+    if kind == "all":
+        rings = np.log1p(100.0 * burden)[:, None, :].repeat(F["xr"].shape[1], 1).astype(np.float32); xu.append(rings); xr.append(rings)
+        F["sir"], F["hidden_r"] = True, 32
+    nu, nr = F["xu"].shape[-1], F["xr"].shape[-1]
+    F["xu"], F["xr"] = np.concatenate(xu, -1), np.concatenate(xr, -1); F["xu_extra"], F["xr_extra"] = F["xu"].shape[-1] - nu, F["xr"].shape[-1] - nr
+    return F
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--label", required=True)
@@ -505,12 +530,14 @@ def main():
     ap.add_argument("--loss", default="mse", choices=["mse", "l1"], help="training loss; l1 = MED, the conditional median trajectory (notes/MEDIAN_TRAJECTORY_SCOPE_20261211_ZH.md)")
     ap.add_argument("--stack-origins", default=None, help="MO: comma-separated extra origins whose out county-events (stock >= 1%%, observed in the first 48 h) are appended as training rows, e.g. 24,72,96 (with --origin-shift)")
     ap.add_argument("--random-origin", default=None, help="RO: comma-separated origin shifts, each county-event trained at one of them drawn at random, e.g. 24,48,72,96 (replaces --origin-shift; evaluate with post_onset.py transfers)")
+    ap.add_argument("--asym-off", default=None, choices=ASYM_OFF, help="control: AsymODE with one asymmetry (or all) switched off (notes/THREE_ASYMMETRIES_SCOPE_20261223_ZH.md)")
+    ap.add_argument("--lean", action="store_true", help="same training with less memory and time: one fold, inputs freed once the batches are built, masked hours dropped")
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     if a.lr_recovery is not None:
         G.LR_RECOVERY = a.lr_recovery
     G.LOSS = a.loss
-    F = load(a.data); F0 = F
+    F = load(a.data); F0 = F if a.stack_origins else None
     ro = [int(x) for x in a.random_origin.split(",")] if a.random_origin else None
     if ro:
         assert not a.origin_shift and not a.burden_dyn and not a.burden_input and not a.hist and not a.phi, "RO: plain host or RK arms only"
@@ -523,6 +550,10 @@ def main():
         Fb = attach_burden(F, a.data, a.origin_shift, a.burden_input)
         extra = np.log1p(100.0 * Fb["burden"])[:, None, :].repeat(F["xr"].shape[1], 1).astype(np.float32)
         F = dict(F); F["xr"] = np.concatenate([F["xr"], extra], -1); F["xr_extra"] = extra.shape[-1]
+    if a.asym_off:
+        assert not ro and not a.stack_origins and not a.burden_input and not a.burden_dyn, "asymmetry controls: single origin"
+        assert a.arm in {"population": ("W+Cin", "W+Cin+RK"), "inputs": ("W+Cin+RKb",), "all": ("W+Cin",)}[a.asym_off]
+        F = asym_off(F, a.asym_off, attach_burden(F, a.data, a.origin_shift, "real")["burden"] if a.asym_off == "all" else None)
     if a.onset or a.onset_input:     # GRAN (notes/GRANULAR_RESTORATION_SCOPE_20261212_ZH.md)
         assert not ro and not a.stack_origins and not a.burden_input and not (a.onset and a.onset_input), "GRAN: single origin, one onset mode"
         assert bool(a.onset) == a.arm.endswith("+GS"), "--onset goes with the granular-stock arm only"
@@ -632,8 +663,15 @@ def main():
             assert a.burden == "real" and a.arm == "W+Cin+RK", "RKD: the time-varying burden goes with the restoration-side kernel only"
             Fk = dict(F); Fk["burden"] = burden_path(F, a.data, a.origin_shift, dev)
         Ff = design_weighted(Fk, dev, l1=a.loss == "l1") if a.design_weights else Fk
-        e = G.refit(Ff, dev, a.steps, a.seed, a.arm, log=log)
-        res = G.export(e, Ff, held)
+        if a.lean:
+            assert len(a.folds) == 1 and not a.burden_dyn, "--lean: one fold per process"
+            e = G.Engine(Ff, dev, None, a.seed, a.arm); e.trim(144 - a.origin_shift); hb = G.make_batch(Ff, held, e.stats, e.nodes)
+            for D in (F, Fk, Ff):
+                for q in ("xu", "xr", "xo"): D.pop(q, None)
+            e = G.refit(None, None, a.steps, a.seed, a.arm, log=log, engine=e); res = G.export(e, None, held, batch=hb)
+        else:
+            e = G.refit(Ff, dev, a.steps, a.seed, a.arm, log=log)
+            res = G.export(e, Ff, held)
         np.savez_compressed(out / "outer.npz", **res)
         torch.save(dict(model_state=e.model.state_dict(), stats=e.stats, arm=a.arm, steps=a.steps), out / "final.pt")
         extra = {}
@@ -695,6 +733,10 @@ def main():
             extra["stack_origins"] = so; extra["stack_rows_train"] = n_app
         extra["lr_recovery"] = G.LR_RECOVERY
         extra["burden_input"] = a.burden_input
+        if a.asym_off:
+            extra["asym_off"] = a.asym_off
+            if e.model.seed_raw is not None:
+                extra["sir_seed"] = float(torch.nn.functional.softplus(e.model.seed_raw.detach()))
         if a.loss != "mse":
             extra["loss"] = a.loss
         if a.arm == "CRK+Cin":
