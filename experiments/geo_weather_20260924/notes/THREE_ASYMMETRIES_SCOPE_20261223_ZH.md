@@ -47,3 +47,12 @@ AsymODE 和一般的双流模型有三处不同。论文要说清楚每一处换
 ## 命令
 
 `screen.py --arm W+Cin+RK --burden real --asym-off population`，`--arm W+Cin+RKb --burden real --asym-off inputs`，`--arm W+Cin --asym-off all`；其余参数 `--origin-shift 48 --lr-recovery 3e-3 --data v1D --design event --design-weights --seed 1 --steps 900 --loss l1 --lean`。`--lean` 只省内存和时间：同样的 12 步训练，损失最多差 2e-8。
+
+
+---
+
+## 主读数（2026-12-24 02:18，五折全部训练完后算一次）
+
+- 三个不对称全关（同样的数据、折、损失、步数、网络大小，种子 1）：90% 恢复时间的误差 8.95 小时；AsymODE（种子 1）7.41 小时。
+- **误差降低 17.2% [8.6, 23.8]，95% 下限大于 0：主读数通过。** 可以写"三个不对称让恢复时间的预测更准"，注明一个训练种子。
+- 两个单项对照（去掉人群、去掉输入）还在训练，训练完按原规则（Holm）读。
