@@ -26,6 +26,7 @@ sys.argv = sys.argv[:1]
 import new_storms as NS  # noqa: E402
 from evidence import CACHE, ORIGINS, RES, pooled_obs, setup, t90_of  # noqa: E402
 from probe import REGIMES, folds  # noqa: E402
+from simple_bases import wmed  # noqa: E402
 
 DIR = NS.NEW / "outside"
 SETS = {"mild": "v1N", "loaded": "v1H"}
@@ -122,6 +123,9 @@ def one_set(key: str, name: str) -> dict:
         Y0, To, sel = [], [], []
         for d in ORIGINS: Fs = screen.shift_origin(z, d); y, m, y0 = Fs["y"].astype(float), Fs["m"].astype(float), Fs["y0"].astype(float); Y0.append(y0); To.append(etr(np.where(m > 0, y, np.inf), y0, .1, 48)); sel.append((y0 >= .01) & (m[:, :48].sum(1) > 0))
         T, ok, W = np.concatenate(To), np.concatenate(sel), np.tile(z["w"].astype(float), 4)
+    old, b0, c1 = load("v1D"); To0, SEL0 = pooled_obs(setup()); near0 = np.nan_to_num(np.concatenate([b0[:, c1 + d - 1, 1] for d in ORIGINS])); U4, W0, cls = np.tile(np.arange(len(old["fips"])), 4), np.tile(old["w"].astype(float), 4), lambda v: np.digitize(v, (.005, .05)); med = []
+    for k, dev, held in folds(): tr = np.isin(U4, dev) & SEL0; med.append(np.array([wmed(To0[tr & (cls(near0) == q)], W0[tr & (cls(near0) == q)]) for q in range(3)])[cls(near)])          # simple_bases.py
+    np.save(DIR / f"median_{name}.npy", np.stack(med))
     G4, ours = np.tile(g, 4), []
     for s in range(3): t = np.concatenate([np.stack([t90_of(p.astype(float), Y0[j]) for p in NS.rollout(z, name, f"AsymODE s{s}", d)]) for j, d in enumerate(ORIGINS)], 1); ours.append((np.abs(t - T).mean(0), (T - t).mean(0)))
     A, E = np.mean([o[0] for o in ours], 0), np.mean([o[1] for o in ours], 0); res = {}
@@ -129,7 +133,7 @@ def one_set(key: str, name: str) -> dict:
     for r in NS.REG:
         js = np.array([j for j in here if keys[j][0] == r], int)
         if len(js): counts[:, js] = rng.multinomial(len(js), np.full(len(js), 1 / len(js)), size=B)
-    for a in ("GRUb", "GNNb", "DHb", "GBM_burden", "AFT_burden"):
+    for a in ("GRUb", "GNNb", "DHb", "GBM_burden", "AFT_burden", "median"):
         if not (DIR / f"{a}_{name}.npy").exists(): print(key, a, "not there"); continue
         t = np.load(DIR / f"{a}_{name}.npy"); e, s = np.abs(t - T).mean(0), (T - t).mean(0); q = ok & np.isfinite(e) & np.isfinite(A); av = lambda v, m: float(np.average(v[m], weights=W[m])); res[a] = {}
         for c, m in {"all": q, "nearby under 0.5%": q & (near < .005), "nearby 0.5-5%": q & (near >= .005) & (near < .05), "nearby over 5%": q & (near >= .05)}.items():
