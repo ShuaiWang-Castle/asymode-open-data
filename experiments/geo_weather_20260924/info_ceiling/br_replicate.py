@@ -1,16 +1,16 @@
-"""The weekend readings of br_rival.py, br_dose.py and br_breed.py on several years at once (notes/OTHER_YEARS_SCOPE_20261224_ZH.md).
+"""The weekend readings of br_parts.py, br_rival.py, br_dose.py and br_breed.py on several years at once (notes/OTHER_YEARS_SCOPE_20261224_ZH.md).
 
     python -I br_replicate.py <out name> <year tag> [<year tag> ...]
 
 Every pool-year is a pool of its own, with its own roster, constants and months. Companies are matched over the years by name (upper case,
 no accents, no legal form), so that the errors clustered by company treat all years of a company as one observation. Nothing else changes:
-the three scripts run as they are on the stacked pool-days."""
+the four scripts run as they are on the stacked pool-days."""
 import json, re, sys, unicodedata
 from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import br_crews as K
-import br_breed, br_dose, br_rival
+import br_breed, br_dose, br_parts, br_rival
 
 ONE = K.days; RES = Path(__file__).resolve().parents[1] / "results/v1/info_ceiling"
 
@@ -28,7 +28,7 @@ def stack(tags):
 
 def main(name, *tags):
     f = stack(tags); K.days = lambda tag: {k: (v.copy() if hasattr(v, "copy") else v) for k, v in f.items()}; print("years", tags, "| pool-years", f["n_pools"], "| companies", len(np.unique(f["utility"])))
-    br_rival.main(tags[0], RES / f"br_rival_{name}.json"); br_dose.main(tags[0], RES / f"br_dose_{name}.json"); br_breed.main(tags[0], RES / f"br_breed_{name}.json")
+    br_parts.main(tags[0], RES / f"br_parts_{name}.json"); br_rival.main(tags[0], RES / f"br_rival_{name}.json"); br_dose.main(tags[0], RES / f"br_dose_{name}.json"); br_breed.main(tags[0], RES / f"br_breed_{name}.json")
 
 
 if __name__ == "__main__": main(*sys.argv[1:])
