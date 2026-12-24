@@ -6,6 +6,7 @@
   python one_equation.py loaded         reading B on the storms of loaded_storms.py, after its registered reading   -> ["loaded"]
   python one_equation.py new            report only: the same comparison on the milder new storms   -> ["new"]
   python one_equation.py price          report only: twice the crews asked directly, and as a storm of half the size   -> ["price"]
+  python one_equation.py smaller        report only: the storm shrunk by 1, 1.25, 1.5, 2 (stored); then `response`: its elasticity beside the records   -> ["response"]
 """
 from __future__ import annotations
 
@@ -151,4 +152,25 @@ def price():
     save("price", R)
 
 
-if __name__ == "__main__": {"edges": edges, "smoke": smoke, "dev": dev, "loaded": loaded, "new": new, "price": price}[sys.argv[1]](*sys.argv[2:])
+def smaller():
+    """report only: restoration times for the storm shrunk by 1, 1.25, 1.5, 2, stored where exchange_us.py keeps those of the other models"""
+    sys.argv = ["exchange_us.py", "predict", "ode"]                              # keeps LightGBM out: it must not follow torch in one process
+    import exchange_us as X
+    ctx = E.setup(); n = ctx["n"]; T = np.full((len(X.MS), 4, n), np.nan); V = T.copy()
+    for j, d in enumerate(E.ORIGINS):
+        o = asked(ctx["F0"], n, d, ms=X.MS)["storm"]
+        for i, m in enumerate(X.MS): ok = ~np.isnan(o[m]).any(1); T[i, j, ok] = E.t90_of(o[m][ok], ctx["org"][j]["y0"][ok] / m); V[i, j, ok] = o[m][ok].sum(1)
+        print("origin", d, "done", flush=True)
+    np.savez_compressed(X.OUTD / "QO_s1.npz", T=T.reshape(len(X.MS), -1).astype(np.float32), V=V.reshape(len(X.MS), -1).astype(np.float32))
+
+
+def response(B=200):
+    """report only: hours for a storm 1% larger, as told by the literal equation and by the fixed load (same seed), beside the records; regression, weights and draws of exchange_us.read"""
+    import exchange_us as X
+    ctx = E.setup(); To, S = E.pooled_obs(ctx); Z, D = X.covariates(ctx); W = ctx["W4"]; H = {k: [np.load(X.OUTD / f"{f}.npz")["T"]] for k, f in (("literal equation s1", "QO_s1"), ("fixed load s1", "RKM_s1"))}; ok = S & np.isfinite(Z).all(1) & np.all([np.isfinite(v[0]).all(0) for v in H.values()], 0); C = X.boot(ctx, B)[:, ok]; H = {k: [v[0][:, ok].astype(float)] for k, v in H.items()}; R = dict(rows=int(ok.sum()))
+    for name, w in (("design weights", W[ok]), ("every case once", np.ones(int(ok.sum())))):
+        v, z, across = X.job((To[ok], Z[ok], D[ok], w, H, C, None)); q = lambda x, y, a: [float(x), *map(float, np.quantile(y, [a, 1 - a]))]; R[name] = dict(records=q(v[0], z[:, 0], .025), **{k: dict(smaller_storm=q(v[i], z[:, i], .025), minus_records_90=q(v[i] - v[0], z[:, i] - z[:, 0], .05), across_storms=across[k]) for i, k in enumerate(H, 1)}); print(name, json.dumps(R[name]), flush=True)
+    save("response", R)
+
+
+if __name__ == "__main__": {"edges": edges, "smoke": smoke, "dev": dev, "loaded": loaded, "new": new, "price": price, "smaller": smaller, "response": response}[sys.argv[1]](*sys.argv[2:])
