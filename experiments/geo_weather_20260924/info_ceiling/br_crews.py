@@ -18,7 +18,8 @@ DATA = Path(__file__).resolve().parents[3] / "data/interim/aneel"
 
 def days(tag):
     Z = np.load(DATA / tag / "day.npz"); I = json.load(open(DATA / tag / "pools.json")); f = {str(k): Z["x"][:, i] for i, k in enumerate(Z["names"])}; p = f["pool"].astype(int); d = f["day"].astype(int); N = d.max() + 1; f["utility"] = np.unique([i["utility"] for i in I], return_inverse=True)[1][p]
-    f["overlap"], f["last"] = np.array([i["overlap"] for i in I])[p], np.array([i["last"] for i in I])[p]; f["S"] = f["new"] + f["left"]; mo = np.minimum(d * 12 // N, 11); f["cell"] = p * 12 + mo; end = np.zeros(f["utility"].max() + 1); np.maximum.at(end, f["utility"], f["last"]); f["ok"] = (end[f["utility"]] >= 354) & (d >= 3) & (d < f["last"] - 5) & (f["new"] >= 3) & (f["crews"] >= 3) & (f["hours"] > 0)
+    f["overlap"], f["last"] = np.array([i["overlap"] for i in I])[p], np.array([i["last"] for i in I])[p]; f["S"] = f["new"] + f["left"]; mo = np.minimum(d * 12 // N, 11); f["cell"] = p * 12 + mo; end = np.zeros(f["utility"].max() + 1); np.maximum.at(end, f["utility"], f["last"]); cut = json.load(open(DATA / tag / "info.json")).get("stops_in_the_middle", False)          # of a cut file only the utilities that reach 20 December
+    f["ok"] = (end[f["utility"]] >= 354 * cut) & (d >= 3) & (d < f["last"] - 5) & (f["new"] >= 3) & (f["crews"] >= 3) & (f["hours"] > 0)
     live = (d >= 3) & (d < f["last"] - 5)
     for k in ("S", "crews", "new"):
         u = np.full(len(p), np.nan)

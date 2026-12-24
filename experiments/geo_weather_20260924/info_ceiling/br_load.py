@@ -54,6 +54,7 @@ def load(tag, workers=3):
     year = int(tag[3:7]); F = sorted((RAW / "parts").glob(tag + ".*.gz")); ends = [tuple(int(x) for x in f.name.split(".")[1].split("-")) for f in F]
     for a, b in zip(ends[:-1], ends[1:]): assert b[0] == a[1] + 1, ("missing piece between", a, b)
     if F:
+        head = [c.strip().strip('"') for c in gzip.open(F[0], "rb").readline().decode("latin-1").lstrip("\ufeff\u00ef\u00bb\u00bf").split(";")]; assert head == NAMES, ("columns differ", head)
         with ProcessPoolExecutor(workers) as ex: Q = list(ex.map(piece, [(f, year) for f in F]))
         broken = b"".join(q[1] + n[0] for q, n in zip(Q[:-1], Q[1:])); stops = len(Q[-1][1]) > 0; R = [q[2] for q in Q] + ([parse(broken, year)] if broken else [])
     else: R = [cut(RAW / (tag + ".csv.gz"), year)[2]]; stops = True

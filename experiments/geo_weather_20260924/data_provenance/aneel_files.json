@@ -27,7 +27,8 @@
    "bytes": 3292465105,
    "file_dated": "2025-12-10",
    "complete": false,
-   "use": "confirmation, read once; the archived copy stops in the middle, utilities are stored one after the other"
+   "use": "confirmation, read once; the archived copy stops in the middle, utilities are stored one after the other",
+   "bytes_available": 1294405482
   },
   {
    "tag": "occ2023p",
