@@ -39,6 +39,11 @@ def flows(P, y0, m, hours=48):
     Q = np.concatenate([y0[:, None], np.nan_to_num(P[:, :hours])], 1); d = np.diff(Q, axis=1); ok = np.concatenate([m[:, :1] > 0, (m[:, 1:hours] > 0) & (m[:, :hours - 1] > 0)], 1); return (np.maximum(d, 0) * ok).sum(1), (np.maximum(-d, 0) * ok).sum(1)
 
 
+def p_value(a, b, sub, w, g, counts):
+    """two-sided bootstrap p-value of an error reduction, over the same draws of storm families as its interval"""
+    gs = lambda v: np.bincount(g[sub], (w * v)[sub], counts.shape[1]); d = 1 - (counts @ gs(a)) / (counts @ gs(b)); return float(min(1, 2 * (1 + min((d <= 0).sum(), (d >= 0).sum())) / (1 + len(d))))
+
+
 def read(*names) -> None:
     import screen
     ctx = E.setup(); n, F0, W4, G4, keys, counts = ctx["n"], ctx["F0"], ctx["W4"], ctx["G4"], ctx["keys"], ctx["counts"]
@@ -57,6 +62,10 @@ def read(*names) -> None:
         res["versus"][k] = {"t90": ratio_ci(np.abs(T["full"] - To), np.abs(T[k] - To), ok, W4, keys, G4, counts), **{q: ratio_ci(np.abs(FL["full"][i] - (U, D)[i]), np.abs(FL[k][i] - (U, D)[i]), av, W4, keys, G4, counts) for i, q in enumerate(("rise", "fall"))}}
         res["versus"][k]["sir_seed"] = [json.loads((RUNS / arms[k][0] / f"fold{f:02d}" / "DONE.json").read_text()).get("sir_seed") for f in range(1, 6)]
         print(f"{k:11s} T90 error {res['mae_hours'][k]:.2f} h against {res['mae_hours']['full']:.2f}: lower by", *["%s %.1f%% [%.1f, %.1f]" % (q, *(100 * x for x in res["versus"][k][q])) for q in ("t90", "rise", "fall")], flush=True)
+    if {"population", "inputs"} <= set(arms):                                                       # the two components, Holm-corrected at 5%
+        p = {k: p_value(np.abs(T["full"] - To), np.abs(T[k] - To), ok, W4, G4, counts) for k in ("population", "inputs")}; o = sorted(p, key=p.get); first = p[o[0]] < .025; good = {o[0]: first, o[1]: first and p[o[1]] < .05}
+        res["holm"] = {k: dict(p=p[k], passed=bool(good[k] and res["versus"][k]["t90"][0] > 0)) for k in p}; print("Holm", res["holm"])
+    if "all" in arms: res["primary_passed"] = bool(res["versus"]["all"]["t90"][1] > 0); print("PRIMARY", "PASSED" if res["primary_passed"] else "NOT passed")
     f = RES / "three_asym.json"; f.write_text(json.dumps(res, indent=1) + "\n")
 
 
