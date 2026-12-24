@@ -7,6 +7,7 @@ the road, minutes of repair, and the utility. Readings:
   P2 border: at a given backlog of its own utility, does the backlog of the neighbouring utility in the same weather matter?
 
   python br_wait.py worlds [reps] [kinds]   the same readings in simulated worlds with a known mechanism (size and power)
+  python br_wait.py real <year tag> [out]   the readings on the records loaded by br_load.py
 """
 from __future__ import annotations
 
@@ -123,19 +124,29 @@ def ols(y, X, cl):
     h = np.bincount(c, X[:, 0] ** 2); return be, np.sqrt(np.diag(V)), float(h.sum() ** 2 / (h ** 2).sum())
 
 
-def readings(d) -> dict:
+def readings(d, which="P1 P2") -> dict:
     b, a = states(d); after, normal, per = windows(b, a); g, k = d["g"], d["t"].astype(int); hr = k % 24
     yw, yr = np.log(C0 + d["wait"]), np.log(C0 + d["repair"]); out = {}
+    if "P1" in which:
+        aftermath(out, g, k, hr, yw, yr, after, normal, per)
+    if "P2" in which:
+        border(out, d, g, k, hr, yw, b)
+    return out
+
+
+def aftermath(out, g, k, hr, yw, yr, after, normal, per):
     s = after[g, k] | normal[g, k]; x = after[g, k][s].astype(float); cl = g[s] * 100000 + np.where(after[g, k][s], per[g, k][s], 50000 + k[s] // 168)
     D = demean(np.c_[yw[s], yr[s], x], g[s], hr[s])
     for nm, j in (("wait", 0), ("repair", 1)):
         be, se, ne = ols(D[:, j], D[:, 2:], cl); out[f"P1_{nm}"] = [float(be[0]), float(se[0])]
     out["P1_n"] = [int(x.sum()), int((1 - x).sum())]; out["P1_eff"] = ne
+
+
+def border(out, d, g, k, hr, yw, b):
     o = g ^ 1; bo, bn = b[g, k], b[o, k]; s = (bo >= LOG2) | (bn >= LOG2)                 # hours in which at least one of the two is overloaded
     cl = d["pair"][s] * 100000 + k[s] // 168
     D = demean(np.c_[yw[s], bo[s], bn[s]], g[s], hr[s]); be, se, ne = ols(D[:, 0], D[:, 1:], cl)
     out["P2_own"], out["P2_other"], out["P2_eff"] = [float(be[0]), float(se[0])], [float(be[1]), float(se[1])], ne
-    return out
 
 
 def verdict(r) -> dict:
@@ -159,5 +170,30 @@ def worlds(reps: str = "6", *kinds) -> None:
     f.write_text(json.dumps(dict(reps=int(reps), worlds=old | res), indent=1) + "\n")
 
 
+# ------------------------------------------------------------------ the records
+PAIRS = (("ELETROPAULO", "COMPANHIA PIRATININGA"), ("ELETROPAULO", "EDP SÃO PAULO"), ("ELETROPAULO", "ELEKTRO"), ("COMPANHIA PAULISTA", "ELEKTRO"), ("COMPANHIA PAULISTA", "ENERGISA SUL-SUDESTE"),
+         ("COMPANHIA ESTADUAL DE DISTRIBUIÇÃO DE ENERGIA", "RGE SUL"), ("LIGHT", "AMPLA"), ("COPEL", "CELESC"), ("COMPANHIA ENERGÉTICA DE PERNAMBUCO", "ENERGISA PARAÍBA"), ("COMPANHIA ENERGÉTICA DE PERNAMBUCO", "EQUATORIAL ALAGOAS"),
+         ("COMPANHIA DE ELETRICIDADE DO ESTADO DA BAHIA", "ENERGISA SERGIPE"), ("EDP ESPÍRITO SANTO", "AMPLA"))          # fixed in the note
+
+
+def real(tag: str, out: str = "") -> dict:
+    """P1 over all utilities with at least 5,000 repairs, P2 over the listed pairs. Missing or negative times are dropped, the top 0.1% capped."""
+    from probe import ROOT
+    base = ROOT / "data/interim/aneel" / tag; I = json.loads((base / "info.json").read_text()); D = {}
+    for i, a in enumerate(I["agents"]):
+        Z = np.load(base / f"{i:03d}.npz"); q = {k: Z[z].astype(float) for k, z in (("t", "start"), ("wait", "prep"), ("travel", "travel"), ("repair", "work"))}; q["t"] /= 60; m = (q["wait"] >= 0) & (q["travel"] >= 0) & (q["repair"] >= 0) & (q["t"] >= 0) & (q["t"] < 8784)
+        if m.sum() >= 5000: D[a] = {k: v[m] if k == "t" else np.minimum(v[m], np.quantile(v[m], .999)) for k, v in q.items()}
+    def stack(L): return {k: np.concatenate([D[a][k] for a in L]) for k in ("t", "wait", "travel", "repair")} | {"g": np.repeat(np.arange(len(L)), [len(D[a]["t"]) for a in L])}
+    names = list(D); d = stack(names); d["pair"] = d["g"]; r = readings(d, "P1"); r["utilities"] = len(names); find = lambda n: [a for a in names if a.upper().startswith(n)]; L, pr = [], []
+    for x, y in PAIRS:
+        u, v = find(x), find(y)
+        if len(u) == 1 == len(v): L += [u[0], v[0]]; pr.append(f"{x} / {y}")
+        else: print("pair not found", x, y, len(u), len(v))
+    d = stack(L); d["pair"] = d["g"] // 2; r |= readings(d, "P2"); r["pairs"] = pr; r["verdict"] = verdict(r); f = lambda v: "%+.3f (%.3f)" % tuple(v)
+    print(tag, len(names), "utilities;", "P1 wait", f(r["P1_wait"]), "repair", f(r["P1_repair"]), r["P1_n"], "| P2 own", f(r["P2_own"]), "other", f(r["P2_other"]), len(pr), "pairs |", r["verdict"])
+    if out: (RES / out).write_text(json.dumps(r, indent=1, ensure_ascii=False) + "\n")
+    return r
+
+
 if __name__ == "__main__":
-    {"worlds": worlds}[sys.argv[1]](*sys.argv[2:])
+    {"worlds": worlds, "real": real}[sys.argv[1]](*sys.argv[2:])
