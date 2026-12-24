@@ -1,0 +1,87 @@
+{
+ "all counties": {
+  "rows": 8457,
+  "storms": 81,
+  "rmse": {
+   "two_populations": 0.011088746087355607,
+   "epidemic": 0.011132931072264377
+  },
+  "lower_by": [
+   0.003968854618964568,
+   -0.011591198798033142,
+   0.015935933511902624
+  ],
+  "mean_error": {
+   "two_populations": 0.00022899136636214402,
+   "epidemic": 9.666939788669173e-05
+  }
+ },
+ "nobody out at the origin": {
+  "rows": 5802,
+  "storms": 81,
+  "rmse": {
+   "two_populations": 0.01117036521830233,
+   "epidemic": 0.011219432718156418
+  },
+  "lower_by": [
+   0.004373438576326882,
+   -0.013985369739875225,
+   0.018267231632552627
+  ],
+  "mean_error": {
+   "two_populations": 0.00028569511656188323,
+   "epidemic": 0.00013800743673622764
+  }
+ },
+ "nobody out at the origin, later at least 1% out": {
+  "rows": 2312,
+  "storms": 77,
+  "rmse": {
+   "two_populations": 0.02200096164000465,
+   "epidemic": 0.022318978498906943
+  },
+  "lower_by": [
+   0.014248719264542964,
+   0.0037787276542259303,
+   0.026256334513327685
+  ],
+  "mean_error": {
+   "two_populations": -0.0011692402553108235,
+   "epidemic": -0.0014899740781842395
+  }
+ },
+ "nobody out at the origin, first 48 hours": {
+  "rows": 5802,
+  "storms": 81,
+  "rmse": {
+   "two_populations": 0.011545055335710071,
+   "epidemic": 0.011556998297268289
+  },
+  "lower_by": [
+   0.0010333964971718235,
+   -0.046956384187050934,
+   0.0268708423691639
+  ],
+  "mean_error": {
+   "two_populations": 0.0005073604382486982,
+   "epidemic": 0.00023476002635225654
+  }
+ },
+ "customers out at the origin": {
+  "rows": 2655,
+  "storms": 81,
+  "rmse": {
+   "two_populations": 0.0108755613891556,
+   "epidemic": 0.010906823645475384
+  },
+  "lower_by": [
+   0.0028663025401307607,
+   -0.00988328777905229,
+   0.013332347450990574
+  ],
+  "mean_error": {
+   "two_populations": 8.28458355406974e-05,
+   "epidemic": -9.873284202275551e-06
+  }
+ }
+}
