@@ -1,0 +1,374 @@
+{
+"note": "public files of the California regulator on planned safety shut-offs; every address answered on 2026-12-23. Workbooks hold one row per circuit and event, reports hold miles patrolled, people and helicopters.",
+"pages": [
+"https://www.cpuc.ca.gov/consumer-support/psps/utility-company-psps-reports-post-event-and-post-season",
+"https://www.cpuc.ca.gov/consumer-support/psps/utility-company-psps-reports-post-event-and-post-season/archived-psps-post-event-reports-2017-2023"
+],
+"files": [
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/01_public_sce_psdr_5-1-20251.xlsx",
+"bytes": 702519
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/copy-of-pacificorp_psdr_4-1-2022---redacted.xlsx",
+"bytes": 177291
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/copy-of-pge_psdr_4-1-2022---data-report_public.xlsx",
+"bytes": 410233
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/copy-of-public_sce_psdr_4-1-2022.xlsx",
+"bytes": 774415
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/copy-of-public_sdge_psdr_4-1-2022.xlsx",
+"bytes": 126787
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/liberty_psdr_03-01-2026.xlsx",
+"bytes": 177356
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/liberty_psdr_5-01-2025.xlsx",
+"bytes": 182192
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/pge_psdr_2024_public.xlsx",
+"bytes": 333980
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/pge_psdr_2025_public.xlsx",
+"bytes": 284827
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/pge_psdr_3-1-2024_public.xlsx",
+"bytes": 123122
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/public_-sce_psdr_4-1-2024.xlsx",
+"bytes": 225993
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/public_sce_psdr_3-2-2026.xlsx",
+"bytes": 1871652
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/sce-2022-psdr.xlsx",
+"bytes": 158123
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/sdge_psdr_3-16-2026_public.xlsx",
+"bytes": 487133
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/sdge_psdr_public_4-1-2024.xlsx",
+"bytes": 92486
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psdrs-post-season-data-reports/sdge_psdr_public_4-1-2025.xlsx",
+"bytes": 445450
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/templates-psps-post--and-pre-event-reports/psdr_template_2021.xlsx",
+"bytes": 158511
+},
+{
+"dir": "workbooks",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/templates-psps-post--and-pre-event-reports/psdr_template_cy-2022.xlsx",
+"bytes": 163679
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019-and-earlier/pge-esrb8-report-for-oct-26-29-2019.pdf",
+"bytes": 6616542
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019-and-earlier/pge-psps-report-event--nov-6-8-2018.pdf",
+"bytes": 351970
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019-and-earlier/pge-psps-report-letter-june-7-9-2019.pdf",
+"bytes": 3639586
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019-and-earlier/pge-psps-report-letter-oct-13-17-2018.pdf",
+"bytes": 648512
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019-and-earlier/pge-public-safety-power-shutoff-nov-2021-2019-report.pdf",
+"bytes": 3368190
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019-and-earlier/pge-public-safety-power-shutoff-oct-2325-2019-report.pdf",
+"bytes": 3558836
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019-and-earlier/pge-public-safety-power-shutoff-oct-56-2019-report.pdf",
+"bytes": 3430310
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019-and-earlier/pge-public-safety-power-shutoff-oct-912-report.pdf",
+"bytes": 6469791
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019-and-earlier/pge-public-safety-power-shutoff-oct-912-reportamended.pdf",
+"bytes": 5850090
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019-and-earlier/public-safety-power-shutoff-sept-25-27-2019.pdf",
+"bytes": 2594620
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019/pge-psps-postevent-report-june-79-2019-amended.pdf",
+"bytes": 4958232
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019/pge-psps-postevent-report-nov-20-2019-amended.pdf",
+"bytes": 3270277
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019/pge-psps-postevent-report-oct-2325-2019-amended.pdf",
+"bytes": 4308721
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019/pge-psps-postevent-report-oct-2629-2019-amended.pdf",
+"bytes": 3276832
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019/pge-psps-postevent-report-oct-56-2019-amended.pdf",
+"bytes": 3308430
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2019/pge-psps-postevent-report-sept-25-2019-amended.pdf",
+"bytes": 1348111
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2021/jan-19-2021-pge-post-event-report.pdf",
+"bytes": 8158454
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2021/pge-october-11-2021-psps-post-event-report.pdf",
+"bytes": 6715033
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2021/pge-october-14-16-2021-psps-post-event-report.pdf",
+"bytes": 3493258
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2021/pspsreportletter081721.pdf",
+"bytes": 6928573
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2021/pspsreportletter092021.pdf",
+"bytes": 6610375
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2022/final-psps_10-22-22_weather_post-event_report_20221107.pdf",
+"bytes": 11113626
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2023/pge-post-event-report-9-20-2023.pdf",
+"bytes": 3070897
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2023/pge-post-event-report-9302023-event.pdf",
+"bytes": 814514
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2023/pge-psps-report-8-30-2023-event.pdf",
+"bytes": 14627928
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2023/r1812005coverpge12152023-psps-postevent-report01020224.pdf",
+"bytes": 153865
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2024/07-05-2024_psps_post-event_report_20240719.pdf",
+"bytes": 4061651
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2024/10-17-2024-psps-post-event-report.pdf",
+"bytes": 7070893
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2024/7-20-2024-psps-post-event-report-08-02-2024.pdf",
+"bytes": 3185929
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2024/pge11052024pspsposteventreport.pdf",
+"bytes": 6401024
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2024/pge_psps_post-event-report_20240930-amended-redlined.pdf",
+"bytes": 4941223
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2024/pge_psps_post-event-report_20241017-amended-redlined.pdf",
+"bytes": 7329719
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2024/pge_psps_post-event_report_20240702-amended-redlined.pdf",
+"bytes": 5553224
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2024/pge_psps_post-event_report_20240702.pdf",
+"bytes": 4822740
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2024/r1812005pge1292024-psps-postevent-report122324.pdf",
+"bytes": 1466410
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2024/r1812005psps-event-93010152024.pdf",
+"bytes": 2860342
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2025/r1812005--pge06192025-psps-post-event-report_072125.pdf",
+"bytes": 6466585
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2025/r1812005pge1132025-psps-postevent-report01020224.pdf",
+"bytes": 4576211
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2025/r1812005pge1202025-psps-postevent-report02042025.pdf",
+"bytes": 4579552
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2025/r1812005pge1222025-psps-postevent-report02072025.pdf",
+"bytes": 4708725
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2026/r1812005amended-tables-pge91226-psps-postevent-report10226.pdf",
+"bytes": 507829
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2026/r1812005pge101026-psps-postevent-report111326s.pdf",
+"bytes": 8659917
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2026/r1812005pge101426-psps-postevent-report111326s.pdf",
+"bytes": 9329630
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2026/r1812005pge102326-psps-postevent-report1162026.pdf",
+"bytes": 3120975
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2026/r1812005pge51726-psps-postevent-reports1.pdf",
+"bytes": 3930823
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2026/r1812005pge61026-psps-postevent-report62526.pdf",
+"bytes": 6288218
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2026/r1812005pge71526-psps-postevent-report073026.pdf",
+"bytes": 9207981
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/divisions/safety-and-enforcement-division/reports/psps-post-event-reports/2026/r1812005pge91226-psps-postevent-report092826.pdf",
+"bytes": 4914541
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/files/uploadedfiles/cpuc_public_website/content/news_room/news_and_updates/pge-sept-27-29-2020-psps-post-event-report.pdf",
+"bytes": 5731994
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/files/uploadedfiles/cpucwebsite/content/news_room/newsupdates/2020/pge-oct-14-17-2020-psps-post-event-report.pdf",
+"bytes": 5999627
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/files/uploadedfiles/cpucwebsite/content/news_room/newsupdates/2020/pge-oct-21-23-2020-psps-post-event-report.pdf",
+"bytes": 10517715
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/files/uploadedfiles/cpucwebsite/content/news_room/newsupdates/2020/pge-oct-25-28-2020-psps-post-event-report.pdf",
+"bytes": 5549165
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/files/uploadedfiles/cpucwebsite/content/news_room/newsupdates/2020/pge-sept-7-10-2020-psps-post-event-report.pdf",
+"bytes": 3558997
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/files/uploadedfiles/cpucwebsite/content/news_room/newsupdates/2020/psps-event-12-02-20-de-energization-report-final.pdf",
+"bytes": 4735122
+},
+{
+"dir": "pge",
+"url": "https://www.cpuc.ca.gov/-/media/cpuc-website/files/uploadedfiles/cpucwebsite/content/news_room/newsupdates/2020/psps-event-12-07-20-de-energization-report.pdf",
+"bytes": 2208294
+}
+]
+}

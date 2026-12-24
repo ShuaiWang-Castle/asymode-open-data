@@ -1,0 +1,625 @@
+{
+"source": "post-event reports of one utility, public on the regulator's site; copied with every duration hidden",
+"circuit_level": [
+{
+"start": "2021-01-18",
+"wave": null,
+"miles_distribution": 420,
+"miles_transmission": 0,
+"people": 160,
+"helicopters": 11,
+"file": "jan-19-2021-pge-post-event-report.pdf"
+},
+{
+"start": "2021-08-17",
+"wave": null,
+"miles_distribution": 3600,
+"miles_transmission": 0,
+"people": 1940,
+"helicopters": 30,
+"file": "pspsreportletter081721.pdf"
+},
+{
+"start": "2021-09-20",
+"wave": null,
+"miles_distribution": 260,
+"miles_transmission": 0,
+"people": 550,
+"helicopters": 9,
+"file": "pspsreportletter092021.pdf"
+},
+{
+"start": "2021-10-11",
+"wave": null,
+"miles_distribution": 2500,
+"miles_transmission": 0,
+"people": 1200,
+"helicopters": 35,
+"file": "pge-october-11-2021-psps-post-event-report.pdf"
+},
+{
+"start": "2021-10-14",
+"wave": null,
+"miles_distribution": 60,
+"miles_transmission": 0,
+"people": 50,
+"helicopters": 1,
+"file": "pge-october-14-16-2021-psps-post-event-report.pdf"
+},
+{
+"start": "2023-08-30",
+"wave": null,
+"miles_distribution": 557,
+"miles_transmission": 34,
+"people": 156,
+"helicopters": 22,
+"file": "pge-psps-report-8-30-2023-event.pdf"
+},
+{
+"start": "2023-09-20",
+"wave": null,
+"miles_distribution": 147,
+"miles_transmission": 0,
+"people": 186,
+"helicopters": 19,
+"file": "pge-post-event-report-9-20-2023.pdf"
+},
+{
+"start": "2024-07-02",
+"wave": 1,
+"miles_distribution": 240,
+"miles_transmission": 0,
+"people": 85,
+"helicopters": 21,
+"file": "pge_psps_post-event_report_20240702-amended-redlined.pdf"
+},
+{
+"start": "2024-07-02",
+"wave": 2,
+"miles_distribution": 269,
+"miles_transmission": 0,
+"people": 85,
+"helicopters": 21,
+"file": "pge_psps_post-event_report_20240702-amended-redlined.pdf"
+},
+{
+"start": "2024-07-20",
+"wave": null,
+"miles_distribution": 52,
+"miles_transmission": 48,
+"people": 33,
+"helicopters": 9,
+"file": "7-20-2024-psps-post-event-report-08-02-2024.pdf"
+},
+{
+"start": "2024-09-30",
+"wave": null,
+"miles_distribution": 819,
+"miles_transmission": 92,
+"people": 39,
+"helicopters": 26,
+"file": "pge_psps_post-event-report_20240930-amended-redlined.pdf"
+},
+{
+"start": "2024-10-17",
+"wave": null,
+"miles_distribution": 2084,
+"miles_transmission": 52,
+"people": 244,
+"helicopters": 37,
+"file": "pge_psps_post-event-report_20241017-amended-redlined.pdf"
+},
+{
+"start": "2024-11-05",
+"wave": null,
+"miles_distribution": 2013,
+"miles_transmission": 37,
+"people": 283,
+"helicopters": 50,
+"file": "pge11052024pspsposteventreport.pdf"
+},
+{
+"start": "2024-12-09",
+"wave": null,
+"miles_distribution": 45,
+"miles_transmission": 0,
+"people": 15,
+"helicopters": 2,
+"file": "r1812005pge1292024-psps-postevent-report122324.pdf"
+},
+{
+"start": "2025-01-13",
+"wave": null,
+"miles_distribution": 39,
+"miles_transmission": 13,
+"people": 12,
+"helicopters": 3,
+"file": "r1812005pge1132025-psps-postevent-report01020224.pdf"
+},
+{
+"start": "2025-01-20",
+"wave": null,
+"miles_distribution": 38,
+"miles_transmission": 13,
+"people": 12,
+"helicopters": 2,
+"file": "r1812005pge1202025-psps-postevent-report02042025.pdf"
+},
+{
+"start": "2025-01-22",
+"wave": null,
+"miles_distribution": 38,
+"miles_transmission": 13,
+"people": 12,
+"helicopters": 2,
+"file": "r1812005pge1222025-psps-postevent-report02072025.pdf"
+},
+{
+"start": "2025-06-19",
+"wave": 1,
+"miles_distribution": 1830,
+"miles_transmission": 381,
+"people": 171,
+"helicopters": 26,
+"file": "r1812005--pge06192025-psps-post-event-report_072125.pdf"
+},
+{
+"start": "2025-06-19",
+"wave": 2,
+"miles_distribution": 1626,
+"miles_transmission": 20,
+"people": 171,
+"helicopters": 26,
+"file": "r1812005--pge06192025-psps-post-event-report_072125.pdf"
+},
+{
+"start": "2026-05-17",
+"wave": null,
+"miles_distribution": 1051,
+"miles_transmission": 0,
+"people": 206,
+"helicopters": 9,
+"file": "r1812005pge51726-psps-postevent-reports1.pdf"
+},
+{
+"start": "2026-06-10",
+"wave": null,
+"miles_distribution": 783,
+"miles_transmission": 0,
+"people": 82,
+"helicopters": 6,
+"file": "r1812005pge61026-psps-postevent-report62526.pdf"
+},
+{
+"start": "2026-07-15",
+"wave": null,
+"miles_distribution": 588,
+"miles_transmission": 31,
+"people": 84,
+"helicopters": 11,
+"file": "r1812005pge71526-psps-postevent-report073026.pdf"
+},
+{
+"start": "2026-09-12",
+"wave": 1,
+"miles_distribution": 821,
+"miles_transmission": 430,
+"people": 90,
+"helicopters": 17,
+"file": "r1812005pge91226-psps-postevent-report092826.pdf"
+},
+{
+"start": "2026-09-12",
+"wave": 2,
+"miles_distribution": 442,
+"miles_transmission": 0,
+"people": 90,
+"helicopters": 17,
+"file": "r1812005pge91226-psps-postevent-report092826.pdf"
+},
+{
+"start": "2026-10-10",
+"wave": 1,
+"miles_distribution": 392,
+"miles_transmission": 0,
+"people": 144,
+"helicopters": 17,
+"file": "r1812005pge101026-psps-postevent-report111326s.pdf"
+},
+{
+"start": "2026-10-10",
+"wave": 2,
+"miles_distribution": 1245,
+"miles_transmission": 0,
+"people": 144,
+"helicopters": 17,
+"file": "r1812005pge101026-psps-postevent-report111326s.pdf"
+},
+{
+"start": "2026-10-14",
+"wave": null,
+"miles_distribution": 4871,
+"miles_transmission": 508,
+"people": 220,
+"helicopters": 45,
+"file": "r1812005pge101426-psps-postevent-report111326s.pdf"
+},
+{
+"start": "2026-10-23",
+"wave": null,
+"miles_distribution": 115,
+"miles_transmission": 0,
+"people": 63,
+"helicopters": 3,
+"file": "r1812005pge102326-psps-postevent-report1162026.pdf"
+}
+],
+"area_level": [
+{
+"start": "2018-10-14",
+"wave": null,
+"miles_distribution": 3400,
+"miles_transmission": 0,
+"people": 300,
+"helicopters": 13,
+"file": "pge-psps-report-letter-oct-13-17-2018.pdf",
+"all_clear": [
+[
+"2018-10-15 08:00",
+1
+]
+]
+},
+{
+"start": "2019-06-08",
+"wave": null,
+"miles_distribution": 1038,
+"miles_transmission": 0,
+"people": 157,
+"helicopters": 17,
+"file": "pge-psps-postevent-report-june-79-2019-amended.pdf",
+"all_clear": [
+[
+"2019-06-08 14:00",
+134
+],
+[
+"2019-06-09 08:00",
+904
+]
+]
+},
+{
+"start": "2019-09-23",
+"wave": null,
+"miles_distribution": 1350,
+"miles_transmission": 0,
+"people": 189,
+"helicopters": 16,
+"file": "pge-psps-postevent-report-sept-25-2019-amended.pdf",
+"all_clear": [
+[
+"2019-09-24 05:57",
+1
+]
+]
+},
+{
+"start": "2019-09-25",
+"wave": null,
+"miles_distribution": 2400,
+"miles_transmission": 0,
+"people": 291,
+"helicopters": 24,
+"file": "pge-psps-postevent-report-sept-25-2019-amended.pdf",
+"all_clear": [
+[
+"2019-09-25 10:57",
+1
+],
+[
+"2019-09-25 13:06",
+1
+],
+[
+"2019-09-25 13:17",
+1
+]
+]
+},
+{
+"start": "2019-10-05",
+"wave": null,
+"miles_distribution": 882,
+"miles_transmission": 77,
+"people": 200,
+"helicopters": 12,
+"file": "pge-psps-postevent-report-oct-56-2019-amended.pdf",
+"all_clear": [
+[
+"2019-10-06 08:42",
+1
+]
+]
+},
+{
+"start": "2019-10-09",
+"wave": null,
+"miles_distribution": 25000,
+"miles_transmission": 0,
+"people": 6000,
+"helicopters": 44,
+"file": "pge-public-safety-power-shutoff-oct-912-reportamended.pdf",
+"all_clear": [
+[
+"2019-10-10 11:30",
+55189
+],
+[
+"2019-10-10 14:00",
+458170
+],
+[
+"2019-10-11 08:00",
+24790
+],
+[
+"2019-10-11 15:00",
+4255
+]
+]
+},
+{
+"start": "2019-10-23",
+"wave": null,
+"miles_distribution": 7200,
+"miles_transmission": 640,
+"people": 6000,
+"helicopters": 42,
+"file": "pge-psps-postevent-report-oct-2325-2019-amended.pdf",
+"all_clear": [
+[
+"2019-10-24 09:48",
+1
+],
+[
+"2019-10-24 12:00",
+1
+],
+[
+"2019-10-25 12:00",
+1
+]
+]
+},
+{
+"start": "2019-10-26",
+"wave": null,
+"miles_distribution": null,
+"miles_transmission": null,
+"people": 7200,
+"helicopters": 46,
+"file": "pge-psps-postevent-report-oct-2629-2019-amended.pdf",
+"all_clear": null
+},
+{
+"start": "2019-11-20",
+"wave": null,
+"miles_distribution": null,
+"miles_transmission": null,
+"people": 5600,
+"helicopters": 45,
+"file": "pge-psps-postevent-report-nov-20-2019-amended.pdf",
+"all_clear": null
+},
+{
+"start": "2020-09-07",
+"wave": null,
+"miles_distribution": null,
+"miles_transmission": null,
+"people": 1900,
+"helicopters": 28,
+"file": "pge-sept-7-10-2020-psps-post-event-report.pdf",
+"all_clear": null
+},
+{
+"start": "2020-09-27",
+"wave": null,
+"miles_distribution": 3500,
+"miles_transmission": 170,
+"people": 1300,
+"helicopters": 50,
+"file": "pge-sept-27-29-2020-psps-post-event-report.pdf",
+"all_clear": [
+[
+"2020-09-28 07:03",
+5
+],
+[
+"2020-09-28 09:17",
+3
+],
+[
+"2020-09-28 10:36",
+4
+],
+[
+"2020-09-28 11:42",
+3
+]
+]
+},
+{
+"start": "2020-10-14",
+"wave": null,
+"miles_distribution": 3000,
+"miles_transmission": 150,
+"people": 1000,
+"helicopters": 40,
+"file": "pge-oct-14-17-2020-psps-post-event-report.pdf",
+"all_clear": [
+[
+"2020-10-15 07:51",
+1
+],
+[
+"2020-10-15 10:47",
+1
+],
+[
+"2020-10-15 11:58",
+1
+],
+[
+"2020-10-15 13:49",
+1
+],
+[
+"2020-10-16 05:15",
+5
+],
+[
+"2020-10-16 07:17",
+2
+],
+[
+"2020-10-16 08:00",
+3
+],
+[
+"2020-10-16 09:49",
+6
+],
+[
+"2020-10-16 10:58",
+1
+],
+[
+"2020-10-16 11:14",
+1
+],
+[
+"2020-10-16 12:33",
+4
+]
+]
+},
+{
+"start": "2020-10-21",
+"wave": null,
+"miles_distribution": 1800,
+"miles_transmission": 170,
+"people": 1100,
+"helicopters": 14,
+"file": "pge-oct-21-23-2020-psps-post-event-report.pdf",
+"all_clear": [
+[
+"2020-10-22 10:46",
+3
+],
+[
+"2020-10-22 12:18",
+4
+],
+[
+"2020-10-22 12:25",
+2
+],
+[
+"2020-10-22 14:14",
+3
+],
+[
+"2020-10-23 06:40",
+1
+],
+[
+"2020-10-23 09:38",
+3
+]
+]
+},
+{
+"start": "2020-10-25",
+"wave": null,
+"miles_distribution": 15000,
+"miles_transmission": 1200,
+"people": 3200,
+"helicopters": 65,
+"file": "pge-oct-25-28-2020-psps-post-event-report.pdf",
+"all_clear": [
+[
+"2020-10-26 08:18",
+4
+],
+[
+"2020-10-26 09:36",
+5
+],
+[
+"2020-10-26 10:37",
+9
+],
+[
+"2020-10-26 11:57",
+3
+],
+[
+"2020-10-26 12:40",
+12
+],
+[
+"2020-10-26 14:38",
+2
+],
+[
+"2020-10-26 15:52",
+9
+],
+[
+"2020-10-26 16:51",
+1
+],
+[
+"2020-10-27 07:20",
+3
+],
+[
+"2020-10-27 09:50",
+3
+],
+[
+"2020-10-27 10:34",
+1
+],
+[
+"2020-10-27 11:43",
+4
+],
+[
+"2020-10-27 12:26",
+3
+],
+[
+"2020-10-27 13:37",
+3
+]
+]
+},
+{
+"start": "2020-12-02",
+"wave": null,
+"miles_distribution": 40,
+"miles_transmission": 0,
+"people": 38,
+"helicopters": 3,
+"file": "psps-event-12-02-20-de-energization-report-final.pdf",
+"all_clear": [
+[
+"2020-12-03 11:44",
+1
+]
+]
+}
+]
+}

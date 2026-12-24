@@ -34,7 +34,12 @@ def fetch(docket):
     for f in L["files"]:
         q = to / f["file"]
         if q.exists() and q.stat().st_size == f["bytes"]: continue
-        b = urllib.request.urlopen(L["url"].format(**f), timeout=60, context=ctx).read(); assert b[:5] == b"%PDF-" and len(b) == f["bytes"], f["file"]; q.write_bytes(b); time.sleep(1)
+        for wait in (5, 20, None):                                                          # three tries per file, then stop: the server is down or does not want us
+            try: b = urllib.request.urlopen(L["url"].format(**f), timeout=45, context=ctx).read(); break
+            except OSError:
+                if wait is None: raise
+                time.sleep(wait)
+        assert b[:5] == b"%PDF-" and len(b) == f["bytes"], f["file"]; q.write_bytes(b); time.sleep(1)
     print(docket, sum((to / f["file"]).exists() for f in L["files"]), "of", len(L["files"]), "files present")
 
 
