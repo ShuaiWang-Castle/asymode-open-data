@@ -18,14 +18,14 @@ def main():
     for kind, f, add in (("as drawn", "fresh_worlds", 0), ("harder work", "fresh_worlds_harder", 1000)):
         P = json.loads((RES / f"{f}.json").read_text())["per_world"]; S = [s for s in P if all((L.OUT / f"{q}_{int(s) + add}.npz").exists() for q in ("line_rivals", "line_direct", "skill_nets"))]; print(kind, "worlds complete:", len(S))
         if len(S) < len(P): continue
-        ours = np.array([err(P[s]["asymode"], P[s]["true"]) for s in S]); E = {k: [] for k in NAMES}
+        ours = np.array([err(P[s]["asymode"], P[s]["true"]) for s in S]); E = {k: [] for k in NAMES}; G = {k: [] for k in NAMES}      # absolute and signed errors, per world
         for s in S:
             D = {**np.load(L.OUT / f"line_rivals_{int(s) + add}.npz"), **np.load(L.OUT / f"line_direct_{int(s) + add}.npz")}; N = np.load(L.OUT / f"skill_nets_{int(s) + add}.npz")
             for k, q in NAMES.items():
                 if q in N.files: t = N[q].sum((1, 2)); v = 100 * (1 - np.array(L.MS) * t[1:] / t[0])
                 else: h = D[f"{q}|future"][0]; v = 100 * (1 - h[1:4] / h[0])
-                E[k].append(err(v, P[s]["true"]))
-        out[kind] = dict(worlds=len(S), asymode=ci(ours), forecasters={k: dict(error=ci(np.array(v)), asymode_minus=ci(ours - np.array(v)), per_world=[round(float(x), 2) for x in v]) for k, v in E.items()})
+                E[k].append(err(v, P[s]["true"])); G[k].append(float((np.array(v)[:3] - np.array(P[s]["true"])[:3]).mean()))
+        out[kind] = dict(worlds=len(S), asymode=ci(ours), forecasters={k: dict(error=ci(np.array(v)), asymode_minus=ci(ours - np.array(v)), signed=ci(np.array(G[k])), per_world=[round(float(x), 2) for x in v]) for k, v in E.items()})
         for k, v in out[kind]["forecasters"].items(): print("  %-10s %5.1f [%.1f, %.1f]   AsymODE minus it %+5.1f [%+.1f, %+.1f]" % (k, *v["error"], *v["asymode_minus"]))
     (RES / "fresh_outside.json").write_text(json.dumps(out, indent=1) + "\n")
 
