@@ -20,9 +20,10 @@ import sys
 import numpy as np
 import pandas as pd
 
+import tf2_ukpn as U
 from de_records import OUT
 from probe import RES
-from tf2_ukpn import AGE_BINS, ci, ppml
+from tf2_ukpn import AGE_BINS, Absorb, ci, ppml
 
 LAST, LEAST, SIB = 120, 100, 1.0
 YEARS = dict(dev=range(2013, 2017), confirm=range(2017, 2025))
@@ -80,12 +81,31 @@ def slope(R, keep=None, weather=True, classes=False, storm=False):
     return dict(slope=ci(f, 0), repairs=f["events"], weeks=f["G"], largest_load=float(r["load"].max()), share_above_4=float((r["load"] > 4).mean()))
 
 
+class Blocks:
+    """The same demeaning as Absorb, one connected block of cells and hours at a time: here a cell is an operator and a month, so every calendar month is a problem of its own. With eight
+    years the one dense table of all cells and hours would need 4 GB; the estimates are the same (checked on the development years)."""
+
+    def __init__(self, w, a, h, nA, nH):
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        k = connected_components(coo_matrix((np.ones(len(a), np.float32), (a, nA + h)), (nA + nH, nA + nH)), directed=False)[1][a]; o = np.argsort(k, kind="stable"); self.P = []
+        for q in np.split(o, np.flatnonzero(np.diff(k[o])) + 1): ua, ia = np.unique(a[q], return_inverse=True); uh, ih = np.unique(h[q], return_inverse=True); self.P.append((q, Absorb(w[q], ia, ih, len(ua), len(uh))))
+
+    def __call__(self, V):
+        out = np.empty_like(V)
+        for q, f in self.P: out[q] = f(V[q])
+        return out
+
+
 def damage(Z, which):
     y, x, cell, hour, week, base, bh = [], [], [], [], [], 0, 0
     for z in Z:
         O = opened(z, np.ones(len(z["s"]), bool), 3); N = np.zeros((z["K"], z["T"]), np.float32); m = z[which]; np.add.at(N, (z["a"][m], np.minimum(np.floor(z["s"][m]).astype(int), z["T"] - 1)), 1); A, H = np.nonzero(z["near"][3] == 0)
         y.append(N[A, H]); x.append(np.log1p(O[A, H])); cell.append(base + A * 12 + z["month"][H]); hour.append(bh + H); week.append(z["week"][H]); base += 12 * z["K"]; bh += z["T"]
-    y, x, cell, hour, week = (np.concatenate(v) for v in (y, x, cell, hour, week)); f = ppml(y.astype(float), x[:, None], cell, hour, week); return dict(slope90=ci(f, 0, .9), slope95=ci(f, 0), new_faults=f["events"], hours_with_3_or_more_open=int((np.expm1(x) >= 2.5).sum()), largest_load=float(np.expm1(x).max()))
+    y, x, cell, hour, week = (np.concatenate(v) for v in (y, x, cell, hour, week)); U.Absorb = Blocks
+    try: f = ppml(y.astype(float), x[:, None], cell, hour, week)
+    finally: U.Absorb = Absorb
+    return dict(slope90=ci(f, 0, .9), slope95=ci(f, 0), new_faults=f["events"], hours_with_3_or_more_open=int((np.expm1(x) >= 2.5).sum()), largest_load=float(np.expm1(x).max()))
 
 
 def days(Z):
