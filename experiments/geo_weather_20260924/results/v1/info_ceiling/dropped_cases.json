@@ -1,0 +1,13 @@
+{
+ "cases": 2298,
+ "kept": 1860,
+ "dropped": 438,
+ "storms_picked": 90,
+ "storms_kept": 86,
+ "by_first_check": {
+  "state covered below 80%": 263,
+  "cut on purpose, or changed county borders": 145,
+  "hours before the window not observed": 25,
+  "no record in the 30 days before": 5
+ }
+}

@@ -1,0 +1,54 @@
+{
+ "counties": 3371,
+ "storms": 79,
+ "at 1% from the first hour": 94,
+ "nobody out, hours before": {
+  "1": {
+   "counties": 3367,
+   "share": 0.24086724086724087,
+   "weighted": 0.3539623624245092
+  },
+  "2": {
+   "counties": 3342,
+   "share": 0.417115499700778,
+   "weighted": 0.5480107100980396
+  },
+  "3": {
+   "counties": 3323,
+   "share": 0.4742702377369847,
+   "weighted": 0.5852846997316765
+  },
+  "4": {
+   "counties": 3300,
+   "share": 0.5115151515151515,
+   "weighted": 0.6255486043899183
+  },
+  "6": {
+   "counties": 3260,
+   "share": 0.5567484662576687,
+   "weighted": 0.6430220086713531
+  },
+  "9": {
+   "counties": 3170,
+   "share": 0.6097791798107256,
+   "weighted": 0.6457063909991761
+  },
+  "12": {
+   "counties": 3059,
+   "share": 0.652827721477607,
+   "weighted": 0.6801909274747177
+  },
+  "18": {
+   "counties": 2708,
+   "share": 0.6587887740029542,
+   "weighted": 0.7024674379630544
+  },
+  "24": {
+   "counties": 2379,
+   "share": 0.6607818411097099,
+   "weighted": 0.6953245827107036
+  }
+ },
+ "nobody at some hour of the day before": 0.8908335805398991,
+ "nobody at some hour of the day before, weighted": 0.8958411764479957
+}
