@@ -70,7 +70,7 @@ def rows():
         if s == "dev":
             for k, dev, held in folds(): fold[held] = k
         T, W = T[j], W[j]; e = {k: float(np.average(np.abs(p - T).mean(0), weights=W)) for k, p in P.items()}; d = max(abs(v - ref[s]["models"][k]["all"]["error"]) for k, v in e.items()); assert d < 1e-9 and len(j) == ref[s]["rows"], (s, d, len(j))
-        np.savez_compressed(file(s), T=T, W=W, fold=np.tile(fold, 4)[j], G=np.tile(g, 4)[j], C=C.astype(np.int16), **{f"P_{k}": p for k, p in P.items()}); print(s, len(j), "cases; the published error of all", len(P), "models comes back", flush=True)
+        np.savez_compressed(file(s), index=j, T=T, W=W, fold=np.tile(fold, 4)[j], G=np.tile(g, 4)[j], C=C.astype(np.int16), **{f"P_{k}": p for k, p in P.items()}); print(s, len(j), "cases; the published error of all", len(P), "models comes back", flush=True)
 
 
 CLIP = lambda t: np.clip(t, 1, 49)  # noqa: E731
