@@ -35,7 +35,7 @@ def one(years):
 
 if __name__ == "__main__":
     O = {nm: one(y) for nm, y in (("development years", DEV), ("the year read on 23 December", LOCK), ("four years", (*DEV, *LOCK)))}; s = lambda v: "%+.3f [%+.3f, %+.3f]" % tuple(v)  # noqa: E731
-    old, blind = json.loads((RES / "dm_calm.json").read_text()), json.loads((RES / "tf3_blind.json").read_text()); assert np.allclose(O["development years"]["registered"]["slope"], old["all overloaded hours"]["slope"]) and np.allclose(O["the year read on 23 December"]["registered"]["slope"], blind["Q1"]["coef"])
+    edge = json.loads((RES / "uk_edge.json").read_text()); assert all(np.allclose(O[k]["registered"]["slope"], edge[k]["corrected"]["Q1"]["coef"]) for k in O)     # as registered, with the corrected hour of the ends (uk_edge.py)
     (RES / "uk_weather.json").write_text(json.dumps(O, indent=1) + "\n")
     for nm, R in O.items():
         print(nm)

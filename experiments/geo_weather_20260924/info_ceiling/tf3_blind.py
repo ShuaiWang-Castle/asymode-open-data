@@ -46,10 +46,12 @@ def periods(L):
     on = np.flatnonzero(L.any(0)); ep = np.full(L.shape[1], -1); ep[on] = np.concatenate([[0], np.cumsum(np.diff(on) > GAP)]) if len(on) else []; return ep
 
 
-def rows(B, q):
-    """One row per fault and full hour it is open (from the first full hour, at most LAST h): fault, hour, age class, finished in this hour."""
-    s, e, T = B["s"][q], B["e"][q], B["T"]; a = np.floor(s).astype(int) + 1; b = np.minimum(np.minimum(np.floor(e).astype(int), a + LAST - 1), T - 1); n = np.maximum(b - a + 1, 0); i = np.repeat(np.arange(len(q)), n); k = np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n); t = a[i] + k
-    return q[i], t, k, (t == np.floor(e).astype(int)[i]).astype(float)
+def rows(B, q, registered=False):
+    """One row per fault and full hour it is open (from the first full hour, at most LAST h): fault, hour, age class, finished in this hour. An end exactly on the hour
+    belongs to the hour before it. The version that was registered and read on 23 December put it into the hour that follows, in which the fault is no longer among
+    the open ones, so the load at these ends was one too low (registered=True; found and corrected on 25 December, both versions in uk_edge.py)."""
+    s, e, T = B["s"][q], B["e"][q], B["T"]; last = np.floor(e).astype(int) if registered else np.ceil(e).astype(int) - 1; a = np.floor(s).astype(int) + 1; b = np.minimum(np.minimum(last, a + LAST - 1), T - 1); n = np.maximum(b - a + 1, 0); i = np.repeat(np.arange(len(q)), n); k = np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n); t = a[i] + k
+    return q[i], t, k, (t == last[i]).astype(float)
 
 
 def analyse(years, tag):
