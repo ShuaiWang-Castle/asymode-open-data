@@ -1,0 +1,18 @@
+{
+ "development storms": {
+  "largest": 0.5133870262652636,
+  "county_hours": 1623744,
+  "over_1": 0,
+  "over_0.5": 20832,
+  "largest u": 0.013775767758488655,
+  "largest r": 0.5
+ },
+ "storms under a high load": {
+  "largest": 0.5103204846382141,
+  "county_hours": 8495040,
+  "over_1": 0,
+  "over_0.5": 40129,
+  "largest u": 0.011042028665542603,
+  "largest r": 0.5
+ }
+}
