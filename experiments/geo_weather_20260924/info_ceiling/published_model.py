@@ -25,8 +25,8 @@ LABEL, SHIFT, STEPS, SEED = "v1r48_zhum_s1", 48, 900, 1
 
 def space(z):
     """At most eight nearest sampled counties of the same weather system within 150 km, weight exp(-km / 50); the rule of panel_v1/space_v1.py."""
-    from ml_family import centroids
-    ll = np.radians(centroids(z["fips"])); sysv = z["system"].astype(str); n = len(sysv); nbr, wd = np.full((n, 8), -1, np.int32), np.zeros((n, 8), np.float32)
+    import pandas as pd
+    g = pd.read_csv(ROOT / "data/raw/census/2020_Gaz_counties_national.txt", sep="\t", dtype={"GEOID": str}, encoding="latin-1").rename(columns=str.strip); at = {q.zfill(5): (a, b) for q, a, b in zip(g.GEOID, g.INTPTLAT, g.INTPTLONG)}; ll = np.radians(np.array([at[str(f)] for f in z["fips"]])); sysv = z["system"].astype(str); n = len(sysv); nbr, wd = np.full((n, 8), -1, np.int32), np.zeros((n, 8), np.float32)
     for s in np.unique(sysv):
         ii = np.where(sysv == s)[0]; la, lo = ll[ii, 0], ll[ii, 1]; h = np.sin((la[:, None] - la[None]) / 2) ** 2 + np.cos(la[:, None]) * np.cos(la[None]) * np.sin((lo[:, None] - lo[None]) / 2) ** 2; D = 2 * 6371.0 * np.arcsin(np.sqrt(np.clip(h, 0, 1))); np.fill_diagonal(D, np.inf)
         for a, i in enumerate(ii): o = [b for b in np.argsort(D[a]) if D[a, b] <= 150.0][:8]; nbr[i, :len(o)] = ii[o]; wd[i, :len(o)] = np.exp(-D[a, o] / 50.0)
