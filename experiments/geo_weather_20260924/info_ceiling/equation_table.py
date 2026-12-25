@@ -36,9 +36,9 @@ def engine(Fe, k, label, arm):
 
 def forecasts(s):
     """dev: held-out rows [origin x row]; new sets: each fold's model on all rows [fold, origin x row]"""
+    import new_storms as N  # first: it puts src/ on the path
     import torch
     from asymode import gcrk_train as G
-    import new_storms as N
     torch.set_num_threads(2); name = SETS[s]; z = np.load(N.OUT / f"features_{name}.npz"); F0 = {k: z[k] for k in z.files}; n = len(F0["y0"])
     for m, (label, arm, off) in OWN.items():
         if f_(s, m).exists() or not all((RUNS / label / f"fold{k:02d}" / "final.pt").exists() for k in range(1, 6)): print(s, m, "there or not trained"); continue
@@ -78,7 +78,9 @@ def one(s):
             for q in np.unique(bc[te]): a = tr & (bc == q); med[te & (bc == q)] = wmed(T[a], W[a]) if a.sum() >= 10 else whole
         P["median"] = med[None]; from_ = lambda a, b, m: [float(x) for x in E.ci(a, b, m, ctx)]  # noqa: E731
     else:
-        for k, q in SHARED.items(): P[k] = np.concatenate([np.stack([E.t90_of(p.astype(float), Y0[j]) for p in N.rollout(z, name, q, d)]) for j, d in enumerate(E.ORIGINS)], 1)
+        for k, q in SHARED.items():
+            if not f_(s, k).exists(): np.save(f_(s, k), np.concatenate([np.stack([E.t90_of(p.astype(float), Y0[j]) for p in N.rollout(z, name, q, d)]) for j, d in enumerate(E.ORIGINS)], 1))
+            P[k] = np.load(f_(s, k))
         for a in OUT:
             if (NO.DIR / f"{a}_{name}.npy").exists(): P[a] = np.load(NO.DIR / f"{a}_{name}.npy")
         G4, rng, counts = np.tile(g, 4), np.random.default_rng(BOOT_SEED), np.zeros((B, len(keys))); here = sorted(set(G4[ok]))
