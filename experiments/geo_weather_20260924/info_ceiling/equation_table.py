@@ -2,6 +2,8 @@
 
   python equation_table.py forecasts <set>    90% restoration times of the literal equation and of its own controls on a set (dev, mild, loaded), cached
   python equation_table.py read               errors, and by how much the literal equation's error is lower -> results/v1/info_ceiling/equation_table.json
+  python equation_table.py seeds              the same with the errors of the equation and of "none" averaged over their training seeds (seeds.py); with seed 1 alone
+                                              the first table must come back -> results/v1/info_ceiling/equation_table_seeds.json; intervals over storms only
 
 Sets, rows, weights and draws are those of the registered readings (three_asym.py, new_storms.py, loaded_storms.py). Controls of the literal equation:
 "no populations" and "no inputs" keep its hourly load; "none" and "no rates" have no ceiling and serve both versions. One training seed each."""
@@ -50,7 +52,7 @@ def forecasts(s):
         np.save(f_(s, m), np.concatenate(out, 1)); print(s, m, "done", flush=True)
 
 
-def one(s):
+def one(s, seeds=None):
     import loaded_storms as LS
     import new_outside as NO
     import new_storms as N
@@ -89,7 +91,11 @@ def one(s):
             js = np.array([j for j in here if keys[j][0] == r], int)
             if len(js): counts[:, js] = rng.multinomial(len(js), np.full(len(js), 1 / len(js)), size=B)
         from_ = lambda a, b, m: [float(x) for x in ratio_ci(a, b, m, W, keys, g=G4, counts=counts)]  # noqa: E731
-    err = {k: np.abs(p - T).mean(0) for k, p in P.items()}; ok = ok & np.all([np.isfinite(v) for v in err.values()], 0); two = (err["no rates s1"] + err["no rates s2"]) / 2; cells = {"all": ok, "nearby under 0.5%": ok & (near < .005), "nearby 0.5-5%": ok & (near >= .005) & (near < .05), "nearby over 5%": ok & (near >= .05)}; res = dict(rows=int(ok.sum()), models={})
+    err = {k: np.abs(p - T).mean(0) for k, p in P.items()}
+    if seeds:
+        from seeds import f_ as seed_file
+        for k, m in (("AsymODE", "equation"), ("none", "none")): err[k] = np.mean([np.abs(np.load(seed_file(s, m, q)) - T).mean(0) for q in seeds], 0); del P[k]  # noqa: E702
+    ok = ok & np.all([np.isfinite(v) for v in err.values()], 0); two = (err["no rates s1"] + err["no rates s2"]) / 2; cells = {"all": ok, "nearby under 0.5%": ok & (near < .005), "nearby 0.5-5%": ok & (near >= .005) & (near < .05), "nearby over 5%": ok & (near >= .05)}; res = dict(rows=int(ok.sum()), models={})
     for k, v in {**err, "no rates, two seeds": two}.items(): res["models"][k] = {c: dict(error=float(np.average(v[m], weights=W[m])), early=float(np.average((T - P[k]).mean(0)[m], weights=W[m])) if k in P else None, **({} if k == "AsymODE" else dict(lower_by=from_(err["AsymODE"], v, m)))) for c, m in cells.items() if m.sum() > 9}
     return res
 
@@ -100,4 +106,14 @@ def read():
     for k in dict.fromkeys(k for s in D.values() for k in s["models"]): print("%-20s" % k, " | ".join("%5.2f %s" % (v["error"], "%.1f [%.1f, %.1f]" % tuple(100 * x for x in v["lower_by"]) if "lower_by" in v else "") if (v := D[s]["models"].get(k, {}).get("all")) else "--" for s in D))
 
 
-if __name__ == "__main__": {"forecasts": forecasts, "read": read}[sys.argv[1]](*sys.argv[2:])
+def seeds():
+    import seeds as SD
+    old = json.loads((RES / "equation_table.json").read_text()); S = [q for q in SD.SEEDS if all(SD.f_(s, m, q).exists() for s in SETS for m in ("equation", "none"))]; near = lambda a, b: abs(a - b) < 1e-9  # noqa: E731
+    for s in SETS:
+        r = one(s, (1,)); assert r["rows"] == old[s]["rows"] and all(near(r["models"][k][c]["error"], v["error"]) and ("lower_by" not in v or np.allclose(r["models"][k][c]["lower_by"], v["lower_by"], atol=1e-9)) for k, m in old[s]["models"].items() for c, v in m.items()), s; print(s, "with seed 1 alone the first table comes back", flush=True)
+    if len(S) < 2: print("seeds", S, "nothing else to read"); return
+    D = {"seeds": S, **{s: one(s, S) for s in SETS}}; (RES / "equation_table_seeds.json").write_text(json.dumps(D, indent=1) + "\n")
+    for k in dict.fromkeys(k for s in SETS for k in D[s]["models"]): print("%-20s" % k, " | ".join("%5.2f %s" % (v["error"], "%.1f [%.1f, %.1f]" % tuple(100 * x for x in v["lower_by"]) if "lower_by" in v else "") if (v := D[s]["models"].get(k, {}).get("all")) else "--" for s in SETS))
+
+
+if __name__ == "__main__": {"forecasts": forecasts, "read": read, "seeds": seeds}[sys.argv[1]](*sys.argv[2:])
