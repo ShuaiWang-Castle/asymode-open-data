@@ -22,5 +22,35 @@
   "fault_hours_at_4_or_more": 126559,
   "at_100_or_more": 0.6884615080713343,
   "periods": 1
+ },
+ "by_year": {
+  "2021-22": {
+   "storm_hit_faults": 5024,
+   "hours": 8761,
+   "overloaded_hours": 4125,
+   "periods": 34,
+   "median_days": 3.375
+  },
+  "2022-23": {
+   "storm_hit_faults": 3297,
+   "hours": 8760,
+   "overloaded_hours": 4300,
+   "periods": 38,
+   "median_days": 4.479166666666666
+  },
+  "2023-24": {
+   "storm_hit_faults": 4190,
+   "hours": 8785,
+   "overloaded_hours": 4887,
+   "periods": 27,
+   "median_days": 8.208333333333334
+  },
+  "2024-25": {
+   "storm_hit_faults": 2499,
+   "hours": 8757,
+   "overloaded_hours": 2803,
+   "periods": 79,
+   "median_days": 1.4166666666666667
+  }
  }
 }
