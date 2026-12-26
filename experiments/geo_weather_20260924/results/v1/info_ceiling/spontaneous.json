@@ -1,0 +1,62 @@
+{
+ "dev": {
+  "AsymODE": {
+   "scored cases": {
+    "new_damage_over_start": 0.05376800927208615,
+    "rows": 1621
+   },
+   "all county-events": {
+    "new_damage_over_start": 1.4282148846500948,
+    "rows": 33828
+   }
+  },
+  "no populations": {
+   "scored cases": {
+    "new_damage_over_start": 0.09118664194295147,
+    "rows": 1621,
+    "spontaneous_share_of_damage": 0.19932439466385868,
+    "hours_mostly_spontaneous": 0.8016676255526337
+   },
+   "all county-events": {
+    "new_damage_over_start": 0.6497797882078439,
+    "rows": 33828,
+    "spontaneous_share_of_damage": 0.8906728060638447,
+    "hours_mostly_spontaneous": 0.9979598493896735
+   },
+   "rate": [
+    0.009186794050037861,
+    0.009202518500387669
+   ]
+  }
+ },
+ "loaded": {
+  "AsymODE": {
+   "scored cases": {
+    "new_damage_over_start": 0.02004514683388445,
+    "rows": 9300
+   },
+   "all county-events": {
+    "new_damage_over_start": 0.26730674784416963,
+    "rows": 176980
+   }
+  },
+  "no populations": {
+   "scored cases": {
+    "new_damage_over_start": 0.034380086548664625,
+    "rows": 9300,
+    "spontaneous_share_of_damage": 0.2624030281236153,
+    "hours_mostly_spontaneous": 0.7361021505376344
+   },
+   "all county-events": {
+    "new_damage_over_start": 0.13416189832397404,
+    "rows": 176980,
+    "spontaneous_share_of_damage": 0.8223655029019724,
+    "hours_mostly_spontaneous": 0.9838063152145252
+   },
+   "rate": [
+    0.009186794050037861,
+    0.009202518500387669
+   ]
+  }
+ }
+}
