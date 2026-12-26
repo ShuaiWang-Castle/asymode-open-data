@@ -1,0 +1,26 @@
+{
+ "hours": 26305,
+ "overloaded_hours": 13331,
+ "hours_from_first_to_last_of_the_periods": 22632,
+ "periods": 97,
+ "longest": {
+  "days": 60.041666666666664,
+  "first": "2021-06-15",
+  "last": "2021-08-14"
+ },
+ "days_quantiles": [
+  0.125,
+  5.416666666666667,
+  26.183333333333334
+ ],
+ "normal": {
+  "fault_hours": 15534,
+  "in_overloaded_hours": 0.2907815115231106,
+  "inside_a_period": 0.8636539204325995
+ },
+ "deep": {
+  "fault_hours_at_4_or_more": 126559,
+  "at_100_or_more": 0.6884615080713343,
+  "periods": 1
+ }
+}

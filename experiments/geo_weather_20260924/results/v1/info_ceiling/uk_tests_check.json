@@ -1,0 +1,154 @@
+{
+ "faults": 57805,
+ "storm_hit_faults": 12511,
+ "periods": 97,
+ "longest_period_hours": 1441,
+ "overloaded_hours": 13372,
+ "repair": {
+  "slope": [
+   -0.20637976632512697,
+   -0.24226277439865598,
+   -0.17049675825159796
+  ],
+  "repairs": 5125,
+  "periods": 97,
+  "years": [
+   [
+    -0.23361697343237023,
+    -0.3066288854474399,
+    -0.16060506141730058
+   ],
+   [
+    -0.2428722481112891,
+    -0.3038584847498579,
+    -0.18188601147272032
+   ],
+   [
+    -0.14045734035924737,
+    -0.19968952063878143,
+    -0.08122516007971331
+   ]
+  ]
+ },
+ "finished, its own classes": {
+  "speed": [
+   0.4343339952785436,
+   0.3133681195568149,
+   0.737015167589531
+  ],
+  "without_the_largest_period": [
+   0.694526132101848,
+   0.6416439294886098,
+   0.7512454645533524
+  ],
+  "repairs": 4813,
+  "expected": 11081.333840592803,
+  "periods": 53
+ },
+ "finished, our classes": {
+  "speed": 0.5345656267850835,
+  "without_the_largest_period": 0.7594664753515155,
+  "repairs": 5843.0,
+  "expected": 10930.369831558806,
+  "periods": 64
+ },
+ "speed by backlog, our classes": {
+  "weather": {
+   "1.5-3": {
+    "speed": 0.9713885573004521,
+    "without_the_largest_period": 0.9701312931703354,
+    "repairs": 563.0,
+    "expected": 579.5826971285427,
+    "periods": 77
+   },
+   "3-6": {
+    "speed": 0.9199547593494696,
+    "without_the_largest_period": 0.9343810074867853,
+    "repairs": 1062.0,
+    "expected": 1154.4045934943315,
+    "periods": 70
+   },
+   "6-12": {
+    "speed": 0.9010205845295447,
+    "without_the_largest_period": 0.8953067007494826,
+    "repairs": 829.0,
+    "expected": 920.0677700752539,
+    "periods": 39
+   },
+   "12-30": {
+    "speed": 0.8162668465352971,
+    "without_the_largest_period": 0.8470543711887062,
+    "repairs": 599.0,
+    "expected": 733.8286524100522,
+    "periods": 24
+   },
+   "30-100": {
+    "speed": 0.6425721719140032,
+    "without_the_largest_period": 0.7611183479987802,
+    "repairs": 536.0,
+    "expected": 834.1475454865076,
+    "periods": 6
+   },
+   "> 100": {
+    "speed": 0.22758838812676477,
+    "without_the_largest_period": null,
+    "repairs": 1164.0,
+    "expected": 5114.496436222669,
+    "periods": 1
+   }
+  },
+  "not weather": {
+   "1.5-3": {
+    "speed": 0.9950785491498652,
+    "without_the_largest_period": 0.9929285998181115,
+    "repairs": 1656.0,
+    "expected": 1664.1902304243079,
+    "periods": 97
+   },
+   "3-6": {
+    "speed": 0.9685263642021493,
+    "without_the_largest_period": 0.9718793543383194,
+    "repairs": 2126.0,
+    "expected": 2195.0873807667094,
+    "periods": 79
+   },
+   "6-12": {
+    "speed": 0.7880631631439058,
+    "without_the_largest_period": 0.786736699020186,
+    "repairs": 681.0,
+    "expected": 864.1439314118082,
+    "periods": 39
+   },
+   "12-30": {
+    "speed": 0.6806806285098487,
+    "without_the_largest_period": 0.6860224612621183,
+    "repairs": 212.0,
+    "expected": 311.4529650478111,
+    "periods": 24
+   },
+   "30-100": {
+    "speed": 0.3970882631951357,
+    "without_the_largest_period": 0.41004674873733,
+    "repairs": 16.0,
+    "expected": 40.293308775377575,
+    "periods": 6
+   },
+   "> 100": {
+    "speed": 0.0,
+    "without_the_largest_period": null,
+    "repairs": 0.0,
+    "expected": 4.734170188576554,
+    "periods": 1
+   }
+  }
+ },
+ "new faults, calm hours, 90%": {
+  "slope": [
+   -0.055309814678884156,
+   -0.10578009258439641,
+   -0.004839536773371893
+  ],
+  "new_faults": 33227,
+  "weeks": 157
+ }
+}
