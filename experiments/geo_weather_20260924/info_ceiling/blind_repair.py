@@ -7,7 +7,8 @@ Question: without the weather in the repair network, does the response to storm 
 The 20 weather columns of the repair inputs are set to zero (same initial weights, seed, folds, loss, steps as v1r48_open_s1); clock, county background and the
 county's own outage history stay. Damage is unchanged.
 
-usage: python blind_repair.py train <fold> | predict [number of the start time, 0-3] | merge | read [draws]"""
+usage: python blind_repair.py train <fold> | predict [number of the start time, 0-3] | merge | read [draws]
+       python blind_repair.py new <mild|loaded> | read_new      the same five models on the storms drawn later (description; rows, weights and draws of equation_table.py)"""
 from __future__ import annotations
 
 import json
@@ -15,7 +16,7 @@ import sys
 
 import numpy as np
 
-if sys.argv[1:2] != ["read"]:                 # reading needs LightGBM, which must not meet torch in one process
+if sys.argv[1:2] not in (["read"], ["read_new"]):                 # reading needs LightGBM, which must not meet torch in one process
     import new_storms  # noqa: F401  (puts the project's folders on the path)
     import screen
 
@@ -80,4 +81,25 @@ def read(B=400):
     R["response"] = dict(rows=int(ok.sum()), draws=int(B), records=q(v[0], z[:, 0], .025), **{k: dict(shorter=q(v[i], z[:, i], .025), minus_records=q(v[i] - v[0], z[:, i] - z[:, 0], .025)) for i, k in enumerate(K, 1)}, **{f"blind minus equation 2: {w}": q(v[K.index(f"blind: {w}") + 1] - v[K.index(f"equation 2: {w}") + 1], z[:, K.index(f"blind: {w}") + 1] - z[:, K.index(f"equation 2: {w}") + 1], .025) for w in ("load", "storm")})
     print(json.dumps(R["response"], indent=1)); (RES / "blind_repair.json").write_text(json.dumps(R, indent=1) + "\n")
 
-if __name__ == "__main__": {"train": train, "predict": predict, "merge": merge, "read": read}[sys.argv[1]](*sys.argv[2:])
+
+def new(s):
+    import equation_table as Q
+    import new_storms as N
+    import torch
+    from asymode import gcrk_train as G
+    torch.set_num_threads(1); name = Q.SETS[s]; z = np.load(N.OUT / f"features_{name}.npz"); F0 = {k: z[k] for k in z.files}; n = len(F0["y0"]); out = []
+    for d in Q.E.ORIGINS:
+        Fe = blind(Q.inputs(F0, name, d, None)); y0 = Fe["y0"].astype(float); out.append(np.stack([Q.E.t90_of(G.export(Q.engine(Fe, k, LABEL, "W+Cin+QO"), Fe, np.arange(n))["P"][:, :48].astype(float), y0) for k in range(1, 6)])); print(s, "origin", d, flush=True)
+    np.save(Q.f_(s, "blind repair"), np.concatenate(out, 1))
+
+
+def read_new():
+    import equation_table as Q
+    from probe import RES
+    Q.OWN["blind repair"] = (LABEL, "W+Cin+QO", None); f = RES / "blind_repair.json"; R = json.loads(f.read_text())
+    for s in ("mild", "loaded"):
+        d = Q.one(s); m = d["models"]; R[s] = dict(rows=d["rows"], t90={k: m[q]["all"]["error"] for k, q in (("blind", "blind repair"), ("QO", "AsymODE"), ("none", "none"))}, equation_2_lower_than_blind=m["blind repair"]["all"]["lower_by"], equation_2_lower_than_none=m["none"]["all"]["lower_by"], cells={c: v for c, v in m["blind repair"].items() if c != "all"}); print(s, json.dumps(R[s]))
+    f.write_text(json.dumps(R, indent=1) + "\n")
+
+
+if __name__ == "__main__": {"new": new, "read_new": read_new, "train": train, "predict": predict, "merge": merge, "read": read}[sys.argv[1]](*sys.argv[2:])
