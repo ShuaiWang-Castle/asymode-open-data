@@ -19,8 +19,8 @@ Beside the hourly sums, the recorded faults are repaired one by one at the same 
 
 Corrected on 2026-12-26 (found by a check of the paper): dm_switch.setup had merged equipment codes that differ by a leading zero (01 and 1, 03 and 3, 09 and 9), so the
 usual backlog of this area was 2 in the storm and 1 in the fit, and k was applied to half the load. With one unit twice the crews save 51% (AsymODE) and 88% (twin), and the
-twin needs 7.2 times the recorded new faults; before the correction these were 43%, 81% and 4.2. The constant k did not change: its fit had always used the codes as they
-stand. The fit counts the other open faults, the storm all of them; counting alike in both changes no answer by more than 0.04 points."""
+twin needs 7.2 times the recorded new faults; before the correction these were 43%, 81% and 4.2. The constant k did not change: the faults of its fit had always been
+chosen by the codes as they stand (its control for equipment strips the zeros; with the codes kept apart k is 0.0278 instead of 0.0279, uk_codes.py). The fit counts the other open faults, the storm all of them; counting alike in both changes no answer by more than 0.04 points."""
 import json
 
 import numpy as np

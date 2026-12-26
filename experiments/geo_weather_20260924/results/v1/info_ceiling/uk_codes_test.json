@@ -1,0 +1,56 @@
+{
+ "as registered, zeros stripped": {
+  "slope": [
+   -0.24956460094669103,
+   -0.33387363226201644,
+   -0.16525556963136562
+  ],
+  "permuted over all sites": {
+   "coefficient": -0.306,
+   "coefficient_null_mean": 0.103,
+   "p_coefficient": 0.1791044776119403,
+   "statistic": -2.37,
+   "statistic_null_mean": 0.18,
+   "p_statistic": 0.014925373134328358,
+   "ring_spread_real": 0.245,
+   "ring_spread_null": 0.022
+  },
+  "permuted within licence areas": {
+   "coefficient": -0.306,
+   "coefficient_null_mean": -0.454,
+   "p_coefficient": 0.9751243781094527,
+   "statistic": -2.37,
+   "statistic_null_mean": -1.58,
+   "p_statistic": 0.004975124378109453,
+   "ring_spread_real": 0.245,
+   "ring_spread_null": 0.101
+  }
+ },
+ "codes as they stand": {
+  "slope": [
+   -0.2489594942522116,
+   -0.3331865163107458,
+   -0.1647324721936774
+  ],
+  "permuted over all sites": {
+   "coefficient": -0.305,
+   "coefficient_null_mean": 0.106,
+   "p_coefficient": 0.1791044776119403,
+   "statistic": -2.36,
+   "statistic_null_mean": 0.18,
+   "p_statistic": 0.014925373134328358,
+   "ring_spread_real": 0.245,
+   "ring_spread_null": 0.022
+  },
+  "permuted within licence areas": {
+   "coefficient": -0.305,
+   "coefficient_null_mean": -0.457,
+   "p_coefficient": 0.9751243781094527,
+   "statistic": -2.36,
+   "statistic_null_mean": -1.59,
+   "p_statistic": 0.004975124378109453,
+   "ring_spread_real": 0.245,
+   "ring_spread_null": 0.101
+  }
+ }
+}

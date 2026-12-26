@@ -1,0 +1,50 @@
+{
+ "all faults, other weeks": {
+  "codes as they stand": {
+   "k": 0.027833724752661014,
+   "interval": [
+    0.019596583802481665,
+    0.03607086570284036
+   ]
+  },
+  "as stored, zeros stripped": {
+   "k": 0.027907364389571886,
+   "interval": [
+    0.019624486790718508,
+    0.03619024198842526
+   ]
+  }
+ },
+ "faults the weather did not cause, other weeks": {
+  "codes as they stand": {
+   "k": 0.05272932200667406,
+   "interval": [
+    0.029246447134251976,
+    0.07621219687909614
+   ]
+  },
+  "as stored, zeros stripped": {
+   "k": 0.05287863847745174,
+   "interval": [
+    0.02938501935891877,
+    0.07637225759598472
+   ]
+  }
+ },
+ "all faults, with the storm": {
+  "codes as they stand": {
+   "k": 0.02092168955056991,
+   "interval": [
+    0.01430776762057169,
+    0.02753561148056813
+   ]
+  },
+  "as stored, zeros stripped": {
+   "k": 0.02092667520220566,
+   "interval": [
+    0.014324994793560055,
+    0.027528355610851266
+   ]
+  }
+ }
+}
