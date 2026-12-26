@@ -49,12 +49,12 @@ def storm(N, pool, F, rng):
     return dict(lam=lam, x=x, county=i, start=s, n=F["n"][b], rho=F["rho"][b], w1=F["w1"][b], w2=F["w2"][b], draw=rng.random(len(s)), key=rng.random(len(s)))
 
 
-def repair(S, N, pool, crews, order="switch first", harden=None, m=1.0, share=None, since=ORIGIN, local=LOCAL, aid=AID):
+def repair(S, N, pool, crews, order="switch first", harden=None, m=1.0, share=None, since=ORIGIN, local=LOCAL, aid=AID, able=None):
     """Hourly customers out [I, HOURS + 1], customers hit and back per hour, customer-hours, customers out longer than 24 and 48 h.
     crews: per pool; the part `local` of them works only in its own county (in proportion to customers), the rest anywhere in the pool. Outside help:
     AID_LAG hours after damage occurs the crews have grown by the factor 1 + aid x customers hit in the pool (in %), at most AID_MAX.
     harden: share of the faults removed per county; m: crew multiplier from hour `since`; share: pool -> group of pools whose mobile crews work
-    together from then on."""
+    together from then on; able [HOURS, pools]: share of the crews that the weather lets work in an hour (robust_worlds.py; None: all of them)."""
     I, T = len(N), HOURS * Q; keep = np.ones(len(S["start"]), bool) if harden is None else S["draw"] >= harden[S["county"]]; f = np.flatnonzero(keep); st = S["start"][f] * Q; k = 0; NP = np.bincount(pool, N)
     out = np.zeros(I); Y, A, R = np.zeros((I, HOURS + 1)), np.zeros((I, HOURS)), np.zeros((I, HOURS)); wait = [[] for _ in range(I)]; run = []; own = np.zeros(I, int); mob = np.zeros(POOLS, int); n = S["n"].astype(float).copy(); cnt, rho, w1, w2, key, s0 = S["county"], S["rho"], S["w1"], S["w2"], S["key"], S["start"]; hours = o24 = o48 = 0.0; g = np.arange(POOLS); jobs = np.zeros(HOURS + 1); wt = []; hitp = np.zeros((HOURS + 1, POOLS)); cum = np.zeros(POOLS)
 
@@ -73,7 +73,7 @@ def repair(S, N, pool, crews, order="switch first", harden=None, m=1.0, share=No
             j = f[k]; i = cnt[j]; n[j] *= max(1 - out[i] / N[i], 0); out[i] += n[j]; cum[pool[i]] += n[j]; A[i, min(int(s0[j]), HOURS - 1)] += n[j]; stage = 0 if w1[j] > 0 else 1; heapq.heappush(wait[i], (*prio(j, stage), j, stage)); k += 1
         if t % Q == 0:
             Y[:, hr] = out; jobs[hr] = sum(map(len, wait)) + len(run); hitp[hr] = cum
-        lit = 8 <= hr % 24 < 20; grow = np.minimum(1 + aid * 100 * hitp[max(hr - AID_LAG, 0)] / NP, AID_MAX) * (1.0 if lit else NIGHT) * (m if t >= since * Q else 1.0); C = crews * grow; loc = np.round(local * C[pool] * N / NP[pool]).astype(int); tot = np.bincount(g, np.round(C), POOLS).astype(int) - np.bincount(g[pool], loc, POOLS).astype(int)
+        lit = 8 <= hr % 24 < 20; grow = np.minimum(1 + aid * 100 * hitp[max(hr - AID_LAG, 0)] / NP, AID_MAX) * (1.0 if lit else NIGHT) * (m if t >= since * Q else 1.0) * (1.0 if able is None else able[min(hr, HOURS - 1)]); C = crews * grow; loc = np.round(local * C[pool] * N / NP[pool]).astype(int); tot = np.bincount(g, np.round(C), POOLS).astype(int) - np.bincount(g[pool], loc, POOLS).astype(int)
         for i in range(I):
             while wait[i] and own[i] < loc[i]:
                 *_, j, stage = heapq.heappop(wait[i]); heapq.heappush(run, (t + max((w1[j] if stage == 0 else w2[j]) * Q, 1), j, stage, i)); own[i] += 1
