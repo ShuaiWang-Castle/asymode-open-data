@@ -19,7 +19,7 @@ from probe import RES, folds
 OWN = {"AsymODE": ("v1r48_open_s1", "W+Cin+QO", None), "no populations": ("v1r48_opensir_s1", "W+Cin+QO", "population"), "no inputs": ("v1r48_openinp_s1", "W+Cin+QOb", "inputs")}
 SHARED = {"none": "none s1", "no rates s1": "no rates s1", "no rates s2": "no rates s2"}
 SETS = {"dev": "v1D", "mild": "v1N", "loaded": "v1H"}
-OUT = ("GRUb", "GNNb", "DHb", "GBM_burden", "AFT_burden", "median")
+OUT = ("GRUb", "GNNb", "DHb", "GBM_burden", "AFT_burden", "median", "ZHb")          # ZHb: the published self-exciting model (published_model.py)
 f_ = lambda s, k: E.CACHE / f"eq_{s}_{k.replace(' ', '_')}.npy"  # noqa: E731
 
 
@@ -73,6 +73,7 @@ def one(s):
                 for d in E.ORIGINS: p[d][c["held"]] = c[f"T{d}"][c["held"]]
             P[a] = np.concatenate([p[d] for d in E.ORIGINS])[None]
         P |= {"DHb": np.load(E.CACHE / "ml_DHb_cv.npy")[None], "GBM_burden": np.load(E.CACHE / "base_GBM_burden.npy")[None], "AFT_burden": np.load(E.CACHE / "base_AFT_burden.npy")[None]}; bc, med = np.digitize(near, E.BCUTS), np.full(len(T), np.nan)
+        if (E.CACHE / "ml_ZHb_cv.npy").exists(): P["ZHb"] = np.load(E.CACHE / "ml_ZHb_cv.npy")[None]
         for k, dev, held in folds():
             tr, te = np.isin(U4, dev) & ok, np.isin(U4, held) & ok; whole = wmed(T[tr], W[tr])
             for q in np.unique(bc[te]): a = tr & (bc == q); med[te & (bc == q)] = wmed(T[a], W[a]) if a.sum() >= 10 else whole
