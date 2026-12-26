@@ -11,7 +11,11 @@ beside it: k from the faults that the weather did not cause, and k with the stor
 
 Hour by hour, with O open faults, N new faults and D repairs on record and h = D / (v(O) O):
   AsymODE   O' = O + N - v(O / m) h O          its twin  O' = O + N + (1 - v(O)) h O - m h O
-With m = 1 both give the record. Twice the crews work in every hour in which the area has at least twice its usual backlog on record."""
+With m = 1 both give the record. Twice the crews work in every hour in which the area has at least twice its usual backlog on record.
+
+Why the twin answers more: the version "every repair faster" keeps the queue on the side of repair but lets m multiply the whole repair, m v(O) h O. What it saves
+beyond AsymODE comes from where the crews enter; what the twin saves beyond it, from faster repairs that leave fewer open faults to cause new ones.
+Beside the hourly sums, the recorded faults are repaired one by one at the same speed (dm_replay_weather.replay)."""
 import json
 
 import numpy as np
@@ -19,7 +23,7 @@ import pandas as pd
 from scipy.optimize import minimize_scalar
 
 from dm_crews import setup as jobs, trim
-from dm_replay_weather import weather
+from dm_replay_weather import replay, weather
 from dm_switch import setup
 from probe import RES
 from tf2_ukpn import LOAD, ci, ppml
@@ -48,15 +52,16 @@ def main():
 
         def run(who, mm):
             P = np.zeros(T + 1); P[u] = O[u]; new = np.zeros(T)
-            for t in range(u, z): l = P[t] / ref; back = v(l / mm[t]) * h[t] * P[t] if who == "asymode" else mm[t] * h[t] * P[t]; new[t] = N[t] + (0 if who == "asymode" else (1 - v(l)) * h[t] * P[t]); P[t + 1] = max(P[t] + new[t] - back, 0.0)
+            for t in range(u, z): l = P[t] / ref; back = (v(l / mm[t]) if who == "asymode" else mm[t] * v(l) if who == "faster" else mm[t]) * h[t] * P[t]; new[t] = N[t] + ((1 - v(l)) * h[t] * P[t] if who == "twin" else 0); P[t + 1] = max(P[t] + new[t] - back, 0.0)
             return P[u + 1:z + 1], new[u:z]
-        for who in ("asymode", "twin"): p1, n1 = run(who, one); p2, _ = run(who, m); assert np.abs(p1 - O[u + 1:z + 1]).max() < 1e-6 * O.max(), who; out[who] = dict(once=np.round(p1, 3).tolist(), twice=np.round(p2, 3).tolist(), saved=float(1 - p2.sum() / p1.sum()), new=np.round(n1, 3).tolist())
-        assert (np.array(out["twin"]["twice"]) <= np.array(out["asymode"]["twice"]) + 1e-9).all(); ends = {}
+        for who in ("asymode", "faster", "twin"): p1, n1 = run(who, one); p2, _ = run(who, m); assert np.abs(p1 - O[u + 1:z + 1]).max() < 1e-6 * O.max(), who; out[who] = dict(once=np.round(p1, 3).tolist(), twice=np.round(p2, 3).tolist(), saved=float(1 - p2.sum() / p1.sum()), new=np.round(n1, 3).tolist())
+        assert (np.array(out["twin"]["twice"]) <= np.array(out["asymode"]["twice"]) + 1e-9).all(); ends = {}; chance = float((m * h)[u:z].max())
+        W = np.r_[0, np.cumsum(v(L))]; g = np.arange(T + 1); work = np.interp(e, g, W) - np.interp(s, g, W); I = np.ones(len(q)); r1, r2 = (replay(s, work, I, T, ref, v, x, np.ones(T))[1][u:z].sum() for x in (one, m)); single = float(1 - r2 / r1)
         for b in K["interval"]:                                                                                                                  # the saving at both ends of the interval of k
             v = lambda l, k=max(b, 1e-4): 1 / (1 + k * l); h = np.where(O[:-1] > 0, D / np.maximum(v(O[:-1] / ref) * O[:-1], 1e-9), 0); p1, _ = run("asymode", one); p2, _ = run("asymode", m); ends[f"{b:.4f}"] = float(1 - p2.sum() / p1.sum())  # noqa: E731
-        R[name] = dict(constant=K, saved={w: out[w]["saved"] for w in out}, saved_at_the_ends_of_the_interval=ends, needed_over_recorded=float(np.sum(out["twin"]["new"]) / N[u:z].sum())); print("%-46s k %.4f [%.4f, %.4f] (%d repairs, backlog to %.0f) | AsymODE %.1f%% (ends %s)  twin %.1f%% | needed/recorded %.2f" % (name, k, *K["interval"], K["repairs"], K["largest_backlog"], 100 * out["asymode"]["saved"], " ".join(f"{100 * x:.1f}" for x in ends.values()), 100 * out["twin"]["saved"], R[name]["needed_over_recorded"]), flush=True)
+        R[name] = dict(constant=K, saved={w: out[w]["saved"] for w in out}, saved_at_the_ends_of_the_interval=ends, saved_fault_by_fault=single, highest_chance_of_repair_of_the_twin=chance, needed_over_recorded=float(np.sum(out["twin"]["new"]) / N[u:z].sum())); print("%-46s k %.4f [%.4f, %.4f] (%d repairs, backlog to %.0f) | AsymODE %.1f%% (ends %s), one by one %.1f%%, every repair faster %.1f%%, twin %.1f%% (chance to %.2f) | needed/recorded %.2f" % (name, k, *K["interval"], K["repairs"], K["largest_backlog"], 100 * out["asymode"]["saved"], " ".join(f"{100 * x:.1f}" for x in ends.values()), 100 * single, 100 * out["faster"]["saved"], 100 * out["twin"]["saved"], chance, R[name]["needed_over_recorded"]), flush=True)
         if name.startswith("all faults, other"): F = out
-    A = R["all faults, other weeks"]; J = dict(area=a, start="2022-02-16", hours=z - u, usual_open=float(ref), largest_backlog_of_the_storm=float((O[u:z] / ref).max()), models=F, needed_over_recorded=A["needed_over_recorded"], versions=R); (RES / "ukpn_story.json").write_text(json.dumps(J) + "\n")
+    A = R["all faults, other weeks"]; J = dict(area=a, start="2022-02-16", hours=z - u, usual_open=float(ref), largest_backlog_of_the_storm=float((O[u:z] / ref).max()), models=F, needed_over_recorded=A["needed_over_recorded"], saved_fault_by_fault=A["saved_fault_by_fault"], highest_chance_of_repair=A["highest_chance_of_repair_of_the_twin"], versions=R); (RES / "ukpn_story.json").write_text(json.dumps(J) + "\n")
 
 
 if __name__ == "__main__": main()
