@@ -51,16 +51,17 @@ def text(path):
     return [clean(p.extract_text() or "") for p in r.pages]
 
 
-NUM = r"([\d,]+(?:\.\d+)?)"
-SUM = dict(N=[r"# ?Interruptions \(sustained\)\s*" + NUM, r"Sustained Interruptions\s+" + NUM], A=[r"Total Customers? Interrupted \(sustained\)\s*" + NUM, r"Customers Sustained\s+" + NUM],
-           cml=[r"Total Customer Minutes Lost\s*" + NUM, r"Customer Minutes Lost\s+" + NUM], caidi=[r"\nCAIDI\d?\s+" + NUM])
+NUM, COLS = r"([\d,]+(?:\.\d+)?)", r"((?: +[\d,]+)+)"                                      # one number; one number per region (reports up to early 2015), added up
+SUM = dict(N=[r"# ?(?:Interruptions|Outages)\s+\(sustained\)\s*" + NUM, r"Sustained Interruptions" + COLS], A=[r"Total Customers?\s+Interrupted\s+\(sustained\)\s*" + NUM, r"Customers Sustained" + COLS],
+           cml=[r"Total Customer Minutes\s+Lost\s*" + NUM, r"Customer Minutes Lost" + COLS], caidi=[r"\n(?:I )?CAIDI\d?\s+" + NUM])
 ROW = re.compile(r"^[A-Z][A-Za-z]\s+(.+?)\s+([\d,]+)\s+(\d+)%\s+([\d,]+)\s+([\d,]+)\s+[\d,]+\s", re.M)       # area, customers off, %, customer-minutes, interruptions
 
 
-def parse(path):
-    P = text(path); T = "\n".join(P); f = lambda s: float(s.replace(",", "")); out = dict(file=path.name, pages=len(P), characters=len(T))  # noqa: E731
+def parse(path, event=0):
+    """event: which summary, for a report on two events"""
+    P = text(path); T = "\n".join(P); f = lambda s: sum(float(x.replace(",", "")) for x in s.split()); out = dict(file=path.name, pages=len(P), characters=len(T))  # noqa: E731
     for k, pats in SUM.items():
-        m = next((m for p in pats if (m := re.search(p, T))), None); out[k] = f(m.group(1)) if m else None
+        m = next((m for p in pats if (m := list(re.finditer(p, T)))), None); out[k] = f(m[event].group(1)) if m else None
     out["areas"] = [dict(area=a.strip(), A=f(b), cml=f(c), N=f(d)) for a, b, _, c, d in ROW.findall(T)]
     d = re.search(r"Event Date:?\s*(.+)", T); out["dates"] = d.group(1).strip() if d else None
     c = re.search(r"Primary Cause:?\s*(.+)", T); out["cause"] = c.group(1).strip() if c else None
@@ -89,13 +90,14 @@ def people(folder):
 
 
 def freeze(folder):
-    """reg_crews_people.json: one entry per file with people, poles_transformers (null if not stated), weather (true / false), start, end, replaced_by (null, or the file of the amended report)."""
+    """reg_crews_people.json: one entry per event with file, event (0, or 1 for the second event of a report), people, poles_transformers (null if not stated), weather (true / false),
+    start, end, replaced_by (null, or the file of the amended report)."""
     import datetime as dt
-    H = {e["file"]: e for e in json.loads((RES / "reg_crews_people.json").read_text())}; out, last, g = [], None, -1; day = dt.date.fromisoformat
-    for p in sorted((q for q in Path(folder).glob("*.pdf") if q.name in H), key=lambda q: (H[q.name]["start"], q.name)):
-        r, h = parse(p), H[p.name]; full = all(r[k] for k in ("N", "A", "cml")); why = "amended later" if h["replaced_by"] else "not a storm" if not h["weather"] else "repairs, customers or minutes missing" if not full else "fewer than %d repairs" % MIN_N if r["N"] < MIN_N else "people not stated" if not h["people"] else None
+    H = json.loads((RES / "reg_crews_people.json").read_text())["reports"]; out, last, g = [], None, -1; day = dt.date.fromisoformat
+    for h in sorted(H, key=lambda h: (h["start"], h["file"], h["event"])):
+        r = parse(Path(folder) / h["file"], h["event"]); full = all(r[k] for k in ("N", "A", "cml")); why = "amended later" if h["replaced_by"] else "not a storm" if not h["weather"] else "repairs, customers or minutes missing" if not full else "fewer than %d repairs" % MIN_N if r["N"] < MIN_N else "people not stated" if not h["people"] else None
         if last is None or (day(h["start"]) - last).days > 2: g += 1                    # storms: reports at most two days apart belong together
-        last = max(last or day(h["end"]), day(h["end"])); out.append(dict(file=p.name, start=h["start"], end=h["end"], storm=g, why_out=why, N=r["N"], A=r["A"], H=round(r["cml"] / r["A"] / 60, 4) if full else None, c=h["people"], d=h["poles_transformers"], g=g))
+        last = max(last or day(h["end"]), day(h["end"])); out.append(dict(file=h["file"], event=h["event"], start=h["start"], end=h["end"], storm=g, why_out=why, N=r["N"], A=r["A"], H=round(r["cml"] / r["A"] / 60, 4) if full else None, c=h["people"], d=h["poles_transformers"], g=g))
     use = [r for r in out if r["why_out"] is None]; x, c = np.log([r["N"] for r in use]), np.log([r["c"] for r in use]); print(f"{len(out)} reports; left out: { {w: sum(r['why_out'] == w for r in out) for w in {r['why_out'] for r in out} - {None}} }; usable {len(use)} from {len({r['g'] for r in use})} storms, {sum(r['d'] is not None for r in use)} of them with material; correlation of log repairs and log people {np.corrcoef(x, c)[0, 1]:.2f}, spread of log people given repairs {(c - np.polyval(np.polyfit(x, c, 1), x)).std():.2f}")
     (RES / "reg_crews_table.json").write_text(json.dumps(dict(source="Oregon Public Utility Commission, docket RE 107", reports=out), indent=1) + "\n")
 
