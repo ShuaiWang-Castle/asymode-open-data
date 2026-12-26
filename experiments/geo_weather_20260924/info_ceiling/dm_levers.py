@@ -14,6 +14,8 @@ changes the speed, and the jobs are replayed hour by hour with the load recomput
           pools last: only the stage that ends the job moves with the repair; customers switched back earlier keep their recorded time
 
 usage: python dm_levers.py pools [last] | curves | bins | grid <queue|merged> <curves|bins>
+
+Corrected on 2026-12-26: pools() had stripped the leading zeros of the equipment codes (see dm_switch.py); dm_levers_pools*.json were computed again.
 """
 from __future__ import annotations
 
@@ -83,7 +85,7 @@ def main(mode, only=None, form=None):
 
 
 def pools(which="all", only=None):
-    j, wx = load(DEV); G = grid(j, wx); T = G["T"] + 24 * 40; area = G["area"][G["a"]]; st = j.attrs["stages"]; ix = {v: k for k, v in enumerate(j.inc)}; sj = st.inc.map(ix).to_numpy(); sh = ((st.e - st.s).dt.total_seconds() / 3600).to_numpy(); sn = st.n.to_numpy(float); wea = j.cause.isin(WEATHER).to_numpy(); mei = j.mei.astype(str).str.lstrip("0")
+    j, wx = load(DEV); G = grid(j, wx); T = G["T"] + 24 * 40; area = G["area"][G["a"]]; st = j.attrs["stages"]; ix = {v: k for k, v in enumerate(j.inc)}; sj = st.inc.map(ix).to_numpy(); sh = ((st.e - st.s).dt.total_seconds() / 3600).to_numpy(); sn = st.n.to_numpy(float); wea = j.cause.isin(WEATHER).to_numpy(); mei = j.mei.astype(str)
     r = pd.Series(wea).groupby(mei.to_numpy()).mean(); nj = mei.value_counts(); hit = mei.isin([k for k in r.index if r[k] >= .15 and nj[k] >= 200]).to_numpy(); C = json.loads((RES / "dm_crews_shape.json").read_text()); P = []
     for a in np.unique(area):
         for z in (True, False):

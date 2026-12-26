@@ -3,7 +3,7 @@
     python ukpn_story.py      -> results/v1/info_ceiling/ukpn_story.json
 
 ukpn_advice.py read the slowdown off a curve by classes of backlog whose last class is this very storm (ukpn_advice_range.py: without the storm, and with the
-curve held constant beyond the backlogs of other weeks, twice the crews would save 3% and not 41%). Here the speed of repair at the load L is that of the
+curve held constant beyond the backlogs of other weeks, twice the crews would save 2% and not 43%). Here the speed of repair at the load L is that of the
 equation, 1 / (1 + k L), L = open faults of storm-hit equipment in the area over the usual number, and k is fitted on all weeks but those of the storm
 (16 February to 3 March 2022, all three areas): Poisson quasi-likelihood of a repair within the hour, with the controls of the curve (age and equipment of the
 fault, site, clock, new weather faults within three hours). Fixed before the first run: this k, from all faults, gives the figure, whatever it says. Reported
@@ -15,7 +15,12 @@ With m = 1 both give the record. Twice the crews work in every hour in which the
 
 Why the twin answers more: the version "every repair faster" keeps the queue on the side of repair but lets m multiply the whole repair, m v(O) h O. What it saves
 beyond AsymODE comes from where the crews enter; what the twin saves beyond it, from faster repairs that leave fewer open faults to cause new ones.
-Beside the hourly sums, the recorded faults are repaired one by one at the same speed (dm_replay_weather.replay)."""
+Beside the hourly sums, the recorded faults are repaired one by one at the same speed (dm_replay_weather.replay).
+
+Corrected on 2026-12-26 (found by a check of the paper): dm_switch.setup had merged equipment codes that differ by a leading zero (01 and 1, 03 and 3, 09 and 9), so the
+usual backlog of this area was 2 in the storm and 1 in the fit, and k was applied to half the load. With one unit twice the crews save 51% (AsymODE) and 88% (twin), and the
+twin needs 7.2 times the recorded new faults; before the correction these were 43%, 81% and 4.2. The constant k did not change: its fit had always used the codes as they
+stand. The fit counts the other open faults, the storm all of them; counting alike in both changes no answer by more than 0.04 points."""
 import json
 
 import numpy as np

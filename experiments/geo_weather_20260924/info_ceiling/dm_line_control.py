@@ -31,7 +31,7 @@ def storms(X):
     G, sj, R = X["G"], X["sj"], []; W, C = np.bincount(sj, X["sh"] * X["sn"], len(X["j"])), np.bincount(sj, X["sn"], len(X["j"])); o = np.isin(X["j"].cause.to_numpy(str), list(AGEING)); of = np.full(len(X["j"]), -1)
     for q, s, e, L, ref, a in X["P"]:
         on = np.flatnonzero(L[:G["T"]] >= LOAD); cut = np.r_[0, np.flatnonzero(np.diff(on) > 24) + 1, len(on)]
-        for i in range(len(cut) - 1):
+        for i in range(len(cut) - 1 if len(on) else 0):          # one area has a single fault on storm-hit equipment
             h0, h1 = on[cut[i]] - 6, on[cut[i + 1] - 1]; k = q[(s >= h0) & (s <= h1)]
             if len(k) >= 5: of[k] = len(R); c = k[o[k]]; w = k[X["wea"][k]]; R.append(dict(area=a, faults=len(k) / ref, peak=L[max(h0, 0):h1 + 1].max(), n=C[k].sum(), W=W[k].sum(), n_c=C[c].sum(), W_c=W[c].sum(), k_c=len(c), n_w=C[w].sum(), W_w=W[w].sum(), k_w=len(w)))
     return pd.DataFrame(R), of, o

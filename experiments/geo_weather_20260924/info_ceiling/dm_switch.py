@@ -8,6 +8,10 @@
            peak load; the crew value read off it, area-storms resampled
 
 usage: python dm_switch.py
+
+Corrected on 2026-12-26: setup() had stripped the leading zeros of the equipment codes, which merged 01 (63% weather faults) with 1 (1%), 03 with 3 and 09 with 9;
+that added 5,000 faults to the storm-hit equipment and made the usual backlog of one area 2 and not 1, against the unit of the speed curve. The registered
+tests (tf3_blind.py, uk_edge.py) and the curves (dm_crews.py) had always used the codes as they stand.
 """
 from __future__ import annotations
 
@@ -27,7 +31,7 @@ BINS = [0, 2, 5, 10, 30, 100, 1e4]; MS = (1.25, 1.5, 2.0)
 
 
 def setup():
-    j, wx = load(DEV); G = grid(j, wx); T = G["T"] + 24 * 40; area = G["area"][G["a"]]; st = j.attrs["stages"]; ix = {v: k for k, v in enumerate(j.inc)}; sj = st.inc.map(ix).to_numpy(); sh = ((st.e - st.s).dt.total_seconds() / 3600).to_numpy(); sn = st.n.to_numpy(float); wea = j.cause.isin(WEATHER).to_numpy(); mei = j.mei.astype(str).str.lstrip("0")
+    j, wx = load(DEV); G = grid(j, wx); T = G["T"] + 24 * 40; area = G["area"][G["a"]]; st = j.attrs["stages"]; ix = {v: k for k, v in enumerate(j.inc)}; sj = st.inc.map(ix).to_numpy(); sh = ((st.e - st.s).dt.total_seconds() / 3600).to_numpy(); sn = st.n.to_numpy(float); wea = j.cause.isin(WEATHER).to_numpy(); mei = j.mei.astype(str)
     r = pd.Series(wea).groupby(mei.to_numpy()).mean(); nj = mei.value_counts(); hit = mei.isin([k for k in r.index if r[k] >= .15 and nj[k] >= 200]).to_numpy(); P = []
     for a in np.unique(area):
         q = np.flatnonzero((area == a) & hit); s, e = G["hs"][q], np.minimum(G["he"][q], G["hs"][q] + 24 * 30); d = np.zeros(T + 1); u, v = np.floor(s).astype(int) + 1, np.minimum(np.ceil(e).astype(int), np.floor(s).astype(int) + 1 + AGE_MAX); g = v > u; np.add.at(d, u[g], 1); np.add.at(d, v[g], -1); N = np.cumsum(d)[:T]; ref = max(np.median(N[:G["T"]]), 1); P.append((q, s, e, N / ref, ref, str(a)))
@@ -72,7 +76,7 @@ def line(X):
     G, sj, R = X["G"], X["sj"], []; W, C = np.bincount(sj, X["sh"] * X["sn"], len(X["j"])), np.bincount(sj, X["sn"], len(X["j"]))
     for q, s, e, L, ref, a in X["P"]:
         on = np.flatnonzero(L[:G["T"]] >= LOAD); cut = np.r_[0, np.flatnonzero(np.diff(on) > 24) + 1, len(on)]
-        for i in range(len(cut) - 1):
+        for i in range(len(cut) - 1 if len(on) else 0):          # one area has a single fault on storm-hit equipment
             h0, h1 = on[cut[i]] - 6, on[cut[i + 1] - 1]; k = q[(s >= h0) & (s <= h1)]
             if len(k) >= 5: R.append(dict(area=a, faults=len(k) / ref, peak=L[max(h0, 0):h1 + 1].max(), n=C[k].sum(), W=W[k].sum()))
     E = pd.DataFrame(R); g = np.unique(E.area, return_inverse=True)[1]; n, y = E.n.to_numpy(float), E.W.to_numpy(float); rng = np.random.default_rng(0); out = dict(area_storms=len(E), share_of_the_three_largest=float(E.W.nlargest(3).sum() / E.W.sum()))
