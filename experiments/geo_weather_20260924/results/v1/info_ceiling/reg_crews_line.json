@@ -1,0 +1,57 @@
+{
+ "storms": 24,
+ "hours per customer": [
+  7.4821,
+  2.8406,
+  19.3203
+ ],
+ "repairs": [
+  250.5,
+  20.0,
+  1221.0
+ ],
+ "people": [
+  230.0,
+  15.0,
+  746.0
+ ],
+ "load: customers": {
+  "tau": 6.024925152330089,
+  "waiting share, by customers": [
+   0.0,
+   0.0,
+   0.47893401568292254
+  ],
+  "waiting share, mean over storms": [
+   0.0,
+   0.0,
+   0.2574875883426576
+  ]
+ },
+ "load: repairs": {
+  "tau": 5.796534710117296,
+  "waiting share, by customers": [
+   0.0807522942270318,
+   0.0,
+   0.5219790701647786
+  ],
+  "waiting share, mean over storms": [
+   0.04268092327581897,
+   0.0,
+   0.3214860073686871
+  ]
+ },
+ "load: repairs per person": {
+  "tau": 5.464607199989719,
+  "waiting share, by customers": [
+   0.10699569704037258,
+   0.0,
+   0.48115377960742023
+  ],
+  "waiting share, mean over storms": [
+   0.09714659606233979,
+   0.0,
+   0.4303973769236869
+  ]
+ }
+}
